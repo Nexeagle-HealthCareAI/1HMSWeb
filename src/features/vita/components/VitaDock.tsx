@@ -6,6 +6,7 @@ import {
   ChevronRight,
   Compass,
   ExternalLink,
+  GraduationCap,
   History,
   Loader2,
   MessageSquarePlus,
@@ -16,6 +17,7 @@ import {
   ThumbsUp,
   Trash2,
   X,
+  Zap,
 } from 'lucide-react';
 import { useAuthStore } from '@/store/authStore';
 import { cn } from '@/lib/utils';
@@ -25,6 +27,7 @@ import {
   type VitaChoiceRef,
   type VitaLocale,
   type VitaScreenLink,
+  type VitaTab,
 } from '../api/vitaClient';
 import { useVitaChat, type VitaChatMessage } from '../hooks/useVitaChat';
 import { canOpen, screenContext } from '../screens';
@@ -40,6 +43,7 @@ import type { GuidePayload } from '../guide/types';
 
 
 const LS_LOCALE = 'vita.locale';
+const LS_TAB = 'vita.tab';
 
 const T = {
   en: {
@@ -71,6 +75,18 @@ const T = {
     notThis: 'Not this',
     steps: (n: number) => (n === 1 ? '1 step' : `${n} steps`),
     onScreen: 'Shown on screen',
+    tabs: 'What Vita should do',
+    tabWork: 'Work',
+    tabLearn: 'Learn',
+    tabWorkHint: 'Vita does the work for you',
+    tabLearnHint: 'Vita explains or shows you how',
+    workHello:
+      'Tell me what to do and I will do it in 1HMS. I show you a summary first, and nothing is saved until you press Yes.',
+    workPlaceholder: 'Tell Vita what to do…',
+    workTry: 'Tell Vita',
+    workDisclaimer: 'Vita saves nothing until you press Yes. It never gives medical advice.',
+    toWork: 'Do this in Work',
+    toLearn: 'Open in Learn',
     errors: {
       timeout: 'Vita took too long. Please try again.',
       agent_error: 'Vita had a problem. Please try again.',
@@ -112,6 +128,18 @@ const T = {
     notThis: 'यह नहीं',
     steps: (n: number) => `${n} चरण`,
     onScreen: 'स्क्रीन पर दिखेगा',
+    tabs: 'Vita क्या करे',
+    tabWork: 'काम',
+    tabLearn: 'सीखें',
+    tabWorkHint: 'Vita आपके लिए काम करती है',
+    tabLearnHint: 'Vita समझाती है या स्क्रीन पर दिखाती है',
+    workHello:
+      'बताइए क्या करना है, मैं 1HMS में कर दूँगी। पहले पूरा ब्योरा दिखाती हूँ, और आपके "हाँ" दबाने से पहले कुछ सेव नहीं होता।',
+    workPlaceholder: 'Vita को बताएँ क्या करना है…',
+    workTry: 'ऐसे कहें',
+    workDisclaimer: 'आपके "हाँ" दबाने से पहले Vita कुछ सेव नहीं करती। यह कोई डॉक्टरी सलाह नहीं देती।',
+    toWork: 'यह काम टैब में करें',
+    toLearn: 'सीखें टैब में खोलें',
     errors: {
       timeout: 'Vita को जवाब देने में ज़्यादा समय लगा। कृपया फिर से पूछें।',
       agent_error: 'Vita में कोई दिक्कत आई। कृपया फिर से पूछें।',
@@ -212,6 +240,12 @@ const DEFAULT_SUGGESTIONS = {
   hi: ['Appointment kaise book kare?', 'Naya patient kaise register kare?', 'Billing kholo'],
 };
 
+/** Starters of the Work tab: orders, not questions. */
+const WORK_STARTERS = {
+  en: ['Book an appointment', 'Is a doctor free tomorrow?', 'Move an appointment to another time', 'Cancel an appointment'],
+  hi: ['Appointment book karo', 'Kal kaun sa doctor free hai?', 'Appointment ka time badlo', 'Appointment cancel karo'],
+};
+
 const readLS = (k: string): string | null => {
   try {
     return localStorage.getItem(k);
@@ -242,6 +276,11 @@ const VitaDock: React.FC = () => {
   const [input, setInput] = useState('');
   const [guideOn, setGuideOn] = useState(false);
   const [doOn, setDoOn] = useState(false);
+  // The Work tab is shown when Vita says there is work it can do for this login. `tabsKnown`
+  // is false with an older Vita server, which has one box and no tabs.
+  const [workOn, setWorkOn] = useState(false);
+  const [tabsKnown, setTabsKnown] = useState(false);
+  const [picked, setPicked] = useState<VitaTab>(() => (readLS(LS_TAB) === 'learn' ? 'learn' : 'work'));
   const t: Strings = T[locale];
   const gt: GuideStrings = GUIDE_T[locale];
 
@@ -276,7 +315,17 @@ const VitaDock: React.FC = () => {
   );
   const guide = useGuide(client, location.pathname, { navigate: guideNavigate });
   const startGuide = guide.start;
-  const chat = useVitaChat(client, { onNavigate, onGuide: (g: GuidePayload) => startGuide(g) });
+  // Two chats, one per tab: what is typed in Work is an order, what is typed in Learn is a question.
+  const learnChat = useVitaChat(client, { onNavigate, onGuide: (g: GuidePayload) => startGuide(g) });
+  const workChat = useVitaChat(client, { onNavigate });
+  const tab: VitaTab = workOn && picked === 'work' ? 'work' : 'learn';
+  const chat = tab === 'work' ? workChat : learnChat;
+  const mode = tabsKnown ? tab : undefined;
+  const pickTab = useCallback((next: VitaTab) => {
+    setPicked(next);
+    writeLS(LS_TAB, next);
+    setView('chat');
+  }, []);
 
   // Vita says whether Guide Mode is on for this deployment (it can be switched off server-side).
   useEffect(() => {
@@ -288,11 +337,15 @@ const VitaDock: React.FC = () => {
         if (!live) return;
         setGuideOn(!!f.guide);
         setDoOn(!!f.guide && !!f.do);
+        setTabsKnown('work' in f);
+        setWorkOn(!!f.work);
       })
       .catch(() => {
         if (!live) return;
         setGuideOn(false);
         setDoOn(false);
+        setTabsKnown(false);
+        setWorkOn(false);
       });
     return () => {
       live = false;
@@ -335,7 +388,8 @@ const VitaDock: React.FC = () => {
   useEffect(() => {
     if (hospitalId !== firstHospital.current) {
       firstHospital.current = hospitalId;
-      chat.newChat();
+      learnChat.newChat();
+      workChat.newChat();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hospitalId]);
@@ -382,17 +436,26 @@ const VitaDock: React.FC = () => {
   if (!client || !token) return null;
 
   const screen = screenContext(location.pathname);
-  const suggestions = (screen && SUGGESTIONS[screen.screenId ?? '']) || DEFAULT_SUGGESTIONS;
+  const suggestions =
+    tab === 'work' ? WORK_STARTERS : (screen && SUGGESTIONS[screen.screenId ?? '']) || DEFAULT_SUGGESTIONS;
 
   const submit = (text = input) => {
     if (!text.trim() || chat.busy) return;
     setInput('');
-    void chat.send(text, screen);
+    void chat.send(text, screen, mode);
   };
+  /** The button under a reply that belongs on the other tab: go there and ask the same thing. */
+  const carryOver = (to: VitaTab, asked?: string) => {
+    const other = to === 'work' ? workChat : learnChat;
+    pickTab(to);
+    if (asked && !other.busy) void other.send(asked, screen, to);
+  };
+  // Earlier chats are listed under the tab they were started on.
+  const history = workOn ? chat.history.filter((c) => (c.agent === 'work') === (tab === 'work')) : chat.history;
   /** A tapped choice: its label is what the user "said"; Vita gets the ids. */
   const choose = (label: string, ref: VitaChoiceRef) => {
     if (chat.busy) return;
-    void chat.send(label, screen, undefined, ref);
+    void chat.send(label, screen, mode, ref);
   };
   const lastBot = [...chat.messages].reverse().find((m) => m.role === 'assistant')?.key;
 
@@ -485,6 +548,31 @@ const VitaDock: React.FC = () => {
             </HeaderBtn>
           </header>
 
+          {workOn && (
+            <div role="tablist" aria-label={t.tabs} className="grid grid-cols-2 gap-1 border-b border-gray-100 bg-gray-50 p-1.5 dark:border-gray-800 dark:bg-gray-900">
+              {(['work', 'learn'] as const).map((k) => (
+                <button
+                  key={k}
+                  type="button"
+                  role="tab"
+                  data-testid={`vita-tab-${k}`}
+                  aria-selected={tab === k}
+                  title={k === 'work' ? t.tabWorkHint : t.tabLearnHint}
+                  onClick={() => pickTab(k)}
+                  className={cn(
+                    'flex items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors',
+                    tab === k
+                      ? 'bg-white text-brand-700 shadow-sm dark:bg-gray-800 dark:text-brand-300'
+                      : 'text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200',
+                  )}
+                >
+                  {k === 'work' ? <Zap className="h-4 w-4" /> : <GraduationCap className="h-4 w-4" />}
+                  {k === 'work' ? t.tabWork : t.tabLearn}
+                </button>
+              ))}
+            </div>
+          )}
+
           {chat.notice && (
             <div className="flex items-center justify-between gap-2 bg-amber-50 px-4 py-2 text-xs text-amber-800 dark:bg-amber-900/30 dark:text-amber-200">
               <span>{chat.notice}</span>
@@ -497,7 +585,7 @@ const VitaDock: React.FC = () => {
           {view === 'history' ? (
             <HistoryView
               t={t}
-              items={chat.history}
+              items={history}
               onOpen={(id) => {
                 void chat.openConversation(id);
                 setView('chat');
@@ -510,9 +598,13 @@ const VitaDock: React.FC = () => {
               <div ref={listRef} className="flex-1 overflow-y-auto px-4 py-4 space-y-4" aria-live="polite">
                 {chat.messages.length === 0 ? (
                   <div className="space-y-4">
-                    <div className="rounded-2xl bg-brand-50 dark:bg-brand-900/20 p-4 text-sm text-gray-800 dark:text-gray-100">{t.hello}</div>
+                    <div className="rounded-2xl bg-brand-50 dark:bg-brand-900/20 p-4 text-sm text-gray-800 dark:text-gray-100">
+                      {tab === 'work' ? t.workHello : t.hello}
+                    </div>
                     <div>
-                      <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">{t.try}</div>
+                      <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">
+                        {tab === 'work' ? t.workTry : t.try}
+                      </div>
                       <div className="flex flex-col gap-2">
                         {suggestions[locale].map((s) => (
                           <button
@@ -554,6 +646,8 @@ const VitaDock: React.FC = () => {
                         canDo={doOn}
                         last={m.key === lastBot && !chat.busy}
                         onChoose={choose}
+                        onCarryOver={workOn && m.suggest && m.suggest !== tab ? () => carryOver(m.suggest!, m.asked) : undefined}
+                        carryLabel={m.suggest === 'work' ? t.toWork : t.toLearn}
                         onStart={() => chat.startGuide(m.key)}
                         onStartDoing={() => {
                           if (!m.guide) return;
@@ -580,7 +674,7 @@ const VitaDock: React.FC = () => {
                         submit();
                       }
                     }}
-                    placeholder={t.placeholder}
+                    placeholder={tab === 'work' ? t.workPlaceholder : t.placeholder}
                     className="max-h-32 min-h-[24px] flex-1 resize-none bg-transparent text-sm text-gray-900 dark:text-gray-100 placeholder:text-gray-400 focus:outline-none"
                   />
                   {chat.busy ? (
@@ -606,7 +700,7 @@ const VitaDock: React.FC = () => {
                     </button>
                   )}
                 </div>
-                <p className="mt-1.5 text-center text-[10.5px] text-gray-400">{t.disclaimer}</p>
+                <p className="mt-1.5 text-center text-[10.5px] text-gray-400">{tab === 'work' ? t.workDisclaimer : t.disclaimer}</p>
               </footer>
             </>
           )}
@@ -652,7 +746,10 @@ const AssistantMessage: React.FC<{
   onChoose?: (label: string, ref: VitaChoiceRef) => void;
   onStart?: () => void;
   onStartDoing?: () => void;
-}> = ({ m, t, permissions, onOpen, onRate, gt, onShowGuide, canDo, last, onChoose, onStart, onStartDoing }) => {
+  /** This belongs on the other tab: the button that takes the question there. */
+  onCarryOver?: () => void;
+  carryLabel?: string;
+}> = ({ m, t, permissions, onOpen, onRate, gt, onShowGuide, canDo, last, onChoose, onStart, onStartDoing, onCarryOver, carryLabel }) => {
   const [askWhy, setAskWhy] = useState(false);
   const [comment, setComment] = useState('');
   const [thanked, setThanked] = useState(false);
@@ -736,6 +833,17 @@ const AssistantMessage: React.FC<{
               </button>
             )}
           </div>
+        )}
+
+        {m.status === 'done' && onCarryOver && (
+          <button
+            type="button"
+            data-testid="vita-carry-over"
+            onClick={onCarryOver}
+            className="mr-2 inline-flex items-center gap-1.5 rounded-lg bg-brand-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-brand-700"
+          >
+            {m.suggest === 'work' ? <Zap className="h-3.5 w-3.5" /> : <GraduationCap className="h-3.5 w-3.5" />} {carryLabel}
+          </button>
         )}
 
         {m.screen && canOpen(m.screen, permissions) && m.status !== 'error' && (

@@ -12,7 +12,9 @@ import { SseParser } from './sse';
 import type { GuideOffer, GuidePayload, GuideRunEvent } from '../guide/types';
 
 export type VitaLocale = 'en' | 'hi';
-export type VitaMode = 'ask' | 'guide' | 'do';
+/** learn / work: the two tabs of the Vita window. ask / guide / do: older servers. */
+export type VitaMode = 'ask' | 'guide' | 'do' | 'learn' | 'work';
+export type VitaTab = 'learn' | 'work';
 
 export interface VitaCitation {
   ref?: string;
@@ -63,13 +65,23 @@ export type VitaStreamEvent =
   | { type: 'guide'; guide: GuidePayload }
   | { type: 'guide_offer'; offer: GuideOffer }
   | { type: 'choices'; choices: VitaChoices }
-  | { type: 'done'; messageId: string | null; text: string; route?: string; card?: string }
+  | {
+      type: 'done';
+      messageId: string | null;
+      text: string;
+      route?: string;
+      card?: string;
+      /** The other tab is the right place for what was typed. */
+      suggest?: VitaTab;
+    }
   | { type: 'error'; code: string; message: string }
   | { type: 'cancelled' };
 
 export interface VitaConversation {
   id: string;
   title: string;
+  /** "work" for a chat started on the Work tab. */
+  agent?: string;
   createdAt: string;
   lastTurnAt: string;
 }
@@ -446,6 +458,7 @@ function mapEvent(event: string, d: Obj): VitaStreamEvent | null {
         text: str(d.text),
         route: typeof d.route === 'string' ? d.route : undefined,
         card: typeof d.card === 'string' ? d.card : undefined,
+        suggest: toTab((d.suggest as Record<string, unknown> | undefined)?.tab),
       };
     case 'error':
       return { type: 'error', code: str(d.code, 'error'), message: str(d.message, 'Vita had a problem. Please try again.') };
@@ -500,4 +513,8 @@ function sleep(ms: number, signal?: AbortSignal): Promise<void> {
       resolve();
     });
   });
+}
+
+function toTab(v: unknown): VitaTab | undefined {
+  return v === 'work' || v === 'learn' ? v : undefined;
 }
