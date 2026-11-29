@@ -55,7 +55,7 @@ export const VitaMarkdown: React.FC<{ text: string }> = ({ text }) => {
             {inline(text)}
           </p>
         ) : (
-          <p key={i}>{inline(text)}</p>
+          <p key={i} className="whitespace-pre-line">{inline(text)}</p>
         );
       })}
     </div>

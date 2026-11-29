@@ -52,7 +52,8 @@ export function toBlocks(text: string): Block[] {
     }
     const para: string[] = [];
     while (i < lines.length && lines[i].trim() && !/^(\||[-*•]\s|\d+[.)]\s|#{1,6}\s)/.test(lines[i].trim())) para.push(lines[i++].trim());
-    out.push({ kind: 'p', text: para.join(' ') });
+    // Lines stay lines: the booking summary is one fact per line (VitaMarkdown shows them so).
+    out.push({ kind: 'p', text: para.join('\n') });
   }
   return out;
 }
