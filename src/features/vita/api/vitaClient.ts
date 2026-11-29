@@ -40,7 +40,8 @@ export interface VitaScreenContext {
 export interface VitaChoice {
   /** patient / doctor / slot / appointment / confirm: buttons of the Booking agent. Their ids are short keys
    *  ("p1", "s-2026-11-18-1030", "yes") that only mean something inside that conversation. */
-  kind: 'card' | 'guide' | 'before' | 'other' | 'not_this' | 'patient' | 'doctor' | 'slot' | 'appointment' | 'confirm';
+  /** task: what to do, when the Booking agent asks (book, move, cancel, free). */
+  kind: 'card' | 'guide' | 'before' | 'other' | 'not_this' | 'patient' | 'doctor' | 'slot' | 'appointment' | 'confirm' | 'task';
   id: string;
   label: string;
 }
@@ -409,7 +410,7 @@ function detailOf(body: unknown): string | null {
   return typeof d === 'string' ? d : null;
 }
 
-const CHOICE_KINDS = new Set(['card', 'guide', 'before', 'patient', 'doctor', 'slot', 'appointment', 'confirm']);
+const CHOICE_KINDS = new Set(['card', 'guide', 'before', 'patient', 'doctor', 'slot', 'appointment', 'confirm', 'task']);
 
 /** Only well-formed choices, at most four (the server never sends more). */
 function toChoices(d: Obj): VitaChoices | null {
