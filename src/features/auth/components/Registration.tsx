@@ -20,6 +20,18 @@ import {
 } from '@/features/auth/components';
 import { emptyQuickHospital, validateHospitalBasics, validateQuickHospital, type QuickHospitalData } from '@/features/auth/components/HospitalQuickSetup';
 import { clearRegistrationDraft, loadValidRegistrationDraft, saveRegistrationDraft } from '@/features/auth/services/registrationDraft';
+import { useTranslation } from 'react-i18next';
+import { isNewOnboardingEnabled } from '@/features/auth/config/onboardingFlag';
+import { OnboardingLayout } from '@/features/auth/components/onboarding/OnboardingLayout';
+import { StepYou, getMobileBlock, type MobileBlock } from '@/features/auth/components/onboarding/StepYou';
+import { StepClinic, getMissingClinicDetails } from '@/features/auth/components/onboarding/StepClinic';
+import { StepSecure, SetupDone, getInviteCode } from '@/features/auth/components/onboarding/StepSecure';
+
+/**
+ * Set-password refusals that mean an earlier attempt saved the account but its answer never arrived: a new account has no email or
+ * password of its own yet. The wording is the server's (SetOrResetPasswordHandler.cs).
+ */
+const ACCOUNT_ALREADY_SAVED = /cannot be same as the current (email|password)/i;
 
 interface RegistrationProps {
   onRegister: (userRole?: string) => void;
@@ -39,17 +51,32 @@ export const Registration: React.FC<RegistrationProps> = ({ onRegister, onSwitch
   const { refetch: refetchHospitalUser } = useHospitalUser(currentUserId || '');
   const queryClient = useQueryClient();
   
+  const { t } = useTranslation();
+  // New registration (onboardingFlag.ts): one first step collects name, role and mobile, replacing the role and OTP steps (1 and 2).
+  const [newOnboarding] = useState(isNewOnboardingEnabled);
+
   // Resume point when the page was reloaded after the OTP was verified (see registrationDraft.ts).
   const [draft] = useState(() => loadValidRegistrationDraft());
-  const [step, setStep] = useState<number>(draft?.step ?? 1);
-  const [userType, setUserType] = useState(draft?.userType ?? '');
+  // The new flow has one clinic screen (3), so a saved location screen (4) reopens there.
+  const [step, setStep] = useState<number>(newOnboarding && draft?.step === 4 ? 3 : draft?.step ?? 1);
+  // The new first step starts with "I also treat patients" switched on.
+  const [userType, setUserType] = useState(draft?.userType || (newOnboarding ? 'Doctor & Admin' : ''));
+  // New Step 3 only: the referral code from an invite link, why the last attempt failed, and the moment between saving and signing in.
+  const [inviteCode] = useState(() => (newOnboarding ? getInviteCode() : ''));
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [secureError, setSecureError] = useState('');
+  const [setupDone, setSetupDone] = useState(false);
+  // New first step only. The server saves the role when a number is first registered and does not change it afterwards.
+  const [registeredRoles, setRegisteredRoles] = useState<Record<string, string>>({});
+  const [mobileBlock, setMobileBlock] = useState<MobileBlock | null>(null);
+  const [otpChannel, setOtpChannel] = useState<'whatsapp' | 'email' | null>(null);
   const [mobile, setMobile] = useState(draft?.mobile ?? '');
   const [email, setEmail] = useState(draft?.email ?? '');
   const [fullName, setFullName] = useState(draft?.fullName ?? '');
   const [password, setPassword] = useState('');
   // Registration order: role -> mobile OTP -> hospital details + map pin -> name/email/password. The hospital is created together with the
   // account at the last step (so it can use the admin's email and name), and each part is done only once however many times the user goes back.
-  const [hospital, setHospital] = useState<QuickHospitalData>(draft?.hospital ?? emptyQuickHospital());
+  const [hospital, setHospital] = useState<QuickHospitalData>(draft?.hospital ?? { ...emptyQuickHospital(), referralCode: inviteCode });
   const [accountDone, setAccountDone] = useState(draft?.accountDone ?? false);
   const [hospitalDone, setHospitalDone] = useState(draft?.hospitalDone ?? false);
   const [isFinishing, setIsFinishing] = useState(false);
@@ -340,7 +367,7 @@ export const Registration: React.FC<RegistrationProps> = ({ onRegister, onSwitch
     // Store the current mobile as original and disable send OTP
     setOriginalMobile(mobile);
     setAllowSendOTP(false);
-    setStep(2);
+    setStep(newOnboarding ? 1 : 2);
   };
 
   const handleNextFromStep3 = () => setStep(4);
@@ -349,26 +376,44 @@ export const Registration: React.FC<RegistrationProps> = ({ onRegister, onSwitch
 
   const handleBackFromStep4 = () => setStep(3);
 
-  const handleBackFromStep5 = () => setStep(4);
+  const handleBackFromStep5 = () => setStep(newOnboarding ? 3 : 4);
 
-  // Creates the hospital for the signed-in admin once. Returns false when it could not be created (the caller carries on, and the
-  // post-login hospital form picks it up, so a registration problem never strands a user who already has an account).
+  // During sign-up, a hospital already on the account means an earlier attempt saved it but its answer never arrived.
+  const hasSavedHospital = async (userId: string): Promise<boolean> => {
+    const response = await axiosInstance.get(API_ENDPOINTS.HOSPITALS.GET_BY_USER_ID(userId), {
+      validateStatus: status => !!status && [200, 204, 404].includes(status),
+    });
+    const data = response.data as { hospitalId?: string; hospitalID?: string } | undefined;
+    return response.status === 200 && !!(data?.hospitalId ?? data?.hospitalID);
+  };
+
+  // Creates the hospital for the signed-in admin once. Returns false when it could not be created. In the old flow the caller carries on,
+  // and the post-login hospital form picks it up, so a registration problem never strands a user who already has an account. The new
+  // Step 3 stays on screen and offers "Try again".
   const registerHospitalOnce = async (userId: string, hospitalEmail: string): Promise<boolean> => {
     if (hospitalDone) return true;
-    const problems = validateQuickHospital(hospital);
-    if (Object.keys(problems).length > 0) {
-      setStep(Object.keys(validateHospitalBasics(hospital)).length > 0 ? 3 : 4);
+    const incomplete = newOnboarding
+      ? getMissingClinicDetails(hospital).length > 0
+      : Object.keys(validateQuickHospital(hospital)).length > 0;
+    if (incomplete) {
+      setStep(newOnboarding || Object.keys(validateHospitalBasics(hospital)).length > 0 ? 3 : 4);
       toast({ title: 'Hospital details incomplete', description: 'Please complete the hospital details.', variant: 'destructive' });
       return false;
     }
     try {
+      // New flow: never create a second hospital on "Try again" or after a reload.
+      if (newOnboarding && (await hasSavedHospital(userId))) {
+        setHospitalDone(true);
+        return true;
+      }
       const response = await hospitalApi.registerHospital({
         userId,
         name: hospital.name.trim(),
         type: hospital.type,
         registrationNumber: hospital.registrationNumber.trim(),
         email: hospitalEmail,
-        contact: hospital.contact.trim(),
+        // The new flow does not ask for a clinic contact: the verified mobile number is used.
+        contact: newOnboarding ? ValidationUtils.cleanMobileNumber(mobile) : hospital.contact.trim(),
         alternateContact: '',
         website: '',
         location: hospital.location.trim(),
@@ -392,6 +437,10 @@ export const Registration: React.FC<RegistrationProps> = ({ onRegister, onSwitch
       return true;
     } catch (error) {
       console.error('Hospital registration during sign-up failed:', error);
+      if (newOnboarding) {
+        setSecureError(getErrorMessage(error));
+        return false;
+      }
       toast({
         title: 'Account created, hospital not saved',
         description: `${getErrorMessage(error)} You can add the hospital details right after signing in.`,
@@ -428,16 +477,25 @@ export const Registration: React.FC<RegistrationProps> = ({ onRegister, onSwitch
       
       const signUpResponse = await registerMutation.mutateAsync({
         mobileNumber: cleanMobile,
-        roles: role
+        roles: role,
+        ...(newOnboarding ? { fullName: fullName.trim() } : {})
       });
-      
-      console.log('📋 Full registration response:', signUpResponse);    
-      
+
+      console.log('📋 Full registration response:', signUpResponse);
+
       // Check if registration was successful
-      if (!signUpResponse.success) {        
+      if (!signUpResponse.success) {
+        // New first step: a number that cannot be registered is explained on the screen, with what to do next.
+        const block = newOnboarding ? getMobileBlock(signUpResponse.message) : null;
+        if (block) {
+          setMobileBlock(block);
+          return;
+        }
         throw new Error(signUpResponse.message || 'Registration failed');
-      }   
-    
+      }
+      if (newOnboarding) {
+        setRegisteredRoles(prev => ({ ...prev, [cleanMobile]: prev[cleanMobile] ?? userType }));
+      }
       
       // Nothing is stored in the auth store here: the mobile number is not verified yet. The session token and user id are saved only after
       // the OTP is verified below. (The server no longer issues a token at registration either.)
@@ -468,13 +526,15 @@ export const Registration: React.FC<RegistrationProps> = ({ onRegister, onSwitch
           description: otpResponse.message || "We couldn't send the OTP via WhatsApp or Email, but you can still enter it below.",
           variant: "destructive"
         });
-      } else {
+      } else if (!newOnboarding) {
+        // The new first step has no success pop-ups: the screen itself shows that the code was sent.
         toast({
           title: "Registration & OTP Sent!",
           description: "Registration successful! Please check your mobile for the verification code"
         });
       }
 
+      setOtpChannel(otpResponse.isWhatsappSent ? 'whatsapp' : otpResponse.isEmailSent ? 'email' : null);
       setOtpSent(true);
       setResendTimer(30);
       // Reset mobile tracking after successful OTP send
@@ -509,12 +569,15 @@ export const Registration: React.FC<RegistrationProps> = ({ onRegister, onSwitch
       if (!otpResponse.success) {
         throw new Error(otpResponse.message || 'Failed to resend OTP');
       }
-      
-      setResendTimer(30);     
-      
-      toast(otpResponse.devCode
-        ? { title: "Test number", description: "Nothing was sent. Your new code is shown on the page." }
-        : { title: "OTP Resent!", description: "Please check your mobile for the new verification code" });
+
+      setOtpChannel(otpResponse.isWhatsappSent ? 'whatsapp' : otpResponse.isEmailSent ? 'email' : null);
+      setResendTimer(30);
+
+      if (otpResponse.devCode) {
+        toast({ title: "Test number", description: "Nothing was sent. Your new code is shown on the page." });
+      } else if (!newOnboarding) {
+        toast({ title: "OTP Resent!", description: "Please check your mobile for the new verification code" });
+      }
     } catch (error) {
       console.error('Error in resendOTP:', error);
       toast({
@@ -525,14 +588,15 @@ export const Registration: React.FC<RegistrationProps> = ({ onRegister, onSwitch
     }
   };
 
-  const verifyOTP = async () => {    
-    
+  // `code` is given by the new first step, which verifies in the same keystroke that completes the OTP (before `otp` state updates).
+  const verifyOTP = async (code?: string) => {
+
     if (verificationInProgressRef.current) {      
       return;
     }
 
     const cleanMobile = ValidationUtils.cleanMobileNumber(mobile);
-    const cleanOtp = otp.replace(/\D/g, '');
+    const cleanOtp = (code ?? otp).replace(/\D/g, '');
 
     if (!cleanOtp || cleanOtp.length !== 6) {     
       toast({
@@ -570,10 +634,12 @@ export const Registration: React.FC<RegistrationProps> = ({ onRegister, onSwitch
           setToken(response.accessToken);
         }
         
-        toast({
-          title: "OTP Verified!",
-          description: "Mobile number verified successfully"
-        });
+        if (!newOnboarding) {
+          toast({
+            title: "OTP Verified!",
+            description: "Mobile number verified successfully"
+          });
+        }
         setOtpVerified(true);
         goToHospitalStep();
       } else {
@@ -583,12 +649,15 @@ export const Registration: React.FC<RegistrationProps> = ({ onRegister, onSwitch
       const errorMessage = getErrorMessage(error);
       setHasVerificationError(true);
       setVerificationErrorMessage(errorMessage);
-      toast({
-        title: "OTP Verification Failed",
-        description: errorMessage,
-        variant: "destructive"
-      });
-    } finally {      
+      // The new first step shows the message under the OTP field, so no pop-up is needed.
+      if (!newOnboarding) {
+        toast({
+          title: "OTP Verification Failed",
+          description: errorMessage,
+          variant: "destructive"
+        });
+      }
+    } finally {
       setIsVerifyingOTP(false);
       verificationInProgressRef.current = false;
     }
@@ -669,21 +738,8 @@ export const Registration: React.FC<RegistrationProps> = ({ onRegister, onSwitch
         clearRegistrationDraft();
         // Properly authenticate the user after successful registration
         const userRole = userType === 'Admin Only' ? 'Admin' : 'AdminDoctor';
-        const token = getToken();
-        if (userId && token) {
-          setAuthenticatedUser(userId, token);
-          const hospitalResult = await fetchAndStoreHospitalMapping(userId);
-          await fetchDoctorProfileIfMapped(userId, hospitalResult);
-          
-          // Fetch and store user permissions
-          try {
-            await fetchAndStoreUserPermissions(userId, token);
-          } catch (error) {
-            console.error('Failed to fetch permissions:', error);
-            // Continue with registration even if permissions fetch fails
-          }
-        }
-        
+        await signInNewUser(userId);
+
         toast({
           title: "Account Setup Complete!",
           description: "Your email and password have been set successfully"
@@ -708,27 +764,72 @@ export const Registration: React.FC<RegistrationProps> = ({ onRegister, onSwitch
     // Skip email/password setup and complete registration directly
     const userRole = userType === 'Admin Only' ? 'Admin' : 'AdminDoctor';
     const userId = getUserId();
-    const token = getToken();
     setIsFinishing(true);
     // The hospital details were already entered, so create it even when the email/password step is skipped (the hospital email is left empty).
     if (userId) await registerHospitalOnce(userId, email.trim());
     setIsFinishing(false);
     clearRegistrationDraft();
-    if (userId && token) {
-      setAuthenticatedUser(userId, token);
-      const hospitalResult = await fetchAndStoreHospitalMapping(userId);
-      await fetchDoctorProfileIfMapped(userId, hospitalResult);
-      
-      // Fetch and store user permissions
-      try {
-        await fetchAndStoreUserPermissions(userId, token);
-      } catch (error) {
-        console.error('Failed to fetch permissions:', error);
-        // Continue with registration even if permissions fetch fails
-      }
-    }
+    if (userId) await signInNewUser(userId);
     onRegister(userRole);
   };
+
+  // Signs the new account in and loads its hospital, doctor profile and permissions.
+  const signInNewUser = async (userId: string) => {
+    const token = getToken();
+    if (!token) return;
+    setAuthenticatedUser(userId, token);
+    const hospitalResult = await fetchAndStoreHospitalMapping(userId);
+    await fetchDoctorProfileIfMapped(userId, hospitalResult);
+
+    // Fetch and store user permissions
+    try {
+      await fetchAndStoreUserPermissions(userId, token);
+    } catch (error) {
+      console.error('Failed to fetch permissions:', error);
+      // Continue with registration even if permissions fetch fails
+    }
+  };
+
+  // New Step 3: save the account, then the hospital. A failure keeps everything on screen with "Try again".
+  const handleStart = async () => {
+    const userId = getUserId();
+    if (!userId) {
+      setSecureError(t('onboarding.secure.sessionError'));
+      return;
+    }
+    setSecureError('');
+    setIsFinishing(true);
+    try {
+      // Skipped when an earlier attempt already saved the account (the server refuses to set the same email twice).
+      if (!accountDone) {
+        const response = await setPasswordMutation.mutateAsync({ userId, fullName: fullName.trim(), email: email.trim(), password });
+        if (!response.success && !ACCOUNT_ALREADY_SAVED.test(response.message ?? '')) {
+          throw new Error(response.message || 'Failed to set password');
+        }
+        setAccountDone(true);
+      }
+      if (await registerHospitalOnce(userId, email.trim())) setSetupDone(true);
+    } catch (error) {
+      console.error('Account setup failed:', error);
+      setSecureError(getErrorMessage(error));
+    } finally {
+      setIsFinishing(false);
+    }
+  };
+
+  // Show "ready" for a moment, then sign in and leave registration.
+  useEffect(() => {
+    if (!setupDone) return;
+    const timer = setTimeout(async () => {
+      const userId = getUserId();
+      clearRegistrationDraft();
+      if (userId) await signInNewUser(userId);
+      onRegister(getUserRole(userType));
+    }, 1400);
+    return () => clearTimeout(timer);
+    // Runs once, when saving has finished.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [setupDone]);
 
   const handleSkip = async () => {
     const userId = getUserId();
@@ -816,36 +917,149 @@ export const Registration: React.FC<RegistrationProps> = ({ onRegister, onSwitch
     }
   };
 
+  if (newOnboarding && step <= 2) {
+    const clearOtpEntry = () => {
+      setOtp('');
+      handleClearVerificationError();
+    };
+    return (
+      <OnboardingLayout
+        key={step}
+        currentStep={1}
+        onBack={leaveToLogin}
+        backLabel={t('onboarding.backToLogin')}
+        backDisabled={registerMutation.isPending || sendOTPMutation.isPending || isVerifyingOTP}
+        liveName={fullName.trim()}
+      >
+        <StepYou
+          name={fullName}
+          onNameChange={setFullName}
+          treatsPatients={userType !== 'Admin Only'}
+          onTreatsPatientsChange={on => setUserType(on ? 'Doctor & Admin' : 'Admin Only')}
+          roleLocked={otpSent || otpVerified || !!registeredRoles[mobile]}
+          mobile={mobile}
+          onMobileChange={value => {
+            handleMobileChange(value);
+            setMobileBlock(null);
+            // Going back to a number already registered here: show the role the server saved for it.
+            if (registeredRoles[value]) setUserType(registeredRoles[value]);
+          }}
+          mobileBlock={mobileBlock}
+          otp={otp}
+          onOtpChange={value => {
+            setOtp(value);
+            handleClearVerificationError();
+          }}
+          otpSent={otpSent}
+          otpChannel={otpChannel}
+          otpError={hasVerificationError ? verificationErrorMessage : ''}
+          verified={otpVerified}
+          resendTimer={resendTimer}
+          isSending={registerMutation.isPending || sendOTPMutation.isPending}
+          isVerifying={isVerifyingOTP}
+          onSendOtp={() => {
+            clearOtpEntry();
+            sendOTP();
+          }}
+          onVerifyOtp={verifyOTP}
+          onResendOtp={() => {
+            clearOtpEntry();
+            resendOTP();
+          }}
+          onChangeNumber={() => {
+            clearOtpEntry();
+            setOtpSent(false);
+            setResendTimer(0);
+          }}
+          onUseDifferentNumber={() => {
+            setMobile('');
+            setMobileBlock(null);
+          }}
+          onContinue={goToHospitalStep}
+          onSignIn={leaveToLogin}
+        />
+      </OnboardingLayout>
+    );
+  }
+
+  const goBack =
+    step === 2 ? handleBackFromStep2 :
+    step === 3 ? handleBackFromStep3 :
+    step === 4 ? handleBackFromStep4 :
+    step === 5 ? handleBackFromStep5 :
+    undefined;
+
+  const stepContent = (
+    <div className="space-y-6">
+      {/* Current Step Content */}
+      {renderCurrentStep()}
+
+      {/* Login Link */}
+      <div className="text-center pt-4 border-t border-border">
+        <p className="text-sm text-muted-foreground">
+          Already have an account?{' '}
+          <button
+            onClick={leaveToLogin}
+            className="text-primary hover:underline font-medium"
+            disabled={registerMutation.isPending || sendOTPMutation.isPending || verifyOTPMutation.isPending || setPasswordMutation.isPending || isFinishing}
+          >
+            Sign in here
+          </button>
+        </p>
+      </div>
+    </div>
+  );
+
+  // New flow: Step 2 is the clinic screen (3) and Step 3 the password screen (5). A new key per screen makes every screen start at the top.
+  if (newOnboarding) {
+    const onSecure = step === 5;
+    return (
+      <OnboardingLayout
+        key={step}
+        currentStep={onSecure ? 3 : 2}
+        onBack={onSecure ? handleBackFromStep5 : handleBackFromStep3}
+        backLabel={t('onboarding.back')}
+        backDisabled={isFinishing || setupDone}
+        liveName={[fullName.trim(), hospital.name.trim()].filter(Boolean).join(' · ')}
+      >
+        {!onSecure ? (
+          <StepClinic
+            data={hospital}
+            onChange={patch => setHospital(prev => ({ ...prev, ...patch }))}
+            treatsPatients={userType !== 'Admin Only'}
+            onContinue={() => setStep(5)}
+          />
+        ) : setupDone ? (
+          <SetupDone />
+        ) : (
+          <StepSecure
+            mobile={mobile}
+            email={email}
+            onEmailChange={setEmail}
+            accountSaved={accountDone}
+            password={password}
+            onPasswordChange={setPassword}
+            confirmPassword={confirmPassword}
+            onConfirmPasswordChange={setConfirmPassword}
+            referralCode={hospital.referralCode}
+            onReferralCodeChange={referralCode => setHospital(prev => ({ ...prev, referralCode }))}
+            inviteCode={inviteCode}
+            isSaving={isFinishing}
+            error={secureError}
+            onStart={handleStart}
+          />
+        )}
+      </OnboardingLayout>
+    );
+  }
+
   return (
     <RegistrationLayout
       currentStep={step}
-      onBack={
-        step === 2 ? handleBackFromStep2 :
-        step === 3 ? handleBackFromStep3 :
-        step === 4 ? handleBackFromStep4 :
-        step === 5 ? handleBackFromStep5 :
-        undefined
-      }
+      onBack={goBack}
       onSwitchToLogin={leaveToLogin}
     >
-      <div className="space-y-6">
-        {/* Current Step Content */}
-        {renderCurrentStep()}
-        
-        {/* Login Link */}
-        <div className="text-center pt-4 border-t border-border">
-          <p className="text-sm text-muted-foreground">
-            Already have an account?{' '}
-            <button
-              onClick={leaveToLogin}
-              className="text-primary hover:underline font-medium"
-              disabled={registerMutation.isPending || sendOTPMutation.isPending || verifyOTPMutation.isPending || setPasswordMutation.isPending || isFinishing}
-            >
-              Sign in here
-            </button>
-          </p>
-        </div>
-      </div>
+      {stepContent}
     </RegistrationLayout>
   );
 };

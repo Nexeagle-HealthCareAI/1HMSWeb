@@ -23,6 +23,8 @@ export interface QuickHospitalData {
   latitude?: number;
   longitude?: number;
   referralCode: string;
+  // The doctor's specialty, asked by the new Step 2 (onboarding/StepClinic.tsx). Not sent to the server yet.
+  specialty?: string;
 }
 
 export const emptyQuickHospital = (contact = ''): QuickHospitalData => ({
@@ -160,7 +162,7 @@ export const HospitalBasicsStep: React.FC<StepProps> = ({ data, onChange, onNext
 // ───────────────────────────── Step: hospital location ─────────────────────────────
 
 // Fills address / city / state / country / pincode from a pin so the user mostly just checks them.
-const reverseGeocode = async (lat: number, lng: number): Promise<Partial<QuickHospitalData> | null> => {
+export const reverseGeocode = async (lat: number, lng: number): Promise<Partial<QuickHospitalData> | null> => {
   if (!MAPBOX_TOKEN) return null;
   try {
     const res = await fetch(`https://api.mapbox.com/geocoding/v5/mapbox.places/${lng},${lat}.json?access_token=${MAPBOX_TOKEN}&limit=1&language=en`);
