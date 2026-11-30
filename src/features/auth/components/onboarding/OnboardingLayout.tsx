@@ -32,7 +32,7 @@ export const OnboardingLayout: React.FC<OnboardingLayoutProps> = ({
   return (
     <div className="h-[100dvh] flex flex-col lg:flex-row overflow-hidden bg-slate-50 dark:bg-gray-950">
       {/* Desktop: stepper */}
-      <aside className="relative hidden lg:flex w-2/5 flex-col justify-center overflow-y-auto bg-gradient-to-br from-brand-600 via-purple-600 to-brand-700 p-12 text-white">
+      <aside className="relative hidden lg:flex w-2/3 flex-col justify-center overflow-y-auto bg-gradient-to-br from-brand-600 via-purple-600 to-brand-700 p-12 text-white">
         <div
           aria-hidden="true"
           className="absolute inset-0 opacity-10 pointer-events-none"
