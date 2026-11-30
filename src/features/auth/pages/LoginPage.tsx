@@ -6,6 +6,8 @@ import { useIsAuthenticated } from '@/store';
 import { useAuthStore } from '@/store/authStore';
 import { getLandingPath } from '@/config/landing';
 import { loadValidRegistrationDraft } from '@/features/auth/services/registrationDraft';
+import { isNewOnboardingEnabled } from '@/features/auth/config/onboardingFlag';
+import { getInviteCode } from '@/features/auth/components/onboarding/StepSecure';
 
 type AppState = 'login' | 'register';
 
@@ -13,8 +15,11 @@ const LoginPage = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const isAuthenticated = useIsAuthenticated();
-  // Reopen registration where it was left when the page reloaded after the mobile was verified.
-  const [currentState, setCurrentState] = useState<AppState>(() => (loadValidRegistrationDraft() ? 'register' : 'login'));
+  // Reopen registration where it was left when the page reloaded after the mobile was verified. An invite link opens registration too.
+  const [currentState, setCurrentState] = useState<AppState>(() => {
+    const invited = !isAuthenticated && isNewOnboardingEnabled() && !!getInviteCode();
+    return loadValidRegistrationDraft() || invited ? 'register' : 'login';
+  });
 
 
   // Where to send the user once signed in: the page they originally asked for, else the landing
