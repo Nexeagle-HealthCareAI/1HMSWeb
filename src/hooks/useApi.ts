@@ -33,22 +33,25 @@ export const createMutationHook = <TData, TVariables, TError = Error>(
   });
 };
 
+// 'always' sends the request even when the browser reports no internet, so it fails at once instead of waiting to be sent later.
+type RequestOptions = { networkMode?: 'online' | 'always' };
+
 // Auth API hooks - Complete implementation
 export const useAuthApi = {
   // Login
   login: () => createMutationHook(authApi.login),
 
   // Register
-  register: () => createMutationHook(authApi.register),
+  register: (options?: RequestOptions) => createMutationHook(authApi.register, options),
 
   // Send OTP
-  sendOTP: () => createMutationHook(authApi.sendOTP),
+  sendOTP: (options?: RequestOptions) => createMutationHook(authApi.sendOTP, options),
 
   // Verify OTP
-  verifyOTP: () => createMutationHook(authApi.verifyOTP),
+  verifyOTP: (options?: RequestOptions) => createMutationHook(authApi.verifyOTP, options),
 
   // Set password (for registration)
-  setPassword: () => createMutationHook(authApi.setPassword),
+  setPassword: (options?: RequestOptions) => createMutationHook(authApi.setPassword, options),
 
   // Reset password with userId (for forgot password)
   resetPasswordWithUserId: () => createMutationHook(authApi.resetPasswordWithUserId),

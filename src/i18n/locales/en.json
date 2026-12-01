@@ -3479,6 +3479,14 @@
     "stepOf": "Step {{current}} of {{total}}",
     "done": "Done",
     "progressLabel": "Registration progress",
+    "noConnection": "Can't reach the server. Check your internet connection, then try again.",
+    "serverMessages": {
+      "otpInvalid": "Invalid or already used OTP.",
+      "otpExpired": "OTP has expired.",
+      "otpLocked": "Too many incorrect attempts. Please request a new OTP.",
+      "emailInUse": "Email is already in use by another user.",
+      "deactivated": "This mobile number belongs to a deactivated account. Contact your hospital admin to reactivate it."
+    },
     "back": "Back",
     "backToLogin": "Back to login",
     "you": {

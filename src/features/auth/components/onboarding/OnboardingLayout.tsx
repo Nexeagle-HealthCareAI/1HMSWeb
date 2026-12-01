@@ -71,7 +71,8 @@ export const OnboardingLayout: React.FC<OnboardingLayoutProps> = ({
         </div>
       </aside>
 
-      <div className="flex min-h-0 flex-1 flex-col">
+      {/* From 1024 px the form side is never narrower than 420 px, so field hints are not cut off; the side panel gives way. */}
+      <div className="flex min-h-0 flex-1 flex-col lg:min-w-[420px]">
         {/* Tablet and phone: top strip */}
         <header className="lg:hidden shrink-0 border-b border-border bg-white dark:bg-slate-950">
           <div className="flex min-h-[56px] items-center gap-2 px-2 pr-4">
