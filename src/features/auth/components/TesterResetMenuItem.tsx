@@ -4,6 +4,7 @@ import { RotateCcw } from 'lucide-react';
 import { apiClient } from '@/services/axiosClient';
 import { toast } from '@/hooks/use-toast';
 import { useLogout } from '@/hooks/useLogout';
+import { useAuthStore } from '@/store/authStore';
 import { DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import {
   AlertDialog,
@@ -57,20 +58,25 @@ export const useTesterReset = create<TesterResetState>((set) => ({
   setOpen: (open) => set({ open }),
 }));
 
-let asked = false;
+/** Whose answer the store holds: a user id, or undefined before the first check. */
+let askedFor: string | null | undefined;
 
-/** Asks the API once per page load whether the signed-in user is a Dev tester. */
+/** Asks the API whether the signed-in user is a Dev tester: once per user, so another sign-in in the same tab asks again. */
 export function loadTesterStatus(hostname: string = typeof window !== 'undefined' ? window.location.hostname : ''): Promise<void> {
-  if (asked || !hostname || isProductionSite(hostname)) return Promise.resolve();
-  asked = true;
+  if (!hostname || isProductionSite(hostname)) return Promise.resolve();
+  const userId = useAuthStore.getState().userId;
+  if (askedFor === userId) return Promise.resolve();
+  askedFor = userId;
+  // The previous user's answer is dropped before asking, and a late reply for them is ignored.
+  useTesterReset.setState({ status: null, open: false });
   return apiClient.get<TesterStatus>(ME)
-    .then((status) => useTesterReset.setState({ status }))
+    .then((status) => { if (askedFor === userId) useTesterReset.setState({ status }); })
     .catch(() => { /* 404 (not a Dev server) or not signed in: nothing to show */ });
 }
 
-/** For tests. */
+/** Forgets the stored answer (after a reset, and in tests). */
 export function resetTesterStatus(): void {
-  asked = false;
+  askedFor = undefined;
   useTesterReset.setState({ status: null, open: false });
 }
 
