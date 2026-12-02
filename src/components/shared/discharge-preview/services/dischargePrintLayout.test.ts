@@ -67,3 +67,23 @@ it('lays out both printouts from the same data: patient box, diagnosis first, me
   expect(pdf.getPageCount()).toBeGreaterThanOrEqual(1);
   expect(pdf.getPageCount()).toBeLessThanOrEqual(2);
 });
+
+it('a blank continuation page has no letterhead band, so the same summary needs fewer pages than reusing the letterhead', async () => {
+  // A letterhead with a deep header and footer, so the band a blank page gives back is large.
+  const tpl = await PDFDocument.create(); tpl.addPage([595.28, 841.89]);
+  const file = { arrayBuffer: async () => (await tpl.save()).buffer } as unknown as File;
+  const long = Array.from({ length: 200 }, (_, i) => `Day ${i + 1}: observed on the ward, vitals stable, medicines continued as charted.`).join(' ');
+  const build = (overflowStrategy: 'reuse-template' | 'blank') => buildDischargeTemplateBoundPreview({
+    templateFile: file, margins: { top: 90, bottom: 40, left: 16, right: 16 } as never, overflowStrategy,
+    typography: { family: 'Helvetica', size: 10, color: '#111827' } as never,
+    printFields: [{ key: 'courseInHospital', label: 'Course in Hospital', showInPrint: true }] as never,
+    payload: {
+      admissionNo: 'ADM-1', patientName: 'P', patientId: 'PT1', admittedAt: '2026-11-21T08:15:00', dischargedAt: '2026-11-25T11:30:00',
+      fields: { courseInHospital: long }, customFieldValues: {},
+    } as never,
+  });
+  const reused = await PDFDocument.load(await build('reuse-template'));
+  const blank = await PDFDocument.load(await build('blank'));
+  expect(reused.getPageCount()).toBeGreaterThanOrEqual(3);
+  expect(blank.getPageCount()).toBeLessThan(reused.getPageCount());
+});

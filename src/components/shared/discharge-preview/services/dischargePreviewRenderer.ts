@@ -178,7 +178,12 @@ export const buildDischargeTemplateBoundPreview = async ({ templateFile, margins
     // The letterhead's own footer keeps its reserved height; one extra line above it carries the
     // patient's identity and the page number on every page.
     const letterheadFooter = mmToPt(margins.bottom);
-    const footerPad = letterheadFooter + sizeBase + 6;
+    // A blank continuation page has no letterhead to clear, so it uses a plain page margin
+    // rather than leaving an empty band the height of the letterhead's header and footer.
+    const blankTopPad = Math.min(headerPad, mmToPt(15));
+    const blankFooterBand = Math.min(letterheadFooter, mmToPt(12));
+    const blankPages = new Set<number>();
+    let footerPad = letterheadFooter + sizeBase + 6;
     const contentWidth = pageWidth - leftPad - rightPad;
 
     let currentPageIndex = -1;
@@ -194,8 +199,11 @@ export const buildDischargeTemplateBoundPreview = async ({ templateFile, margins
             page = outputDoc.addPage(copied);
         } else {
             page = outputDoc.addPage([pageWidth, pageHeight]);
+            blankPages.add(currentPageIndex);
         }
-        cursorY = pageHeight - headerPad;
+        const blank = blankPages.has(currentPageIndex);
+        cursorY = pageHeight - (blank ? blankTopPad : headerPad);
+        footerPad = (blank ? blankFooterBand : letterheadFooter) + sizeBase + 6;
     };
     await acquirePage();
 
@@ -513,7 +521,7 @@ export const buildDischargeTemplateBoundPreview = async ({ templateFile, margins
     const pages = outputDoc.getPages();
     const identity = fit([payload.patientName, payload.patientId, payload.admissionNo].filter(Boolean).join(' · '), regularFont, labelSize + 0.5, contentWidth - 70);
     pages.forEach((p, i) => {
-        const y = letterheadFooter + 3;
+        const y = (blankPages.has(i) ? blankFooterBand : letterheadFooter) + 3;
         p.drawLine({ start: { x: leftPad, y: y + labelSize + 4 }, end: { x: pageWidth - rightPad, y: y + labelSize + 4 }, thickness: 0.5, color: ruleColor });
         p.drawText(identity, { x: leftPad, y, size: labelSize + 0.5, font: regularFont, color: hexToPdfRgb('#94a3b8') });
         const pageText = `Page ${i + 1} of ${pages.length}`;

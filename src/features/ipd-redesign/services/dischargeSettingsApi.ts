@@ -59,7 +59,10 @@ export const isHospitalLetterhead = (doctorId?: string | null) => doctorId === H
  * "system default" choice), else the hospital's, else null (the system default is generated). */
 export const pickEffectiveLetterhead = (own: DischargeSettings | null | undefined, hospital: DischargeSettings | null | undefined): DischargeSettings | null => {
     if (own && (own.uri || own.useSystemDefaultLetterhead)) return own;
-    if (hospital?.uri) return hospital;
+    // On the hospital's letterhead the hospital's margins still apply (they fit that design), but a
+    // doctor who saved their own "next page" choice gets it: picking "Blank page" in their designer
+    // must not be overridden by the hospital's "Reuse letterhead".
+    if (hospital?.uri) return own && typeof own.overFlowPage === 'boolean' ? { ...hospital, overFlowPage: own.overFlowPage } : hospital;
     return own ?? null;
 };
 

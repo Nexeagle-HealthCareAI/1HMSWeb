@@ -4542,7 +4542,7 @@ const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(
                       const quickFrequencies = ['OD', 'BD', 'TDS', 'QID', 'HS', 'SOS(PRN)', 'EOD', 'STAT', '1-0-0', '0-0-1', '1-0-1', '1-1-1', '2-0-2', '1-1-1-1'];
                       const quickInstructions = ['After food', 'Before food', 'With water', 'At bedtime'];
                       const quickDurations = ['3D', '5D', '7D', '10D', '14D', '1M'];
-                      const quickRoutes = ['PO', 'IV', 'IM', 'Topical', 'Inhalation', 'Eye', 'Ear', 'Nasal'];
+                      const quickRoutes = ['Oral', 'Sublingual', 'IV', 'IM', 'Topical', 'Inhalation', 'Eye', 'Ear', 'Nasal'];
 
                       return (
                         <div
