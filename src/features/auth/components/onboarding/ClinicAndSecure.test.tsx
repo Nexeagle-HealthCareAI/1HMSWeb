@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, onlineManager } from '@tanstack/react-query';
 import en from '@/i18n/locales/en.json';
 
 // A stand-in Mapbox token, set before the address lookup reads it.
@@ -229,6 +229,24 @@ describe('registration, new Step 3', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Email is already in use by another user.');
     expect(hospitals.registerHospital).not.toHaveBeenCalled();
     expect(field('Email')).toHaveValue('anita@example.com');
+  });
+
+  it('says the server cannot be reached and offers "Try again" when offline (SAVE-04)', async () => {
+    api.setPassword.mockRejectedValueOnce(Object.assign(new Error('Network Error'), { code: 'ERR_NETWORK' }));
+    renderAt(5, filledClinic);
+    fillAccount();
+    onlineManager.setOnline(false);
+    try {
+      fireEvent.click(button('Start'));
+      expect(await screen.findByRole('alert')).toHaveTextContent("Can't reach the server. Check your internet connection, then try again.");
+    } finally {
+      onlineManager.setOnline(true);
+    }
+    expect(field('Email')).toHaveValue('anita@example.com');
+
+    fireEvent.click(button('Try again'));
+    expect(await screen.findByText('Your workspace is ready')).toBeInTheDocument();
+    expect(hospitals.registerHospital).toHaveBeenCalledTimes(1);
   });
 
   it('applies the code from an invite link, and lets it be removed (R20)', () => {

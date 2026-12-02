@@ -26,6 +26,7 @@ import { OnboardingLayout } from '@/features/auth/components/onboarding/Onboardi
 import { StepYou, getMobileBlock, type MobileBlock } from '@/features/auth/components/onboarding/StepYou';
 import { StepClinic, getMissingClinicDetails } from '@/features/auth/components/onboarding/StepClinic';
 import { StepSecure, SetupDone, getInviteCode } from '@/features/auth/components/onboarding/StepSecure';
+import { translateServerMessage } from '@/features/auth/components/onboarding/serverMessages';
 
 /**
  * Set-password refusals that mean an earlier attempt saved the account but its answer never arrived: a new account has no email or
@@ -40,10 +41,12 @@ interface RegistrationProps {
 
 export const Registration: React.FC<RegistrationProps> = ({ onRegister, onSwitchToLogin }) => {
   // Using useAuthApi instead of AuthService
-  const registerMutation = useAuthApi.register();
-  const sendOTPMutation = useAuthApi.sendOTP();
-  const verifyOTPMutation = useAuthApi.verifyOTP();  
-  const setPasswordMutation = useAuthApi.setPassword();
+  // New registration: without a connection, show an error to retry from. The default would wait silently until the internet returns.
+  const requestOptions = isNewOnboardingEnabled() ? { networkMode: 'always' as const } : undefined;
+  const registerMutation = useAuthApi.register(requestOptions);
+  const sendOTPMutation = useAuthApi.sendOTP(requestOptions);
+  const verifyOTPMutation = useAuthApi.verifyOTP(requestOptions);
+  const setPasswordMutation = useAuthApi.setPassword(requestOptions);
   
   // Auth store actions
   const { setToken, setUserId, setUserRole, getUserId, getToken, setAuthenticatedUser, setHospitalId, setEmployeeId } = useAuthStore();
@@ -209,8 +212,19 @@ export const Registration: React.FC<RegistrationProps> = ({ onRegister, onSwitch
     }
   }, []);
 
-  // Helper function to get user-friendly error messages
+  // The message shown to the person. In the new registration, known server sentences appear in the chosen language.
   const getErrorMessage = (error: any): string => {
+    const message = readErrorMessage(error);
+    return newOnboarding ? translateServerMessage(message, t) : message;
+  };
+
+  // Helper function to get user-friendly error messages
+  const readErrorMessage = (error: any): string => {
+    // The request got no answer at all: no internet, or the server cannot be reached.
+    if (newOnboarding && !error?.response && error?.code === 'ERR_NETWORK') {
+      return t('onboarding.noConnection');
+    }
+
     // If it's already a user-friendly message, return it
     if (error instanceof Error && !error.message.includes('Request failed')) {
       return error.message;

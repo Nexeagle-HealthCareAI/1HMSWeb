@@ -18,6 +18,7 @@ vi.mock('@/components/ui/dropdown-menu', () => ({
 import {
   TesterResetDialog, TesterResetMenuItem, isProductionSite, loadTesterStatus, resetTesterStatus, useTesterReset,
 } from './TesterResetMenuItem';
+import { useAuthStore } from '@/store/authStore';
 
 const tester = { available: true, isTester: true, maskedMobile: '90******01' };
 const dryRun = { success: true, hospitals: ['Test Hospital'], users: 1, tables: [{ table: 'dbo.users', rows: 1 }], totalRows: 12 };
@@ -49,6 +50,33 @@ describe('Reset test account (Dev only)', () => {
     expect(isProductionSite('1hms-dev.nexeagle.com')).toBe(false);
     await loadTesterStatus('1hms.nexeagle.com');
     expect(get).not.toHaveBeenCalled();
+  });
+
+  it('asks again when a different user signs in without a page reload', async () => {
+    const openMenuAs = (userId: string) => {
+      useAuthStore.setState({ userId });
+      return render(<TesterResetMenuItem />);
+    };
+    get.mockImplementation(() => Promise.resolve(
+      useAuthStore.getState().userId === 'tester' ? tester : { available: true, isTester: false },
+    ));
+
+    const first = openMenuAs('normal');
+    await waitFor(() => expect(get).toHaveBeenCalledTimes(1));
+    expect(screen.queryByText('Reset test account')).toBeNull();
+    first.unmount();
+
+    const second = openMenuAs('tester');
+    expect(await screen.findByText('Reset test account')).toBeInTheDocument();
+    second.unmount();
+
+    // The same user opening the menu again needs no new request.
+    openMenuAs('tester').unmount();
+    expect(get).toHaveBeenCalledTimes(2);
+
+    openMenuAs('normal');
+    await waitFor(() => expect(get).toHaveBeenCalledTimes(3));
+    expect(screen.queryByText('Reset test account')).toBeNull();
   });
 
   it('for a tester: dry run first, then reset, sign out and back to sign-up', async () => {

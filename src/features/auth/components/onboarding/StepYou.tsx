@@ -7,6 +7,7 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { devOtpFor, useDevOtp } from '@/features/auth/services/devOtp';
 import { FIELD_CLASS, MAIN_ACTION_CLASS, useFieldsInView } from './mobileForm';
+import { translateServerMessage } from './serverMessages';
 
 /** Why the number just entered cannot be registered, as answered by the register call. */
 export interface MobileBlock {
@@ -180,7 +181,7 @@ export const StepYou: React.FC<StepYouProps> = ({
               <p className="font-semibold">
                 {t(mobileBlock.type === 'registered' ? 'onboarding.you.alreadyTitle' : 'onboarding.you.deactivatedTitle')}
               </p>
-              <p>{mobileBlock.type === 'registered' ? t('onboarding.you.alreadyBody') : mobileBlock.message}</p>
+              <p>{mobileBlock.type === 'registered' ? t('onboarding.you.alreadyBody') : translateServerMessage(mobileBlock.message, t)}</p>
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
