@@ -523,6 +523,14 @@ export const LinkExistingAbhaWizard: React.FC<Props> = ({ hospitalId, open, onOp
           />
         )}
 
+        {/* Keep the ABHA on the hospital's list without putting it on any patient: needed when the
+            person is registered later without their ABHA, and to reach Edit (e.g. change the ABHA's mobile). */}
+        {step === 'confirm' && profile && registerHere && (profile.linkToken || pickedShareId) && (
+          <Button variant="outline" onClick={saveAccount} disabled={busy} className="w-full mt-3">
+            {busy && <Loader2 className="h-4 w-4 mr-2 animate-spin" />} Save the ABHA only, don't register a patient
+          </Button>
+        )}
+
         {step === 'confirm' && profile && !(registerHere && (profile.linkToken || pickedShareId)) && (
           <div className="space-y-3">
             <div className="text-center py-2">
