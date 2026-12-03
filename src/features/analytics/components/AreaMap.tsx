@@ -82,17 +82,51 @@ const FlyTo: React.FC<{ target: { c: [number, number]; key: string } | null; mar
 export const growthColour = (g: number | null) => (g == null ? '#64748B' : g >= 5 ? '#1D4ED8' : g <= -5 ? '#EA580C' : '#94A3B8');
 const growthWord = (g: number | null) => (g == null ? 'new' : g >= 5 ? 'growing' : g <= -5 ? 'falling' : 'steady');
 
-/** Short name for a label on the map: the place, else the pincode. */
-const shortName = (a: GrowthArea) => a.locality || a.city || a.district || a.pincode || a.label;
+/** Short name for a label on the map: the district from the pincode (one spelling for the whole
+ *  board), else the place, else the pincode. */
+const shortName = (a: GrowthArea, districtTaken = false) =>
+    (districtTaken ? a.locality || a.city : null) || a.district || a.locality || a.city || a.pincode || a.label;
 
-type Placed = { a: GrowthArea; c: [number, number] };
+/** Names for the map labels: the district, or the place inside it when two circles share a district. */
+const labelNames = (placed: Placed[]) => {
+    const perDistrict = new Map<string, number>();
+    placed.forEach(p => { if (p.a.district) perDistrict.set(p.a.district, (perDistrict.get(p.a.district) ?? 0) + 1); });
+    return placed.map(p => shortName(p.a, !!p.a.district && (perDistrict.get(p.a.district) ?? 0) > 1));
+};
+
+/** One circle on the map: an area, or several areas that sit on the same spot (a pincode and the
+ *  same town typed without one), added together so their labels never sit on top of each other. */
+type Placed = { a: GrowthArea; c: [number, number]; parts: GrowthArea[] };
+
+/** About 1 km: areas closer than this share a circle. */
+const sameSpot = (p: [number, number], q: [number, number]) => Math.abs(p[0] - q[0]) < 0.01 && Math.abs(p[1] - q[1]) < 0.01;
+
+const mergeSameSpot = (list: { a: GrowthArea; c: [number, number] }[]): Placed[] => {
+    const out: Placed[] = [];
+    for (const x of list) {
+        const hit = out.find(o => sameSpot(o.c, x.c));
+        if (!hit) { out.push({ a: x.a, c: x.c, parts: [x.a] }); continue; }
+        hit.parts.push(x.a);
+        const lead = hit.parts.reduce((m, p) => (p.visits90Days > m.visits90Days ? p : m));
+        hit.a = {
+            ...lead,
+            visits90Days: hit.parts.reduce((t, p) => t + p.visits90Days, 0),
+            patients90Days: hit.parts.reduce((t, p) => t + p.patients90Days, 0),
+            nextMonthForecast: hit.parts.reduce((t, p) => t + p.nextMonthForecast, 0),
+        };
+    }
+    return out;
+};
 
 const usePlaced = (areas: GrowthArea[]) => {
     const coords = useAreaCoords(areas);
-    return useMemo(() => areas
-        .map(a => ({ a, c: a.latitude != null && a.longitude != null ? [a.latitude, a.longitude] as [number, number] : coords[queryFor(a)] }))
-        .filter((x): x is Placed => !!x.c)
-        .sort((x, y) => y.a.visits90Days - x.a.visits90Days), [areas, coords]);
+    return useMemo(() => {
+        const located = areas
+            .map(a => ({ a, c: a.latitude != null && a.longitude != null ? [a.latitude, a.longitude] as [number, number] : coords[queryFor(a)] }))
+            .filter((x): x is { a: GrowthArea; c: [number, number] } => !!x.c)
+            .sort((x, y) => y.a.visits90Days - x.a.visits90Days);
+        return mergeSameSpot(located).sort((x, y) => y.a.visits90Days - x.a.visits90Days);
+    }, [areas, coords]);
 };
 
 const Legend: React.FC = () => (
@@ -109,23 +143,25 @@ const MapView: React.FC<{ placed: Placed[]; labelAll: boolean; zoomWithWheel: bo
     const max = Math.max(1, ...placed.map(p => p.a.visits90Days));
     const markers = useRef<Record<string, L.CircleMarker | null>>({});
     const labelled = labelAll ? placed.length : 6;
+    const names = labelNames(placed);
     return (
         <MapContainer center={[22.5, 82]} zoom={5} scrollWheelZoom={zoomWithWheel} style={{ height: '100%', width: '100%' }}>
             <TileLayer attribution='&copy; OpenStreetMap contributors' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
             <FitTo points={placed.map(p => p.c)} />
             <FlyTo target={target} markers={markers} />
-            {placed.map(({ a, c }, i) => (
+            {placed.map(({ a, c, parts }, i) => (
                 <CircleMarker key={a.label} center={c} radius={7 + Math.sqrt(a.visits90Days / max) * 22}
                     ref={el => { markers.current[a.label] = el; }}
                     pathOptions={{ color: '#fff', fillColor: growthColour(a.growthPercent), fillOpacity: 0.75, weight: 2 }}>
                     {i < labelled && (
                         <Tooltip permanent direction="top" offset={[0, -6]} className="area-label">
-                            {shortName(a)} · <b>{a.visits90Days}</b>
+                            {names[i]} · <b>{a.visits90Days}</b>
                         </Tooltip>
                     )}
                     <Popup>
                         <div className="text-xs leading-relaxed">
-                            <b className="text-sm">{a.label}</b>
+                            <b className="text-sm">{parts.length > 1 ? shortName(a) : a.label}</b>
+                            {parts.length > 1 && <div className="text-slate-500">{parts.map(p => `${p.label} (${p.visits90Days})`).join(', ')}</div>}
                             {a.district && <div>{[a.district, a.state].filter(Boolean).join(', ')}</div>}
                             <div>{a.visits90Days} visits from {a.patients90Days} patients in 90 days</div>
                             <div>{a.growthPercent != null ? `${a.growthPercent > 0 ? '+' : ''}${a.growthPercent}% on the 90 days before` : 'new in this period'}</div>
@@ -171,14 +207,14 @@ export const AreaMap: React.FC<{ areas: GrowthArea[] }> = ({ areas }) => {
                             <Legend />
                         </div>
                         <ol className="md:w-80 max-h-[38%] md:max-h-none overflow-y-auto border-t md:border-t-0 md:border-l border-slate-200 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800">
-                            {placed.map(({ a, c }, i) => (
+                            {placed.map(({ a, c, parts }, i) => (
                                 <li key={a.label}>
                                     <button type="button" onClick={() => setTarget({ c, key: a.label })}
                                         className={cn('w-full text-left px-4 py-2.5 flex items-center gap-3 hover:bg-slate-50 dark:hover:bg-slate-900', target?.key === a.label && 'bg-brand-50 dark:bg-brand-950/40')}>
                                         <span className="w-5 text-xs font-bold text-slate-500">{i + 1}</span>
                                         <span className="h-3 w-3 rounded-full shrink-0" style={{ background: growthColour(a.growthPercent) }} aria-hidden="true" />
                                         <span className="min-w-0 flex-1">
-                                            <span className="block text-sm font-semibold truncate">{a.label}</span>
+                                            <span className="block text-sm font-semibold truncate">{parts.length > 1 ? `${shortName(a)} (${parts.length} areas)` : a.label}</span>
                                             <span className="block text-[11px] text-slate-500 truncate">{[a.district, a.state].filter(Boolean).join(', ') || growthWord(a.growthPercent)}</span>
                                         </span>
                                         <span className="text-right">

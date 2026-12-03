@@ -18,7 +18,9 @@ const areas = [
 describe('AreaMap', () => {
     it('labels the busiest areas on the map and has a legend', async () => {
         render(<AreaMap areas={areas} />);
-        expect(await screen.findByText('Purnia', { exact: false })).toBeInTheDocument();
+        // Both areas are in Purnia district, so each label names its own place.
+        expect(await screen.findByText('Purnia ·', { exact: false })).toBeInTheDocument();
+        expect(screen.getByText('Kasba ·', { exact: false })).toBeInTheDocument();
         expect(screen.getByText('bigger circle, more visits', { exact: false })).toBeInTheDocument();
     });
 
@@ -31,6 +33,16 @@ describe('AreaMap', () => {
         expect(items[0]).toHaveTextContent('Purnia · 854301');
         fireEvent.click(within(items[1]).getByRole('button'));
         expect(within(items[1]).getByRole('button').className).toContain('bg-brand-50');
+    });
+
+    it('puts areas on the same spot into one circle', async () => {
+        const same = [area('Purnia · 854301', 'Purnea', 6, 25.78, 87.47, null), area('Purnia', 'Purnia', 1, 25.781, 87.471, null)];
+        render(<AreaMap areas={same} />);
+        expect(await screen.findByText('7')).toBeInTheDocument(); // one label, visits added
+        fireEvent.click(screen.getByRole('button', { name: /Larger map/ }));
+        const dialog = await screen.findByRole('dialog');
+        expect(within(dialog).getAllByRole('listitem')).toHaveLength(1);
+        expect(within(dialog).getByText('Purnia (2 areas)')).toBeInTheDocument();
     });
 
     it('says when there are no addresses', () => {
