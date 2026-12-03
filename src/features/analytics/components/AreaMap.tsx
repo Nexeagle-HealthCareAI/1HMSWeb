@@ -181,7 +181,7 @@ export const AreaMap: React.FC<{ areas: GrowthArea[] }> = ({ areas }) => {
     const [target, setTarget] = useState<{ c: [number, number]; key: string } | null>(null);
 
     if (areas.length === 0) return <p className="text-sm text-slate-500 py-8 text-center">No patient addresses with a pincode or city yet.</p>;
-    const unplaced = areas.length - placed.length;
+    const unplaced = areas.length - placed.reduce((n, p) => n + p.parts.length, 0);
 
     return (
         <>

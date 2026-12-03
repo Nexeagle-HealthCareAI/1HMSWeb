@@ -43,6 +43,7 @@ describe('AreaMap', () => {
         const dialog = await screen.findByRole('dialog');
         expect(within(dialog).getAllByRole('listitem')).toHaveLength(1);
         expect(within(dialog).getByText('Purnia (2 areas)')).toBeInTheDocument();
+        expect(screen.queryByText(/could not be placed/)).toBeNull();
     });
 
     it('says when there are no addresses', () => {
