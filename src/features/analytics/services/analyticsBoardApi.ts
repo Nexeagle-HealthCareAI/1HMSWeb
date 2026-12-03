@@ -149,6 +149,8 @@ export interface ClinicalWorklistRow {
     chancePercent: number | null;
     sepsisFlag: boolean;
     lastObservationAt: string | null;
+    /** Latest observations are over 24 h old: the score describes the patient back then. */
+    stale?: boolean;
     topDrivers: ClinicalPoint[];
     last24h: ClinicalScorePoint[];
     laceScore: number;
@@ -213,6 +215,7 @@ export interface PatientRiskExplanation {
     qsofaCount: number;
     calibration: ClinicalCalibration[];
     chanceBucket: string | null;
+    calibrationDays?: number;
     dataUsed: { item: string; value: string; at: string | null; source: string; abnormal: boolean }[];
     overStay: ClinicalScorePoint[];
     events: { at: string; kind: string; detail: string }[];

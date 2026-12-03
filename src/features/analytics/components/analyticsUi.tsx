@@ -55,6 +55,14 @@ export const fmtTime = (iso: string | null | undefined) =>
 export const fmtClock = (iso: string | null | undefined) =>
     iso ? new Date(iso).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : '—';
 
+/** A time of day when it is today, otherwise the date too ("04 Jul, 11:36 am"), so an old
+ *  reading never passes for a recent one. */
+export const fmtWhen = (iso: string | null | undefined, now: Date = new Date()) => {
+    if (!iso) return '—';
+    const d = new Date(iso);
+    return d.toDateString() === now.toDateString() ? fmtClock(iso) : fmtTime(iso);
+};
+
 /** "+12%" / "−4 pt" with colour by whether the change is good news. */
 export const Change: React.FC<{ value: number | null | undefined; unit?: 'percent' | 'points' | 'count' | 'days'; higherIsBetter?: boolean; className?: string }> = ({ value, unit = 'percent', higherIsBetter = true, className }) => {
     if (value == null) return null;

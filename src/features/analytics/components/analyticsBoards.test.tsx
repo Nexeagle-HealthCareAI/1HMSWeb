@@ -13,6 +13,7 @@ vi.mock('./AreaMap', () => ({ AreaMap: () => <div>map</div>, growthColour: () =>
 import { analyticsBoardApi } from '../services/analyticsBoardApi';
 import { ClinicalBoard } from './ClinicalBoard';
 import { GrowthBoard } from './GrowthBoard';
+import { fmtWhen } from './analyticsUi';
 
 const wrap = (ui: React.ReactElement) =>
     render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{ui}</QueryClientProvider>);
@@ -54,6 +55,24 @@ describe('clinical board', () => {
         const table = screen.getByRole('table');
         expect(within(table).getByText('Ramesh Yadav')).toBeInTheDocument();
         expect(within(table).queryByText('Farzana Begum')).toBeNull();
+    });
+
+    it('marks a score from old observations and shows their date', async () => {
+        const old = { ...row('a3', 'Sameer Khan', 'High', 9), stale: true, lastObservationAt: '2026-07-04T06:06:00Z' };
+        vi.mocked(analyticsBoardApi.clinical).mockResolvedValue({ ...board, worklist: [old] });
+        wrap(<ClinicalBoard hospitalId="h1" />);
+        expect(await screen.findByText('Old readings')).toBeInTheDocument();
+        expect(screen.getByText(/was high · score 9/)).toBeInTheDocument();
+        expect(screen.getByText(/last 04 Jul/)).toBeInTheDocument();
+        expect(screen.getByText('Take a new set of observations')).toBeInTheDocument();
+    });
+});
+
+describe('fmtWhen', () => {
+    it('gives the date unless the time is today', () => {
+        const now = new Date('2026-12-03T10:00:00');
+        expect(fmtWhen('2026-12-03T08:30:00', now)).not.toMatch(/Dec/);
+        expect(fmtWhen('2026-07-04T11:36:00', now)).toMatch(/04 Jul/);
     });
 });
 
