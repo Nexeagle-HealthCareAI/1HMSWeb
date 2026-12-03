@@ -4,6 +4,7 @@ import { cn } from '@/lib/utils';
 import { analyticsBoardApi, type GrowthForecast, type GrowthKpi, type HospitalGrowthData } from '../services/analyticsBoardApi';
 import { Change, ErrorBlock, LoadingBlock, Panel, fmtInt } from './analyticsUi';
 import { AreaMap, growthColour } from './AreaMap';
+import { DistrictsPanel, IpdMixPanel, SegmentsPanel } from './GrowthBreakdowns';
 
 const HORIZONS: { key: GrowthForecast['key']; label: string; title: string; unit: string }[] = [
     { key: 'day', label: 'Tomorrow', title: 'tomorrow', unit: 'day' },
@@ -87,6 +88,12 @@ export const GrowthBoard: React.FC<{ hospitalId: string }> = ({ hospitalId }) =>
                 </Panel>
             </div>
 
+            <SegmentsPanel segments={data.segments ?? []} />
+
+            <IpdMixPanel mix={data.ipdMix ?? []} />
+
+            <DistrictsPanel districts={data.districts ?? []} />
+
             <div className="flex flex-wrap gap-5 items-start">
                 <Panel className="flex-[1_1_480px]" title="Where patients come from" subtitle="By pincode, last 90 days · circle size: visits · colour: growth on the 90 days before">
                     <AreaMap areas={data.areas} />
@@ -100,7 +107,7 @@ export const GrowthBoard: React.FC<{ hospitalId: string }> = ({ hospitalId }) =>
                     <div className="overflow-x-auto">
                         <table className="w-full text-xs">
                             <thead><tr className="text-[11px] uppercase tracking-wide text-slate-500 border-b border-slate-200 dark:border-slate-800">
-                                <th className="text-left py-2">Area</th><th className="text-right">Visits 90 d</th><th className="text-right">Patients</th><th className="text-right">Growth</th><th className="text-right">Next month</th><th className="text-left pl-3">Top need</th>
+                                <th className="text-left py-2">Area</th><th className="text-right">Visits 90 d</th><th className="text-right">Patients</th><th className="text-right">Growth</th><th className="text-right">Next month</th><th className="text-left pl-3">Top need here</th><th className="text-right">Searches</th><th className="text-left pl-3">Most searched</th>
                             </tr></thead>
                             <tbody>{data.areas.map(a => (
                                 <tr key={a.label} className="border-b border-slate-100 dark:border-slate-800">
@@ -110,12 +117,37 @@ export const GrowthBoard: React.FC<{ hospitalId: string }> = ({ hospitalId }) =>
                                     <td className="text-right"><Change value={a.growthPercent} /></td>
                                     <td className="text-right">{fmtInt(a.nextMonthForecast)}</td>
                                     <td className="pl-3">{a.topSpecialty ?? '—'}</td>
+                                    <td className="text-right" title={a.searches90Days == null ? 'No city on record to match searches' : `${a.bookedOnline90Days} of the visits here were booked online`}>{a.searches90Days == null ? '—' : fmtInt(a.searches90Days)}</td>
+                                    <td className="pl-3">{a.topSearchedNeed ?? '—'}</td>
                                 </tr>
                             ))}</tbody>
                         </table>
                     </div>
                 </Panel>
             </div>
+
+            <Panel title="Demand we're missing" subtitle="Cities where people search Doctor Dekho for care but few come here · last 90 days, searches across all hospitals">
+                {(data.demandGaps ?? []).length === 0 ? (
+                    <p className="text-sm text-slate-500">No city has enough searches yet. Searches carry the city the patient picks from December 2026.</p>
+                ) : (
+                    <div className="overflow-x-auto">
+                        <table className="w-full text-xs">
+                            <thead><tr className="text-[11px] uppercase tracking-wide text-slate-500 border-b border-slate-200 dark:border-slate-800">
+                                <th className="text-left py-2">City</th><th className="text-right">Searches</th><th className="text-right">Booked here online</th><th className="text-right">All visits from there</th><th className="text-left pl-3">Most searched for</th>
+                            </tr></thead>
+                            <tbody>{data.demandGaps.map(g => (
+                                <tr key={g.city} className="border-b border-slate-100 dark:border-slate-800">
+                                    <td className="py-2 font-semibold">{g.city}{g.state ? <span className="font-normal text-slate-500">, {g.state}</span> : null}</td>
+                                    <td className="text-right">{fmtInt(g.searches90Days)}</td>
+                                    <td className="text-right">{fmtInt(g.bookedOnlineHere90Days)}</td>
+                                    <td className="text-right">{fmtInt(g.visitsHere90Days)}</td>
+                                    <td className="pl-3">{g.topSearchedNeed ?? '—'}</td>
+                                </tr>
+                            ))}</tbody>
+                        </table>
+                    </div>
+                )}
+            </Panel>
 
             <div className="flex flex-wrap gap-5 items-start">
                 <Panel className="flex-[1_1_360px]" title="Who our patients are" subtitle={<>Patients seen in the last 12 months · <span className="text-blue-700 font-semibold">men</span> left, <span className="text-orange-700 font-semibold">women</span> right</>}>

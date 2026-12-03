@@ -64,7 +64,17 @@ const growth: HospitalGrowthData = {
         priorPeriodTotal: 100, changeVsPriorPercent: 9, drivers: [{ what: 'Recent trend', effectPercent: 4 }], lastForecast: 131, lastActual: 137, lastErrorPercent: -4.4,
         averageErrorPercent: 6, backtestCount: 8, history: [{ date: '2026-11-30', count: 120 }, { date: '2026-12-01', count: 137 }], projected: [], bySpecialty: [{ name: 'Paediatrics', forecast: 29, changePercent: 18 }],
     })),
-    areas: [{ label: 'Old town · 855107', pincode: '855107', city: 'Old town', district: null, state: null, patients90Days: 300, visits90Days: 920, growthPercent: 2, nextMonthForecast: 318, topSpecialty: 'General medicine' }],
+    areas: [{ label: 'Old town · 855107', pincode: '855107', city: 'Old town', district: null, state: null, patients90Days: 300, visits90Days: 920, growthPercent: 2, nextMonthForecast: 318, topSpecialty: 'General medicine', searches90Days: 64, bookedOnline90Days: 12, topSearchedNeed: 'Paediatrics', locality: 'Belwa', latitude: 26.3, longitude: 87.7 }],
+    districts: [{ district: 'Kishanganj', state: 'Bihar', visits90Days: 920, patients90Days: 300, growthPercent: 4, sharePercent: 61, nextMonthForecast: 330, topPlaces: ['Belwa (210)'] }],
+    segments: [
+        { kind: 'opd', dimension: 'sex', segment: 'Female', last30Days: 400, next7Days: 100, next30Days: 420, changePercent: 5, sharePercent: 55 },
+        { kind: 'ipd', dimension: 'age', segment: '60–69', last30Days: 20, next7Days: 5, next30Days: 24, changePercent: 20, sharePercent: 30 },
+    ],
+    ipdMix: [
+        { grouping: 'specialty', category: 'General Medicine', admissions90Days: 80, previous90Days: 60, growthPercent: 33.3, next30Forecast: 30, malePercent: 52, femalePercent: 48, over60Percent: 40, under18Percent: 5, averageStayDays: 3.8, commonDiagnoses: [] },
+        { grouping: 'condition', category: 'Infections', admissions90Days: 41, previous90Days: 20, growthPercent: 105, next30Forecast: 12, malePercent: 50, femalePercent: 50, over60Percent: 20, under18Percent: 15, averageStayDays: 3.1, commonDiagnoses: ['Dengue fever (22)'] },
+    ],
+    demandGaps: [{ city: 'Purnia', state: 'Bihar', searches90Days: 188, visitsHere90Days: 9, bookedOnlineHere90Days: 2, topSearchedNeed: 'Orthopaedics' }],
     pyramid: [{ band: '70+', male: 3, female: 4, other: 0 }],
     seasonality: [{ specialty: 'Paediatrics', monthIndex: Array(12).fill(1) }],
     kpis: [{ key: 'newPatients', label: 'New patients, last 30 days', value: 742, unit: 'count', change: 14, changeUnit: 'percent', higherIsBetter: true, note: '' }],
@@ -84,5 +94,12 @@ describe('hospital growth board', () => {
         expect(screen.getAllByText('3,700').length).toBeGreaterThan(0);
         expect(screen.getByText('Old town · 855107')).toBeInTheDocument();
         expect(screen.getByText('Add OPD cover on Mondays around 10:00')).toBeInTheDocument();
+        expect(screen.getByText('Purnia')).toBeInTheDocument();
+        expect(screen.getByText('188')).toBeInTheDocument();
+        expect(screen.getByText('Kishanganj')).toBeInTheDocument();
+        expect(screen.getByText('Belwa (210)')).toBeInTheDocument();
+        expect(screen.getByText('General Medicine')).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('tab', { name: 'By condition' }));
+        expect(screen.getByText('Dengue fever (22)')).toBeInTheDocument();
     });
 });

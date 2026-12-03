@@ -40,6 +40,58 @@ export interface GrowthArea {
     growthPercent: number | null;
     nextMonthForecast: number;
     topSpecialty: string | null;
+    searches90Days: number | null;
+    bookedOnline90Days: number;
+    topSearchedNeed: string | null;
+    locality: string | null;
+    latitude: number | null;
+    longitude: number | null;
+}
+
+export interface GrowthDistrict {
+    district: string;
+    state: string | null;
+    visits90Days: number;
+    patients90Days: number;
+    growthPercent: number | null;
+    sharePercent: number;
+    nextMonthForecast: number;
+    topPlaces: string[];
+}
+
+export interface GrowthSegment {
+    kind: 'opd' | 'ipd';
+    dimension: 'sex' | 'age';
+    segment: string;
+    last30Days: number;
+    next7Days: number;
+    next30Days: number;
+    changePercent: number | null;
+    sharePercent: number;
+}
+
+export interface GrowthIpdCategory {
+    grouping: 'specialty' | 'condition';
+    category: string;
+    admissions90Days: number;
+    previous90Days: number;
+    growthPercent: number | null;
+    next30Forecast: number;
+    malePercent: number | null;
+    femalePercent: number | null;
+    over60Percent: number | null;
+    under18Percent: number | null;
+    averageStayDays: number | null;
+    commonDiagnoses: string[];
+}
+
+export interface GrowthDemandGap {
+    city: string;
+    state: string | null;
+    searches90Days: number;
+    visitsHere90Days: number;
+    bookedOnlineHere90Days: number;
+    topSearchedNeed: string | null;
 }
 
 export interface GrowthAgeBand { band: string; male: number; female: number; other: number }
@@ -68,6 +120,10 @@ export interface HospitalGrowthData {
     journey: GrowthJourneyStep[];
     busyHours: GrowthBusyHour[];
     suggestions: GrowthSuggestion[];
+    demandGaps: GrowthDemandGap[];
+    districts: GrowthDistrict[];
+    segments: GrowthSegment[];
+    ipdMix: GrowthIpdCategory[];
 }
 
 // ---- Clinical --------------------------------------------------------------------------------

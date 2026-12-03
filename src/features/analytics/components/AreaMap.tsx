@@ -21,8 +21,8 @@ const queryFor = (a: GrowthArea) => a.pincode ?? [a.city, a.district, a.state].f
 const useAreaCoords = (areas: GrowthArea[]) => {
     const [coords, setCoords] = useState<Coords>(readCache);
     useEffect(() => {
-        if (!MAPBOX_TOKEN) return;
-        const missing = areas.map(queryFor).filter(q => q && !(q in coords));
+        if (!MAPBOX_TOKEN) return; // areas with a known pincode already carry coordinates from the server
+        const missing = areas.filter(a => a.latitude == null || a.longitude == null).map(queryFor).filter(q => q && !(q in coords));
         if (missing.length === 0) return;
         let cancelled = false;
         (async () => {
@@ -61,10 +61,9 @@ export const growthColour = (g: number | null) => (g == null ? '#64748B' : g >= 
 export const AreaMap: React.FC<{ areas: GrowthArea[] }> = ({ areas }) => {
     const coords = useAreaCoords(areas);
     const placed = useMemo(() => areas
-        .map(a => ({ a, c: coords[queryFor(a)] }))
+        .map(a => ({ a, c: a.latitude != null && a.longitude != null ? [a.latitude, a.longitude] as [number, number] : coords[queryFor(a)] }))
         .filter((x): x is { a: GrowthArea; c: [number, number] } => !!x.c), [areas, coords]);
 
-    if (!MAPBOX_TOKEN) return <p className="text-sm text-slate-500 py-8 text-center">The map needs a Mapbox token (VITE_MAPBOX_TOKEN); the table beside it has the same figures.</p>;
     if (areas.length === 0) return <p className="text-sm text-slate-500 py-8 text-center">No patient addresses with a pincode or city yet.</p>;
 
     const max = Math.max(1, ...areas.map(a => a.visits90Days));
