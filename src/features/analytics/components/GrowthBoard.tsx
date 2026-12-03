@@ -17,6 +17,24 @@ const SHADES = ['#EEF2FF', '#E0E7FF', '#C7D2FE', '#A5B4FC', '#818CF8', '#6366F1'
 
 const shade = (v: number, max: number) => (max <= 0 ? SHADES[0] : SHADES[Math.min(SHADES.length - 1, Math.round((v / max) * (SHADES.length - 1)))]);
 
+/** The six figures an admin looks at first; the rest sit lower down. */
+const HEADLINE_KPIS = ['visits', 'newPatients', 'noShow', 'online', 'revenuePerVisit', 'rxFilledHere'];
+
+/** Past forecasts for this period have missed by 40% or more on average, over at least three checks. */
+export const isUnreliable = (f: GrowthForecast) => (f.backtestCount ?? 0) >= 3 && (f.averageErrorPercent ?? 0) >= 40;
+
+const KpiGrid: React.FC<{ kpis: GrowthKpi[] }> = ({ kpis }) => (
+    <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
+        {kpis.map(k => (
+            <div key={k.key} className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 p-3.5 flex flex-col gap-1">
+                <span className="text-xs text-slate-600 dark:text-slate-300">{k.label}</span>
+                <span className="text-2xl font-bold">{kpiValue(k)} <Change value={k.change} unit={k.changeUnit} higherIsBetter={k.higherIsBetter} /></span>
+                <span className="text-[11px] text-slate-500">{k.note}</span>
+            </div>
+        ))}
+    </div>
+);
+
 const kpiValue = (k: GrowthKpi) =>
     k.value == null ? '—' : k.unit === 'percent' ? `${k.value}%` : k.unit === 'inr' ? `₹${fmtInt(k.value)}` : fmtInt(k.value);
 
@@ -34,9 +52,14 @@ export const GrowthBoard: React.FC<{ hospitalId: string }> = ({ hospitalId }) =>
     const data = query.data;
     const f = data.forecasts.find(x => x.key === horizon) ?? data.forecasts[0];
     const h = HORIZONS.find(x => x.key === f.key)!;
+    const headline = HEADLINE_KPIS.map(k => data.kpis.find(x => x.key === k)).filter((k): k is GrowthKpi => !!k);
+    const otherKpis = data.kpis.filter(k => !HEADLINE_KPIS.includes(k.key));
+    const unreliable = isUnreliable(f);
 
     return (
         <div className="flex flex-col gap-5">
+            {headline.length > 0 && <section aria-label="Last 30 days at a glance"><KpiGrid kpis={headline} /></section>}
+
             <div className="flex flex-wrap gap-2" role="tablist" aria-label="Forecast period">
                 {HORIZONS.map(x => (
                     <button key={x.key} type="button" role="tab" aria-selected={horizon === x.key} onClick={() => setHorizon(x.key)}
@@ -66,7 +89,10 @@ export const GrowthBoard: React.FC<{ hospitalId: string }> = ({ hospitalId }) =>
                             </div>
                         ))}
                     </div>
-                    <p className="text-[11px] text-emerald-900 dark:text-emerald-200 bg-emerald-50 dark:bg-emerald-950/40 rounded-lg p-2.5">
+                    <p className={cn('text-[11px] rounded-lg p-2.5', unreliable
+                        ? 'text-amber-900 dark:text-amber-200 bg-amber-50 dark:bg-amber-950/40'
+                        : 'text-emerald-900 dark:text-emerald-200 bg-emerald-50 dark:bg-emerald-950/40')}>
+                        {unreliable && <b className="block mb-0.5">Not yet reliable: go by the range, not the single number.</b>}
                         {f.lastForecast != null
                             ? <>Last {h.unit}: forecast {fmtInt(f.lastForecast)}, actual {fmtInt(f.lastActual)} ({Math.abs(f.lastErrorPercent ?? 0)}% off). Average miss over {f.backtestCount} checks: {f.averageErrorPercent}%.</>
                             : <>Not enough history yet to check this forecast against past {h.unit}s.</>}
@@ -158,15 +184,12 @@ export const GrowthBoard: React.FC<{ hospitalId: string }> = ({ hospitalId }) =>
                 </Panel>
             </div>
 
-            <section className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3">
-                {data.kpis.map(k => (
-                    <div key={k.key} className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 p-3.5 flex flex-col gap-1">
-                        <span className="text-xs text-slate-600 dark:text-slate-300">{k.label}</span>
-                        <span className="text-2xl font-bold">{kpiValue(k)} <Change value={k.change} unit={k.changeUnit} higherIsBetter={k.higherIsBetter} /></span>
-                        <span className="text-[11px] text-slate-500">{k.note}</span>
-                    </div>
-                ))}
-            </section>
+            {otherKpis.length > 0 && (
+                <section aria-label="More figures, last 30 days" className="flex flex-col gap-2">
+                    <h2 className="text-sm font-semibold text-slate-700 dark:text-slate-300">More figures, last 30 days</h2>
+                    <KpiGrid kpis={otherKpis} />
+                </section>
+            )}
 
             <div className="flex flex-wrap gap-5 items-start">
                 <Panel className="flex-[1_1_480px]" title="A visit, step by step" subtitle="Median minutes, last 30 days · from token, consultation and billing times">

@@ -379,15 +379,14 @@ export const AdminDashboard = () => {
 
       {/* Enhanced Top Navigation with Hospital ID and Modernized Nav Tabs - Mobile Optimized */}
       <section className={`z-40 ${(currentView === 'system-config' || currentView === 'system-config-hospital') ? 'mx-2 sm:mx-4 lg:mx-6' : ''}`}>
-        <div className="flex flex-col xl:flex-row items-center justify-between gap-4 bg-gradient-to-r from-brand-600 via-brand-600 to-violet-600 dark:from-brand-900/80 dark:via-brand-900/80 dark:to-violet-900/80 rounded-[2rem] p-5 text-white shadow-lg relative overflow-hidden">
-          {/* Decorative flare */}
-          <div className="absolute top-0 right-0 w-64 h-64 bg-white/10 rounded-full blur-3xl -translate-y-1/3 translate-x-1/3 pointer-events-none" />
+        {/* Slim bar: title and hospital ID on the left, sections on the right, so the boards start high on the screen. */}
+        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 bg-brand-900 dark:bg-brand-950 rounded-2xl px-4 py-3 text-white shadow-sm relative">
 
           {/* Left: Title, badges, hospital ID */}
           <div className="relative z-10 flex flex-col gap-1 min-w-0 shrink-0 w-full xl:w-auto">
             <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
-              <h1 className="text-xl sm:text-2xl font-bold text-white tracking-tight leading-tight drop-shadow-sm flex items-center gap-2">
-                <Building2 className="h-6 w-6 text-brand-200 shrink-0" />
+              <h1 className="text-base sm:text-lg font-bold text-white tracking-tight leading-tight flex items-center gap-2">
+                <Building2 className="h-5 w-5 text-brand-200 shrink-0" />
                 {t('admin.adminBoard')}
               </h1>
               {hospitalAccessRestricted && (
@@ -411,7 +410,7 @@ export const AdminDashboard = () => {
               )}
             </div>
             {hospitalId && (
-              <div className="flex items-center gap-2 text-xs sm:text-sm text-brand-100 pl-1 mt-1 flex-wrap">
+              <div className="flex items-center gap-2 text-[11px] text-brand-100 pl-1 flex-wrap">
                 <span className="font-medium whitespace-nowrap">{t('admin.hospitalIdLabel')}</span>
                 <span className="relative group">
                   <span className="font-mono bg-white/15 px-2 py-0.5 rounded border border-white/10 select-all cursor-pointer font-bold tracking-wider hover:bg-white/20 transition-all" title="Click to select and copy ID">
@@ -423,7 +422,7 @@ export const AdminDashboard = () => {
           </div>
 
           {/* Right: Navigation Tabs inside capsule */}
-          <nav className="relative z-10 w-full xl:w-auto xl:flex-1 min-w-0 xl:ml-4 grid grid-cols-2 sm:grid-cols-4 xl:flex xl:flex-nowrap gap-2 bg-black/15 dark:bg-black/40 backdrop-blur-sm rounded-2xl p-1.5 shadow-inner">
+          <nav aria-label="Admin sections" className="relative z-10 w-full xl:w-auto xl:flex-1 min-w-0 xl:ml-4 flex flex-nowrap overflow-x-auto gap-1.5 bg-black/20 dark:bg-black/40 rounded-xl p-1">
             {adminModules.map((module) => {
               const isActive = currentView === module.id;
               const isLocked = !accessUnlocked && module.id !== 'dashboard' && module.id !== 'system-config' && module.id !== 'ai-predictive-analysis';
@@ -443,10 +442,10 @@ export const AdminDashboard = () => {
                   aria-pressed={isActive}
                   tabIndex={isLocked ? -1 : 0}
                   title={isLocked ? t('admin.adminFeaturesLocked') : module.description}
-                  className={`group w-full xl:flex-1 flex flex-col items-center text-center sm:items-start sm:text-left gap-0.5 rounded-xl px-2.5 py-2 xl:py-1.5 border transition-all duration-300 xl:min-w-[120px] ${isActive
+                  className={`group flex-none sm:flex-1 min-h-[44px] flex flex-col justify-center items-start text-left gap-0.5 rounded-lg px-3 py-1.5 border transition-colors sm:min-w-[120px] ${isActive
                     ? 'bg-white text-brand-600 dark:text-brand-400 border-transparent shadow-xl shadow-black/10'
                     : 'bg-transparent border-transparent text-brand-50 hover:bg-white/10 hover:text-white'
-                    } ${isLocked ? 'opacity-40 cursor-not-allowed' : 'hover:-translate-y-0.5'}`}
+                    } ${isLocked ? 'opacity-40 cursor-not-allowed' : ''}`}
                 >
                   <div className="flex items-center justify-center sm:justify-start gap-1.5 font-semibold w-full">
                     <span className={`p-1 rounded-lg ${isActive ? 'bg-brand-50 dark:bg-zinc-800' : 'bg-white/10 dark:bg-slate-800'}`}>
@@ -454,7 +453,7 @@ export const AdminDashboard = () => {
                     </span>
                     <span className={`hidden sm:inline text-[12px] line-clamp-1 ${isActive ? 'font-bold' : 'font-medium'}`}>{module.name}</span>
                   </div>
-                  <span className="sm:hidden text-[10px] font-medium w-full text-center line-clamp-1 leading-tight">{module.name}</span>
+                  <span className="sm:hidden text-[13px] font-semibold whitespace-nowrap leading-tight">{module.name}</span>
                   <p className={`hidden sm:block text-[10px] leading-snug w-full line-clamp-2 opacity-90 mt-0.5 ${isActive ? 'text-brand-600/90 dark:text-brand-400/90 font-semibold' : 'text-brand-100/80 dark:text-gray-400'}`}>
                     {module.description}
                   </p>

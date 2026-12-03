@@ -121,4 +121,22 @@ describe('hospital growth board', () => {
         fireEvent.click(screen.getByRole('tab', { name: 'By condition' }));
         expect(screen.getByText('Dengue fever (22)')).toBeInTheDocument();
     });
+
+    it('puts the key figures first and warns when the forecast has been missing badly', async () => {
+        const shaky = {
+            ...growth,
+            forecasts: growth.forecasts.map(f => ({ ...f, averageErrorPercent: 87, lastForecast: 3, lastActual: 11 })),
+            kpis: [
+                { key: 'referred', label: 'Referred visits', value: 1, unit: 'count', change: null, changeUnit: 'percent', higherIsBetter: true, note: '' },
+                { key: 'visits', label: 'Visits, last 30 days', value: 22, unit: 'count', change: 144, changeUnit: 'percent', higherIsBetter: true, note: '' },
+            ],
+        } as HospitalGrowthData;
+        vi.mocked(analyticsBoardApi.growth).mockResolvedValue(shaky);
+        wrap(<GrowthBoard hospitalId="h1" />);
+        const glance = await screen.findByRole('region', { name: 'Last 30 days at a glance' });
+        expect(within(glance).getByText('Visits, last 30 days')).toBeInTheDocument();
+        expect(within(glance).queryByText('Referred visits')).toBeNull();
+        expect(within(screen.getByRole('region', { name: 'More figures, last 30 days' })).getByText('Referred visits')).toBeInTheDocument();
+        expect(screen.getByText(/Not yet reliable/)).toBeInTheDocument();
+    });
 });
