@@ -31,6 +31,9 @@ export interface AdmissionPatientDetail {
     fullName?: string | null;
     mobile?: string | null;
     ageYears?: number | null;
+    /** What the API sends: age in the unit below (Y, M or D). */
+    age?: number | null;
+    ageUnit?: string | null;
     dateOfBirth?: string | null;
     sex?: string | null;
     bloodGroup?: string | null;

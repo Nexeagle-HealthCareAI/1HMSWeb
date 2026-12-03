@@ -16,6 +16,7 @@ import { downloadHtmlAsPdf, openPrintHtml } from '@/utils/printUtils';
 import { buildAdmissionConfirmationA4 } from '@/printTemplates/admissionConfirmationA4';
 import { useHospitalApi } from '@/hooks/useApi';
 import { EditAdmissionSheet } from './EditAdmissionSheet';
+import { ageSex } from '../utils/ageSex';
 
 const INPUT_CLS = 'h-10 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-205 dark:border-zinc-800 focus:bg-white dark:focus:bg-zinc-900 focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 transition-all duration-200 hover:border-slate-300 dark:hover:border-zinc-700';
 
@@ -61,7 +62,7 @@ export const AdmissionDetailsPanel: React.FC<Props> = ({ admission, isActive, on
             admittedAt: admission.admittedAt,
             patientName: admission.patientName || admission.patientId || '',
             patientId: admission.patientId || '',
-            ageGender: admission.patientAge != null ? `${admission.patientAge}${admission.patientSex ?? ''}` : '',
+            ageGender: ageSex(admission.patientAge, admission.patientSex),
             admissionType: admission.admissionType,
             wardBed: admission.bedCode ? `${admission.wardName ? admission.wardName + ' · ' : ''}${admission.bedCode}` : undefined,
             admittingDoctorName: doctorName,

@@ -43,6 +43,7 @@ import { PackageTypePicker } from '@/features/hospital/components/masters/Packag
 import { ReferrerPicker } from '../components/ReferrerPicker';
 import { Icd10CodePicker } from '../components/Icd10CodePicker';
 import { LocationTypeahead } from '@/features/appointment/components/LocationTypeahead';
+import { ageSex, sexCode } from '../utils/ageSex';
 
 // Three steps. The admission type is no longer a step of its own — it sits above the steps and
 // can be changed at any point. Only the Patient step has required fields.
@@ -90,6 +91,8 @@ const REFERRING_FACILITY_TYPES: { value: 'PHC' | 'NURSING_HOME' | 'HOSPITAL' | '
 ];
 
 const ROOM_CATEGORIES = ['GENERAL', 'SEMI_PRIVATE', 'PRIVATE'];
+
+const OPEN_ADMISSION_STATUSES = ['PRE_ADMIT', 'ADMITTED', 'DISCHARGE_INITIATED', 'DISCHARGE_BILLED'];
 
 const SEX_OPTIONS: { value: 'M' | 'F' | 'O'; label: string }[] = [
     { value: 'M', label: 'Male' },
@@ -582,8 +585,9 @@ export const AdmitPatientSheet: React.FC<Props> = ({ open, onOpenChange, onAdmit
     const prefillFrom = (p: AdmissionPatientDetail) => {
         setForm(f => ({
             ...f,
-            fullName: p.fullName ?? '', sex: p.sex ?? '',
-            ageYears: p.ageYears != null ? String(p.ageYears) : '',
+            fullName: p.fullName ?? '', sex: sexCode(p.sex) || f.sex,
+            ageYears: (p.ageYears ?? p.age) != null ? String(p.ageYears ?? p.age) : '',
+            ageUnit: p.ageUnit === 'M' || p.ageUnit === 'D' ? p.ageUnit : 'Y',
             dateOfBirth: p.dateOfBirth ? p.dateOfBirth.slice(0, 10) : '',
             bloodGroup: p.bloodGroup ?? '', religion: p.religion ?? '', nationality: p.nationality ?? 'India',
             mobile: p.mobile ?? '', alternateMobile: p.alternateMobile ?? '', email: p.email ?? '',
@@ -641,8 +645,10 @@ export const AdmitPatientSheet: React.FC<Props> = ({ open, onOpenChange, onAdmit
     // requirement either way, since nothing on the Advance & Bed step is ever required.
     // Phones are optional, but one started and not finished would save a wrong number.
     const partialPhone = [form.mobile, form.emergencyContactPhone, form.alternateMobile].some(p => p.length > 0 && p.length < 10);
+    // One patient, one open stay (the API refuses a second one too).
+    const openAdmission = selectedPatientId ? history.find(h => OPEN_ADMISSION_STATUSES.includes(h.statusCode)) ?? null : null;
     const canSubmit = useMemo(() => {
-        if (partialPhone) return false;
+        if (partialPhone || openAdmission) return false;
         if (selectedPatientId) return true;
         if (isEmergencyQuickAdmit) {
             if (!form.sex || (!form.ageYears.trim() && !form.dateOfBirth)) return false;
@@ -650,11 +656,12 @@ export const AdmitPatientSheet: React.FC<Props> = ({ open, onOpenChange, onAdmit
             return false;
         }
         return true;
-    }, [partialPhone, selectedPatientId, isEmergencyQuickAdmit, form.fullName, form.sex, form.ageYears, form.dateOfBirth]);
+    }, [partialPhone, openAdmission, selectedPatientId, isEmergencyQuickAdmit, form.fullName, form.sex, form.ageYears, form.dateOfBirth]);
 
     const submit = async () => {
         if (!canSubmit || submitting) {
             if (isEmergencyQuickAdmit) toast({ title: 'Incomplete', description: 'Sex and approximate age are required.', variant: 'destructive' });
+            else if (openAdmission) toast({ title: 'Already admitted', description: `Open ${openAdmission.admissionNo} instead, or discharge it first.`, variant: 'destructive' });
             else if (partialPhone) toast({ title: 'Check the phone number', description: 'A phone number needs all 10 digits, or leave it empty.', variant: 'destructive' });
             else toast({ title: 'Incomplete', description: 'Patient name is required.', variant: 'destructive' });
             return;
@@ -778,7 +785,7 @@ export const AdmitPatientSheet: React.FC<Props> = ({ open, onOpenChange, onAdmit
             admittedAt: success.admittedAt ?? new Date().toISOString(),
             patientName: form.fullName || namePreview || success.patientId || '',
             patientId: success.patientId || '',
-            ageGender: form.ageYears ? `${form.ageYears}${form.ageUnit === 'Y' ? '' : form.ageUnit}${form.sex}` : form.sex,
+            ageGender: ageSex(form.ageYears, form.sex, form.ageUnit),
             admissionType: form.admissionType,
             wardBed: pickedBedForPrint ? `${pickedBedForPrint.wardName ? pickedBedForPrint.wardName + ' · ' : ''}${pickedBedForPrint.bedCode}` : undefined,
             admittingDoctorName: doctor?.fullName,
@@ -993,7 +1000,7 @@ export const AdmitPatientSheet: React.FC<Props> = ({ open, onOpenChange, onAdmit
                                                         </div>
                                                         <div className="text-slate-500 text-xs mt-0.5 flex gap-2">
                                                             {p.mobile && <span className="flex items-center gap-1"><Phone className="h-3 w-3" /> {p.mobile}</span>}
-                                                            {p.age ? <span>· {p.age}{p.sex ?? ''}</span> : null}
+                                                            {p.age || p.sex ? <span>· {ageSex(p.age, p.sex)}</span> : null}
                                                         </div>
                                                     </button>
                                                 ))}
@@ -1033,7 +1040,7 @@ export const AdmitPatientSheet: React.FC<Props> = ({ open, onOpenChange, onAdmit
                                                         <Badge variant="outline" className={cn('text-[11px] font-bold border', DUP_TONE[m.confidence].chip)}>{DUP_TONE[m.confidence].label}</Badge>
                                                     </div>
                                                     <p className="text-[11px] text-muted-foreground font-mono truncate">
-                                                        {m.patientId}{m.ageYears != null ? ` · ${m.ageYears}${m.sex ?? ''}` : m.sex ? ` · ${m.sex}` : ''}{m.mobile ? ` · ${m.mobile}` : ''} · {Math.round(m.similarity * 100)}% name
+                                                        {m.patientId}{ageSex(m.ageYears, m.sex) ? ` · ${ageSex(m.ageYears, m.sex)}` : ''}{m.mobile ? ` · ${m.mobile}` : ''} · {Math.round(m.similarity * 100)}% name
                                                     </p>
                                                 </div>
                                                 <Button type="button" size="sm" onClick={() => { selectPatient(m.patientId); setDupMatches([]); }} className="h-8 text-xs shrink-0">Use this</Button>
@@ -1054,7 +1061,7 @@ export const AdmitPatientSheet: React.FC<Props> = ({ open, onOpenChange, onAdmit
                                         <div className="min-w-0 flex-1">
                                             <p className="font-bold text-slate-900 text-[15px] leading-tight">{patientDetail?.fullName || form.fullName || '—'}</p>
                                             <p className="text-[11px] text-slate-500 font-mono mt-0.5">
-                                                {selectedPatientId}{form.ageYears ? ` · ${form.ageYears}${form.sex}` : form.sex ? ` · ${form.sex}` : ''}{form.bloodGroup ? ` · ${form.bloodGroup}` : ''}
+                                                {selectedPatientId}{ageSex(form.ageYears, form.sex, form.ageUnit) ? ` · ${ageSex(form.ageYears, form.sex, form.ageUnit)}` : ''}{form.bloodGroup ? ` · ${form.bloodGroup}` : ''}
                                             </p>
                                             <div className="flex flex-wrap gap-1.5 mt-2">
                                                 <Badge variant="outline" className="text-[10px] bg-white text-brand-700 border-brand-200">Existing patient</Badge>
@@ -1065,6 +1072,12 @@ export const AdmitPatientSheet: React.FC<Props> = ({ open, onOpenChange, onAdmit
                                         <Button size="sm" variant="ghost" onClick={clearSelection} className="h-8 text-xs shrink-0 text-slate-500 hover:text-slate-900"><X className="h-3.5 w-3.5 mr-1" /> Not this patient</Button>
                                     </div>
 
+                                    {openAdmission && (
+                                        <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 dark:bg-rose-950/40 dark:border-rose-900 p-3 text-sm text-rose-900 dark:text-rose-200">
+                                            <p className="font-semibold">{openAdmission.statusCode === 'PRE_ADMIT' ? 'Already pre-registered' : 'Already admitted'} as {openAdmission.admissionNo}</p>
+                                            <p className="text-xs mt-0.5">Since {new Date(openAdmission.admittedAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })}. A second admission would split the chart, bill and bed between two records. {openAdmission.statusCode === 'PRE_ADMIT' ? 'Confirm arrival on that admission from the roster.' : 'Open that admission, or discharge it first.'}</p>
+                                        </div>
+                                    )}
                                     {(loadingDetail || history.length > 0) && (
                                         <SectionCard icon={<History className="h-4 w-4" />} title="Previous admissions"
                                             subtitle={loadingDetail ? 'Loading…' : `${history.length} on record`} tone="slate"
@@ -1638,7 +1651,7 @@ export const AdmitPatientSheet: React.FC<Props> = ({ open, onOpenChange, onAdmit
                                 <div className="mb-2.5">
                                     {step === 'personal' && !canSubmit && (
                                         <p className="text-[11px] text-slate-400 dark:text-zinc-500 truncate">
-                                            {partialPhone ? 'A phone number needs all 10 digits, or leave it empty.' : isEmergencyQuickAdmit ? 'Sex and approximate age are required to continue.' : 'Patient name is required to continue.'}
+                                            {openAdmission ? `Already admitted as ${openAdmission.admissionNo}: open that admission instead.` : partialPhone ? 'A phone number needs all 10 digits, or leave it empty.' : isEmergencyQuickAdmit ? 'Sex and approximate age are required to continue.' : 'Patient name is required to continue.'}
                                         </p>
                                     )}
                                     {!!selectedPatientId && <p className="text-[11px] text-slate-400 dark:text-zinc-500 truncate">Re-admitting <span className="font-mono">{selectedPatientId}</span></p>}

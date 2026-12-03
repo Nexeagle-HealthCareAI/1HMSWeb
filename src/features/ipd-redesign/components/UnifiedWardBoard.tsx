@@ -18,6 +18,7 @@ import { bedBoardApi, type BedBoardItem } from '@/features/ipd-redesign/services
 import { shiftApi, type ShiftItem } from '@/features/ipd-redesign/services/shiftApi';
 import { ShiftSettingsSheet } from '@/features/ipd-redesign/components/ShiftSettingsSheet';
 import { NurseQuickActionDialog } from '@/features/ipd-redesign/components/NurseQuickActionDialog';
+import { ageSex } from '../utils/ageSex';
 
 const SUMMARY_POLL_MS = 60000;
 const VITAL_STALE_HOURS = 6;
@@ -124,7 +125,7 @@ const DroppableBedCard = ({
                             {clinicalSummary?.patientName || bed.patientName || 'Unnamed Patient'}
                         </p>
                         <p className="text-[11px] text-slate-500 dark:text-zinc-400 font-medium mb-3">
-                            {clinicalSummary?.patientAge ?? ''}{clinicalSummary?.patientSex ?? ''} 
+                            {ageSex(clinicalSummary?.patientAge, clinicalSummary?.patientSex)} 
                             {clinicalSummary?.primaryDoctorName ? ` · Dr. ${clinicalSummary.primaryDoctorName}` : ''}
                         </p>
 

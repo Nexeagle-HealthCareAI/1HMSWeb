@@ -31,6 +31,7 @@ import {
     type QuickFilter, type RosterTile,
 } from '../utils/rosterBoard';
 import type { Section } from './PatientWorkspace';
+import { ageSex } from '../utils/ageSex';
 
 type DateFilterMode = 'TODAY' | 'ALL' | 'RANGE';
 
@@ -351,7 +352,7 @@ export const IpdDashboard: React.FC<Props> = ({ onAdmit, onNavigate, onOpenWorks
                                             <div className="min-w-0">
                                                 <p className="font-bold text-slate-900 dark:text-zinc-50 text-[15px] leading-tight truncate">{a.patientName || '—'}</p>
                                                 <p className="text-xs text-slate-500 dark:text-zinc-400 mt-1 truncate">
-                                                    {a.patientId}{a.patientAge != null ? ` · ${a.patientAge}${a.patientSex ?? ''}` : ''}{a.primaryDoctorName ? ` · ${a.primaryDoctorName}` : ''}
+                                                    {a.patientId}{ageSex(a.patientAge, a.patientSex) ? ` · ${ageSex(a.patientAge, a.patientSex)}` : ''}{a.primaryDoctorName ? ` · ${a.primaryDoctorName}` : ''}
                                                 </p>
                                             </div>
                                             <BedChip admission={a} />
@@ -413,7 +414,7 @@ export const IpdDashboard: React.FC<Props> = ({ onAdmit, onNavigate, onOpenWorks
                                                     <td className="px-3 py-2.5 align-top max-w-[240px]">
                                                         <p className="font-semibold text-slate-900 dark:text-zinc-50 truncate">{a.patientName || '—'}</p>
                                                         <p className="text-[11px] text-slate-500 truncate">
-                                                            {a.patientId}{a.patientAge != null ? ` · ${a.patientAge}${a.patientSex ?? ''}` : ''} · <span className="font-mono">{a.admissionNo}</span>
+                                                            {a.patientId}{ageSex(a.patientAge, a.patientSex) ? ` · ${ageSex(a.patientAge, a.patientSex)}` : ''} · <span className="font-mono">{a.admissionNo}</span>
                                                         </p>
                                                     </td>
                                                     <td className="px-3 py-2.5 align-top text-xs text-slate-700 dark:text-zinc-300 hidden lg:table-cell max-w-[160px] truncate">{a.primaryDoctorName || <span className="text-slate-400">Not set</span>}</td>

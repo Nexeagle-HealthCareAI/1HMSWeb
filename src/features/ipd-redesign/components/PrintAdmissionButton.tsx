@@ -7,6 +7,7 @@ import { buildPrintSettingsFromHospital } from '@/features/billing/utils/opdDocu
 import { downloadHtmlAsPdf, openPrintHtml } from '@/utils/printUtils';
 import { buildAdmissionConfirmationA4 } from '@/printTemplates/admissionConfirmationA4';
 import { ActiveAdmissionItem } from '../services/admissionApi';
+import { ageSex } from '../utils/ageSex';
 
 interface Props {
     admission: ActiveAdmissionItem;
@@ -38,7 +39,7 @@ export const PrintAdmissionButton: React.FC<Props> = ({
             admittedAt: admission.admittedAt,
             patientName: admission.patientName || admission.patientId || '',
             patientId: admission.patientId || '',
-            ageGender: admission.patientAge != null ? `${admission.patientAge}${admission.patientSex ?? ''}` : '',
+            ageGender: ageSex(admission.patientAge, admission.patientSex),
             admissionType: admission.admissionType,
             wardBed: admission.bedCode ? `${admission.wardName ? admission.wardName + ' · ' : ''}${admission.bedCode}` : undefined,
             admittingDoctorName: admission.primaryDoctorName || undefined,

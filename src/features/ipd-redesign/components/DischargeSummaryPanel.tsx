@@ -47,6 +47,7 @@ import { InkDischargePad } from './InkDischargePad';
 import { eprescriptionApi } from '@/features/patient/services/eprescriptionApi';
 import { FieldTranslationTool } from '@/features/patient/components/FieldTranslationTool';
 import { doctorApi } from '@/features/doctor/services/doctorApi';
+import { ageSex } from '../utils/ageSex';
 
 interface Props {
     admission: ActiveAdmissionItem;
@@ -592,7 +593,7 @@ export const DischargeSummaryPanel: React.FC<Props> = ({ admission, isActive, on
             admissionNo: admission.admissionNo,
             patientName: admission.patientName || admission.patientId || '',
             patientId: admission.patientId || '',
-            ageGender: admission.patientAge != null ? `${admission.patientAge}${admission.patientSex ?? ''}` : '',
+            ageGender: ageSex(admission.patientAge, admission.patientSex),
             mobile: admission.mobile || '',
             patientAddress: admission.patientAddress || undefined,
             admittedAt: admission.admittedAt,
