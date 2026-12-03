@@ -42,6 +42,7 @@ import { otPlanApi, type OTPlanItem } from '@/features/hospital/services/otPlanA
 import { PackageTypePicker } from '@/features/hospital/components/masters/PackageTypePicker';
 import { ReferrerPicker } from '../components/ReferrerPicker';
 import { Icd10CodePicker } from '../components/Icd10CodePicker';
+import { LocationTypeahead } from '@/features/appointment/components/LocationTypeahead';
 
 // Three steps. The admission type is no longer a step of its own — it sits above the steps and
 // can be changed at any point. Only the Patient step has required fields.
@@ -112,12 +113,13 @@ const SELECT_CLS = 'h-11 sm:h-10 w-full text-sm border border-slate-200 dark:bor
 // h-11 (44px) on mobile for comfortable touch targets, h-10 on sm+ to keep the desktop density.
 const INPUT_CLS = 'h-11 sm:h-10 rounded-xl border border-slate-200 dark:border-zinc-800 hover:border-slate-300 dark:hover:border-zinc-700 focus-visible:ring-brand-500/25 focus-visible:ring-2 focus-visible:border-brand-500 transition-all bg-white dark:bg-zinc-900';
 
-interface FormState {
+export interface FormState {
     fullName: string; sex: string; ageYears: string; ageUnit: 'Y' | 'M' | 'D'; dateOfBirth: string;
     bloodGroup: string; religion: string; nationality: string;
     mobile: string; alternateMobile: string; email: string;
     emergencyContactName: string; emergencyContactRelation: string; emergencyContactPhone: string;
     flatHouse: string; street: string; city: string; district: string; state: string; pincode: string;
+    address: string; block: string; country: string;
     aadhaarNumber: string; panNumber: string; abhaId: string;
     admissionType: AdmissionTypeCode; primaryDoctorId: string;
     admissionReason: string; diagnosis: string; expectedDischargeAt: string;
@@ -136,12 +138,13 @@ interface FormState {
     consentObtained: boolean; consentSignedByName: string; consentSignerRelation: string;
 }
 
-const EMPTY_FORM: FormState = {
+export const EMPTY_FORM: FormState = {
     fullName: '', sex: 'M', ageYears: '', ageUnit: 'Y', dateOfBirth: '',
     bloodGroup: '', religion: '', nationality: 'India',
     mobile: '', alternateMobile: '', email: '',
     emergencyContactName: '', emergencyContactRelation: '', emergencyContactPhone: '',
     flatHouse: '', street: '', city: '', district: '', state: '', pincode: '',
+    address: '', block: '', country: 'India',
     aadhaarNumber: '', panNumber: '', abhaId: '',
     admissionType: 'ELECTIVE', primaryDoctorId: '',
     admissionReason: '', diagnosis: '', expectedDischargeAt: '',
@@ -217,6 +220,94 @@ const SectionCard: React.FC<{
                 : <div className={headerCls}>{header}</div>}
             {expanded && <div className="p-4">{children}</div>}
         </section>
+    );
+};
+
+/** "Ward 7, Belwa · Bahadurganj block, Kishanganj district · Bihar 855101, India", leaving out what is empty. */
+export const formatAddress = (f: Pick<FormState, 'address' | 'block' | 'city' | 'district' | 'state' | 'pincode' | 'country'>): string | null => {
+    const place = [f.block.trim() && `${f.block.trim()} block`, f.district.trim() && `${f.district.trim()} district`].filter(Boolean).join(', ')
+        || f.city.trim();
+    const tail = [f.state.trim(), f.pincode.trim()].filter(Boolean).join(' ');
+    const country = f.country.trim() && f.country.trim() !== 'India' ? f.country.trim() : (tail ? 'India' : '');
+    const parts = [f.address.trim(), place, [tail, country].filter(Boolean).join(', ')].filter(Boolean);
+    return parts.length ? parts.join(' · ') : null;
+};
+
+/**
+ * Address, as on the OPD form: one address line, the block picker (which fills district and
+ * state), pincode (which also fills them, from India Post's directory in the API), country.
+ * District and state are only filled while empty or while they still hold a value filled here,
+ * so nothing typed by hand is overwritten.
+ */
+export const AddressCard: React.FC<{ form: FormState; setForm: React.Dispatch<React.SetStateAction<FormState>> }> = ({ form, setForm }) => {
+    const [filledFrom, setFilledFrom] = useState<{ source: 'block' | 'pincode'; district: string; state: string } | null>(null);
+    const [pinNote, setPinNote] = useState<string | null>(null);
+    const canFill = (current: string, previous?: string) => !current.trim() || (previous != null && current === previous);
+
+    const fill = (source: 'block' | 'pincode', district: string, state: string, city?: string) => {
+        setForm(f => {
+            const nextDistrict = canFill(f.district, filledFrom?.district) ? district : f.district;
+            const nextState = canFill(f.state, filledFrom?.state) ? state : f.state;
+            return { ...f, district: nextDistrict, state: nextState, city: !f.city.trim() && city ? city : f.city };
+        });
+        setFilledFrom({ source, district, state });
+    };
+
+    const onPincode = async (raw: string) => {
+        const pin = raw.replace(/\D/g, '').slice(0, 6);
+        setForm(f => ({ ...f, pincode: pin }));
+        setPinNote(null);
+        if (pin.length !== 6) return;
+        try {
+            const place = await admissionApi.lookupPincode(pin);
+            if (place) {
+                fill('pincode', place.district, place.state);
+                setPinNote(`${place.locality}, ${place.district}`);
+            } else {
+                setPinNote('Pincode not found in India Post\'s list: please check it');
+            }
+        } catch {
+            /* lookup is a convenience; the form works without it */
+        }
+    };
+
+    const filledHint = (field: 'district' | 'state') =>
+        filledFrom && form[field] && form[field] === filledFrom[field] ? <span className="ml-1 normal-case tracking-normal font-semibold text-emerald-700">· from {filledFrom.source}</span> : null;
+
+    return (
+        <SectionCard icon={<MapPin className="h-4 w-4" />} title="Address" subtitle="Pick the block or type the pincode: district and state fill in" tone="violet" right={<OptionalPill />} allowOverflow>
+            <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                <Field label="Address" className="sm:col-span-4">
+                    <Input value={form.address} onChange={e => setForm(f => ({ ...f, address: e.target.value }))} className={INPUT_CLS} placeholder="House, street, village or landmark" />
+                </Field>
+                <Field label="Block / locality" className="sm:col-span-2">
+                    <LocationTypeahead
+                        id="admit-block"
+                        kind="block"
+                        value={form.block}
+                        onChange={v => setForm(f => ({ ...f, block: v }))}
+                        onPickBlock={pick => { setForm(f => ({ ...f, block: pick.block })); fill('block', pick.district, pick.state, pick.city); }}
+                        placeholder="Type 2 letters, e.g. Bah"
+                        className={INPUT_CLS}
+                    />
+                </Field>
+                <Field label="Pincode">
+                    <Input value={form.pincode} onChange={e => onPincode(e.target.value)} inputMode="numeric" maxLength={6} className={cn(INPUT_CLS, 'font-mono')} placeholder="6 digits" />
+                    {pinNote && <p className="text-[11px] text-slate-500 mt-1 truncate" title={pinNote}>{pinNote}</p>}
+                </Field>
+                <Field label="Country">
+                    <Input value={form.country} onChange={e => setForm(f => ({ ...f, country: e.target.value }))} className={INPUT_CLS} />
+                </Field>
+                <div className="sm:col-span-2 space-y-1.5">
+                    <Label className="text-[10px] font-bold uppercase tracking-wider text-slate-450 dark:text-zinc-500">District{filledHint('district')}</Label>
+                    <Input value={form.district} onChange={e => setForm(f => ({ ...f, district: e.target.value }))} className={INPUT_CLS} />
+                </div>
+                <div className="sm:col-span-2 space-y-1.5">
+                    <Label className="text-[10px] font-bold uppercase tracking-wider text-slate-450 dark:text-zinc-500">State{filledHint('state')}</Label>
+                    <Input value={form.state} onChange={e => setForm(f => ({ ...f, state: e.target.value }))} className={INPUT_CLS} />
+                </div>
+            </div>
+        </SectionCard>
     );
 };
 
@@ -500,6 +591,8 @@ export const AdmitPatientSheet: React.FC<Props> = ({ open, onOpenChange, onAdmit
             emergencyContactPhone: p.emergencyContactPhone ?? '',
             flatHouse: p.flatHouse ?? '', street: p.street ?? '', city: p.city ?? '',
             district: p.district ?? '', state: p.state ?? '', pincode: p.pincode ?? '',
+            address: p.addressLine || [p.flatHouse, p.street].filter(Boolean).join(', '),
+            block: p.block ?? '', country: p.country || 'India',
             panNumber: p.panNumber ?? '', abhaId: p.abhaId ?? '',
         }));
     };
@@ -546,20 +639,24 @@ export const AdmitPatientSheet: React.FC<Props> = ({ open, onOpenChange, onAdmit
         && isAboveEntitlement(pickedBed?.wardType, form.entitledRoomCategory);
     // Gates both "Next" out of the Personal Information step and the final submit — identical
     // requirement either way, since nothing on the Advance & Bed step is ever required.
+    // Phones are optional, but one started and not finished would save a wrong number.
+    const partialPhone = [form.mobile, form.emergencyContactPhone, form.alternateMobile].some(p => p.length > 0 && p.length < 10);
     const canSubmit = useMemo(() => {
+        if (partialPhone) return false;
         if (selectedPatientId) return true;
         if (isEmergencyQuickAdmit) {
             if (!form.sex || (!form.ageYears.trim() && !form.dateOfBirth)) return false;
-        } else if (!form.fullName.trim() || !form.mobile.trim()) {
+        } else if (!form.fullName.trim()) {
             return false;
         }
         return true;
-    }, [selectedPatientId, isEmergencyQuickAdmit, form.fullName, form.mobile, form.sex, form.ageYears, form.dateOfBirth]);
+    }, [partialPhone, selectedPatientId, isEmergencyQuickAdmit, form.fullName, form.sex, form.ageYears, form.dateOfBirth]);
 
     const submit = async () => {
         if (!canSubmit || submitting) {
             if (isEmergencyQuickAdmit) toast({ title: 'Incomplete', description: 'Sex and approximate age are required.', variant: 'destructive' });
-            else toast({ title: 'Incomplete', description: 'Patient name and mobile are required.', variant: 'destructive' });
+            else if (partialPhone) toast({ title: 'Check the phone number', description: 'A phone number needs all 10 digits, or leave it empty.', variant: 'destructive' });
+            else toast({ title: 'Incomplete', description: 'Patient name is required.', variant: 'destructive' });
             return;
         }
         setSubmitting(true);
@@ -578,8 +675,9 @@ export const AdmitPatientSheet: React.FC<Props> = ({ open, onOpenChange, onAdmit
             ageUnit: form.ageYears ? form.ageUnit : undefined,
             dateOfBirth: t(form.dateOfBirth), sex: t(form.sex),
             bloodGroup: t(form.bloodGroup), religion: t(form.religion), nationality: t(form.nationality),
-            flatHouse: t(form.flatHouse), street: t(form.street), city: t(form.city),
-            district: t(form.district), state: t(form.state), pincode: t(form.pincode), country: 'India',
+            // One address line, as in OPD; older flat/street values stay on the record untouched.
+            addressLine: t(form.address), block: t(form.block), city: t(form.city),
+            district: t(form.district), state: t(form.state), pincode: t(form.pincode), country: t(form.country) || 'India',
             alternateMobile: t(form.alternateMobile), email: t(form.email),
             emergencyContactName: t(form.emergencyContactName), emergencyContactRelation: t(form.emergencyContactRelation),
             emergencyContactPhone: t(form.emergencyContactPhone),
@@ -1055,71 +1153,40 @@ export const AdmitPatientSheet: React.FC<Props> = ({ open, onOpenChange, onAdmit
                                                     </div>
                                                 </div>
                                             </Field>
-                                            <Field label="Date of birth">
-                                                <Input type="date" value={form.dateOfBirth} onChange={e => set('dateOfBirth', e.target.value)} className={INPUT_CLS} />
-                                            </Field>
-                                            <Field label="Religion">
-                                                <Input value={form.religion} onChange={e => set('religion', e.target.value)} className={INPUT_CLS} placeholder="Optional" />
-                                            </Field>
-                                            <Field label="Nationality">
-                                                <Input value={form.nationality} onChange={e => set('nationality', e.target.value)} className={INPUT_CLS} />
-                                            </Field>
                                         </div>
                                     </SectionCard>
 
                                     <SectionCard icon={<Phone className="h-4 w-4" />} title="Contact"
-                                        subtitle={isEmergencyQuickAdmit ? 'Optional in Emergency mode' : !selectedPatientId ? 'Mobile is required' : undefined} tone="sky">
+                                        subtitle="All optional · add one phone if you can, for discharge updates" tone="sky">
                                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                            <Field label="Patient mobile" required={!selectedPatientId && !isEmergencyQuickAdmit}>
-                                                <Input value={form.mobile} onChange={e => setPhone('mobile', e.target.value)} inputMode="numeric" maxLength={10} className={cn(INPUT_CLS, 'font-mono')} placeholder="10-digit mobile" />
+                                            <Field label="Patient mobile">
+                                                <Input value={form.mobile} onChange={e => setPhone('mobile', e.target.value)} inputMode="numeric" maxLength={10} className={cn(INPUT_CLS, 'font-mono')} placeholder="10 digits" />
                                             </Field>
-                                            <Field label="Attendant / next-of-kin phone">
-                                                <Input value={form.emergencyContactPhone} onChange={e => setPhone('emergencyContactPhone', e.target.value)} inputMode="numeric" maxLength={10} className={cn(INPUT_CLS, 'font-mono')} placeholder="Often more reachable than the patient's own" />
+                                            <Field label="Attendant phone">
+                                                <Input value={form.emergencyContactPhone} onChange={e => setPhone('emergencyContactPhone', e.target.value)} inputMode="numeric" maxLength={10} className={cn(INPUT_CLS, 'font-mono')} placeholder="Often easier to reach" />
                                             </Field>
-                                            <Field label="Attendant / next-of-kin name">
+                                            <Field label="Attendant name">
                                                 <Input value={form.emergencyContactName} onChange={e => set('emergencyContactName', e.target.value)} className={INPUT_CLS} placeholder="Name" />
                                             </Field>
                                             <Field label="Relation to patient">
                                                 <Input value={form.emergencyContactRelation} onChange={e => set('emergencyContactRelation', e.target.value)} className={INPUT_CLS} placeholder="e.g. Son" />
                                             </Field>
+                                        </div>
+                                        {partialPhone && <p className="text-[11px] text-rose-600 mt-2">A phone number needs all 10 digits, or leave it empty.</p>}
+                                    </SectionCard>
+                                    </div>
+
+                                    <AddressCard form={form} setForm={setForm} />
+
+                                    {/* Rarely needed at the door — closed until wanted. */}
+                                    <SectionCard icon={<ShieldCheck className="h-4 w-4" />} title="More details" subtitle="Alternate mobile, email, Aadhaar, PAN" tone="emerald" right={<OptionalPill />} collapsible>
+                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                             <Field label="Alternate mobile">
                                                 <Input value={form.alternateMobile} onChange={e => setPhone('alternateMobile', e.target.value)} inputMode="numeric" maxLength={10} className={cn(INPUT_CLS, 'font-mono')} placeholder="Optional" />
                                             </Field>
                                             <Field label="Email">
                                                 <Input type="email" value={form.email} onChange={e => set('email', e.target.value)} className={INPUT_CLS} placeholder="Optional" />
                                             </Field>
-                                        </div>
-                                    </SectionCard>
-                                    </div>
-
-                                    {/* Optional extras — closed until needed, so the required fields stay in view */}
-                                    <div className="grid lg:grid-cols-2 gap-4 items-start">
-
-                                    <SectionCard icon={<MapPin className="h-4 w-4" />} title="Address" tone="violet" right={<OptionalPill />} collapsible>
-                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                            <Field label="Flat / house">
-                                                <Input value={form.flatHouse} onChange={e => set('flatHouse', e.target.value)} className={INPUT_CLS} placeholder="Optional" />
-                                            </Field>
-                                            <Field label="Street">
-                                                <Input value={form.street} onChange={e => set('street', e.target.value)} className={INPUT_CLS} placeholder="Optional" />
-                                            </Field>
-                                            <Field label="City">
-                                                <Input value={form.city} onChange={e => set('city', e.target.value)} className={INPUT_CLS} placeholder="Optional" />
-                                            </Field>
-                                            <Field label="District">
-                                                <Input value={form.district} onChange={e => set('district', e.target.value)} className={INPUT_CLS} placeholder="Optional" />
-                                            </Field>
-                                            <Field label="State">
-                                                <Input value={form.state} onChange={e => set('state', e.target.value)} className={INPUT_CLS} placeholder="Optional" />
-                                            </Field>
-                                            <Field label="PIN code">
-                                                <Input value={form.pincode} onChange={e => set('pincode', e.target.value)} className={cn(INPUT_CLS, 'font-mono')} placeholder="Optional" />
-                                            </Field>
-                                        </div>
-                                    </SectionCard>
-
-                                    <SectionCard icon={<ShieldCheck className="h-4 w-4" />} title="Government ID" tone="emerald" right={<OptionalPill />} collapsible>
-                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                             {!selectedPatientId ? (
                                                 <Field label="Aadhaar">
                                                     <Input value={form.aadhaarNumber} onChange={e => set('aadhaarNumber', e.target.value)} className={cn(INPUT_CLS, 'font-mono')} placeholder="12 digits" />
@@ -1135,7 +1202,6 @@ export const AdmitPatientSheet: React.FC<Props> = ({ open, onOpenChange, onAdmit
                                         </div>
                                         {/* ABHA is linked from the highlighted banner at the top of this sheet, not here. */}
                                     </SectionCard>
-                                    </div>
 
                                     {/* General consent is recorded from the patient workspace (it shows a reminder there until done), not here. */}
                                 </div>
@@ -1528,6 +1594,8 @@ export const AdmitPatientSheet: React.FC<Props> = ({ open, onOpenChange, onAdmit
                                     </p>
                                 </div>
                                 <div className="px-4 pt-2">
+                                    <SummaryRow label="Address" value={formatAddress(form)} />
+                                    <SummaryRow label="Attendant" value={[form.emergencyContactName.trim(), form.emergencyContactRelation.trim() && `(${form.emergencyContactRelation.trim()})`, form.emergencyContactPhone].filter(Boolean).join(' ') || null} />
                                     <SummaryRow label="Type" value={`${TYPE_LABEL[form.admissionType] ?? form.admissionType}${isPreRegistrationChoice ? ' · pre-registration' : ''}`} />
                                     <SummaryRow label="Consultant" value={chosenDoctor ? `${chosenDoctor.fullName || 'Doctor'}${chosenDoctor.departmentName ? ` · ${chosenDoctor.departmentName}` : ''}` : null} />
                                     <SummaryRow label="Diagnosis" value={form.diagnosis.trim() || null} />
@@ -1570,7 +1638,7 @@ export const AdmitPatientSheet: React.FC<Props> = ({ open, onOpenChange, onAdmit
                                 <div className="mb-2.5">
                                     {step === 'personal' && !canSubmit && (
                                         <p className="text-[11px] text-slate-400 dark:text-zinc-500 truncate">
-                                            {isEmergencyQuickAdmit ? 'Sex and approximate age are required to continue.' : 'Name and mobile are required to continue.'}
+                                            {partialPhone ? 'A phone number needs all 10 digits, or leave it empty.' : isEmergencyQuickAdmit ? 'Sex and approximate age are required to continue.' : 'Patient name is required to continue.'}
                                         </p>
                                     )}
                                     {!!selectedPatientId && <p className="text-[11px] text-slate-400 dark:text-zinc-500 truncate">Re-admitting <span className="font-mono">{selectedPatientId}</span></p>}
