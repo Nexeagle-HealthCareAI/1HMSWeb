@@ -31,6 +31,9 @@ export interface AdmissionPatientDetail {
     fullName?: string | null;
     mobile?: string | null;
     ageYears?: number | null;
+    /** What the API sends: age in the unit below (Y, M or D). */
+    age?: number | null;
+    ageUnit?: string | null;
     dateOfBirth?: string | null;
     sex?: string | null;
     bloodGroup?: string | null;
@@ -396,6 +399,11 @@ const MOCK_DOCTORS_INTERNAL: HospitalDoctorItem[] = [
 ];
 
 export const admissionApi = {
+    /** District, state and post office of an Indian pincode, from India Post's directory in the API; null when unknown. */
+    lookupPincode: async (pincode: string): Promise<{ district: string; state: string; locality: string } | null> => {
+        const r = await ipdApiClient.get<{ success: boolean; data?: { district: string; state: string; locality: string } }>(`/locations/pincode/${encodeURIComponent(pincode)}`);
+        return r?.success && r.data ? r.data : null;
+    },
     searchPatients: (searchText: string, hospitalId?: string): Promise<PatientSearchResult[]> => {
         const id = hospitalIdOrThrow(hospitalId);
         if (id === 'PREVIEW-HOSPITAL') {

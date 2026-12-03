@@ -21,7 +21,7 @@ const filledCls = 'bg-emerald-50/60 border-emerald-200';
 
 // Same preset lists as the doctor board's prescription pad (EPrescriptionPad.tsx) — kept identical
 // so the two medication-entry experiences behave the same way.
-const QUICK_ROUTES = ['PO', 'IV', 'IM', 'Topical', 'Inhalation', 'Eye', 'Ear', 'Nasal'];
+const QUICK_ROUTES = ['Oral', 'Sublingual', 'IV', 'IM', 'Topical', 'Inhalation', 'Eye', 'Ear', 'Nasal'];
 const QUICK_FREQUENCIES = ['OD', 'BD', 'TDS', 'QID', 'HS', 'SOS(PRN)', 'EOD', 'STAT', '1-0-0', '0-0-1', '1-0-1', '1-1-1', '2-0-2', '1-1-1-1'];
 const QUICK_DURATIONS = ['3D', '5D', '7D', '10D', '14D', '1M'];
 const QUICK_INSTRUCTIONS = ['After food', 'Before food', 'With water', 'At bedtime'];

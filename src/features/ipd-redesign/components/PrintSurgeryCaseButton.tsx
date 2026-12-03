@@ -11,6 +11,7 @@ import type { ActiveAdmissionItem } from '../services/admissionApi';
 import type { SurgeryCaseDetail } from '../services/surgeryCaseApi';
 import { WHO_CHECKLIST_PHASES } from './surgeryChecklistItems';
 import { useToast } from '@/hooks/use-toast';
+import { ageSex } from '../utils/ageSex';
 
 interface Props {
     admission: ActiveAdmissionItem;
@@ -33,7 +34,7 @@ export const PrintSurgeryCaseButton: React.FC<Props> = ({ admission, detail }) =
                 admissionNo: admission.admissionNo,
                 patientName: admission.patientName || admission.patientId || '',
                 patientId: admission.patientId || '',
-                ageGender: admission.patientAge != null ? `${admission.patientAge}${admission.patientSex ?? ''}` : '',
+                ageGender: ageSex(admission.patientAge, admission.patientSex),
                 mobile: admission.mobile || undefined,
                 wardBed: admission.wardName ? `${admission.wardName}${admission.bedCode ? ` · ${admission.bedCode}` : ''}` : undefined,
                 procedureName: detail.procedureName,

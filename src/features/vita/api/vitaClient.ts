@@ -12,7 +12,9 @@ import { SseParser } from './sse';
 import type { GuideOffer, GuidePayload, GuideRunEvent } from '../guide/types';
 
 export type VitaLocale = 'en' | 'hi';
-export type VitaMode = 'ask' | 'guide' | 'do';
+/** learn / work: the two tabs of the Vita window. ask / guide / do: older servers. */
+export type VitaMode = 'ask' | 'guide' | 'do' | 'learn' | 'work';
+export type VitaTab = 'learn' | 'work';
 
 export interface VitaCitation {
   ref?: string;
@@ -38,7 +40,8 @@ export interface VitaScreenContext {
 export interface VitaChoice {
   /** patient / doctor / slot / appointment / confirm: buttons of the Booking agent. Their ids are short keys
    *  ("p1", "s-2026-11-18-1030", "yes") that only mean something inside that conversation. */
-  kind: 'card' | 'guide' | 'before' | 'other' | 'not_this' | 'patient' | 'doctor' | 'slot' | 'appointment' | 'confirm';
+  /** task: what to do, when the Booking agent asks (book, move, cancel, free). */
+  kind: 'card' | 'guide' | 'before' | 'other' | 'not_this' | 'patient' | 'doctor' | 'slot' | 'appointment' | 'confirm' | 'task';
   id: string;
   label: string;
 }
@@ -63,13 +66,23 @@ export type VitaStreamEvent =
   | { type: 'guide'; guide: GuidePayload }
   | { type: 'guide_offer'; offer: GuideOffer }
   | { type: 'choices'; choices: VitaChoices }
-  | { type: 'done'; messageId: string | null; text: string; route?: string; card?: string }
+  | {
+      type: 'done';
+      messageId: string | null;
+      text: string;
+      route?: string;
+      card?: string;
+      /** The other tab is the right place for what was typed. */
+      suggest?: VitaTab;
+    }
   | { type: 'error'; code: string; message: string }
   | { type: 'cancelled' };
 
 export interface VitaConversation {
   id: string;
   title: string;
+  /** "work" for a chat started on the Work tab. */
+  agent?: string;
   createdAt: string;
   lastTurnAt: string;
 }
@@ -359,10 +372,14 @@ export class VitaClient {
 
   // ------------------------------------------------------------------ guide mode
 
-  /** A guide in the user's language, with a new runId ("Show me on screen"). */
-  guide(guideId: string, lang?: 'en' | 'hi' | 'hinglish'): Promise<GuidePayload> {
-    const q = lang ? `?lang=${lang}` : '';
-    return this.json(`/v1/guides/${encodeURIComponent(guideId)}${q}`);
+  /** A guide in the user's language, with a new runId ("Show me on screen"). With `drive`,
+   *  the "Do it with me" form: Vita does the safe steps (Do mode must be on for the session). */
+  guide(guideId: string, lang?: 'en' | 'hi' | 'hinglish', drive = false): Promise<GuidePayload> {
+    const q = new URLSearchParams();
+    if (lang) q.set('lang', lang);
+    if (drive) q.set('drive', 'true');
+    const qs = q.toString();
+    return this.json(`/v1/guides/${encodeURIComponent(guideId)}${qs ? `?${qs}` : ''}`);
   }
 
   /** Progress of a guide run: step ids and timings only, never what the user typed or saw. */
@@ -393,7 +410,7 @@ function detailOf(body: unknown): string | null {
   return typeof d === 'string' ? d : null;
 }
 
-const CHOICE_KINDS = new Set(['card', 'guide', 'before', 'patient', 'doctor', 'slot', 'appointment', 'confirm']);
+const CHOICE_KINDS = new Set(['card', 'guide', 'before', 'patient', 'doctor', 'slot', 'appointment', 'confirm', 'task']);
 
 /** Only well-formed choices, at most four (the server never sends more). */
 function toChoices(d: Obj): VitaChoices | null {
@@ -442,6 +459,7 @@ function mapEvent(event: string, d: Obj): VitaStreamEvent | null {
         text: str(d.text),
         route: typeof d.route === 'string' ? d.route : undefined,
         card: typeof d.card === 'string' ? d.card : undefined,
+        suggest: toTab((d.suggest as Record<string, unknown> | undefined)?.tab),
       };
     case 'error':
       return { type: 'error', code: str(d.code, 'error'), message: str(d.message, 'Vita had a problem. Please try again.') };
@@ -496,4 +514,8 @@ function sleep(ms: number, signal?: AbortSignal): Promise<void> {
       resolve();
     });
   });
+}
+
+function toTab(v: unknown): VitaTab | undefined {
+  return v === 'work' || v === 'learn' ? v : undefined;
 }

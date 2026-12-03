@@ -104,6 +104,11 @@ export const API_ENDPOINTS = {
     GET_ANALYSIS: (hospitalId: string) => `hospitals/analysis/hospitalId=${hospitalId}`,
     GET_PATIENT_VOLUME_FORECAST: (hospitalId: string) => `hospitals/analytics/patient-volume-forecast?hospitalId=${hospitalId}`,
     GET_LAPSED_PATIENTS: (hospitalId: string, page = 1, limit = 20) => `hospitals/analytics/lapsed-patients?hospitalId=${hospitalId}&page=${page}&limit=${limit}`,
+    GET_GROWTH_ANALYTICS: (hospitalId: string) => `hospitals/analytics/growth?hospitalId=${hospitalId}`,
+    GET_CLINICAL_BOARD: (hospitalId: string) => `hospitals/analytics/clinical?hospitalId=${hospitalId}`,
+    GET_PATIENT_RISK: (hospitalId: string, admissionId: string) => `hospitals/analytics/clinical/patient?hospitalId=${hospitalId}&admissionId=${admissionId}`,
+    GET_CLINICAL_TRACK_RECORD: (hospitalId: string, days = 90) => `hospitals/analytics/clinical/track-record?hospitalId=${hospitalId}&days=${days}`,
+    SAVE_CLINICAL_FEEDBACK: 'hospitals/analytics/clinical/feedback',
     DEACTIVATE: (id: string) => `hospitals/${id}/deactivate`,
     GENERATE_CODE: (id: string) => `hospitals/${id}/generate-code`,
     // OPD check-in QR (bot's "/c/{code}" redirect) -- see BOOKING_QR_CODE below for the

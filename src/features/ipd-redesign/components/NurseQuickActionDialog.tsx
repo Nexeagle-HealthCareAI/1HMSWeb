@@ -10,6 +10,7 @@ import { MarPanel } from './MarPanel';
 import { IntakeOutputPanel } from './IntakeOutputPanel';
 import { RoundNotePanel } from './RoundNotePanel';
 import type { NursingStationPatientItem } from '../services/nursingStationApi';
+import { ageSex } from '../utils/ageSex';
 
 interface Props {
     open: boolean;
@@ -39,7 +40,7 @@ export const NurseQuickActionDialog: React.FC<Props> = ({ open, onOpenChange, ad
                             {patientSummary?.patientName || 'Patient Details'}
                         </DialogTitle>
                         <p className="text-xs text-slate-500 font-medium mt-1">
-                            Bed {patientSummary?.bedCode || '—'} · {patientSummary?.patientAge ?? ''}{patientSummary?.patientSex ?? ''}
+                            Bed {patientSummary?.bedCode || '—'} · {ageSex(patientSummary?.patientAge, patientSummary?.patientSex)}
                         </p>
                     </div>
                     <div className="flex items-center gap-2">

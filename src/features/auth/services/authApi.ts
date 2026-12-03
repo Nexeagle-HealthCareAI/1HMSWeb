@@ -14,6 +14,8 @@ export interface LoginRequest {
 export interface RegisterRequest {
   mobileNumber: string;
   roles: string;
+  // Saved on the new account's profile. Optional: today's registration sends the name later, with the password.
+  fullName?: string;
 }
 
 export interface AuthResponse {

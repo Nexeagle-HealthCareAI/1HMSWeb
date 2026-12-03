@@ -3465,5 +3465,166 @@
     "reasonPlaceholder": "Reason for proceeding (optional)",
     "acknowledge": "Acknowledge & continue",
     "acknowledged": "Warnings acknowledged and noted."
+  },
+  "onboarding": {
+    "panel": {
+      "title": "Set up in about a minute",
+      "subtitle": "Three short steps. You can change anything later in Settings."
+    },
+    "steps": {
+      "you": { "label": "You", "sub": "Name and mobile" },
+      "clinic": { "label": "Clinic", "sub": "Clinic and location" },
+      "secure": { "label": "Secure", "sub": "Password and start" }
+    },
+    "stepOf": "Step {{current}} of {{total}}",
+    "done": "Done",
+    "progressLabel": "Registration progress",
+    "noConnection": "Can't reach the server. Check your internet connection, then try again.",
+    "serverMessages": {
+      "otpInvalid": "Invalid or already used OTP.",
+      "otpExpired": "OTP has expired.",
+      "otpLocked": "Too many incorrect attempts. Please request a new OTP.",
+      "emailInUse": "Email is already in use by another user.",
+      "deactivated": "This mobile number belongs to a deactivated account. Contact your hospital admin to reactivate it."
+    },
+    "back": "Back",
+    "backToLogin": "Back to login",
+    "you": {
+      "title": "Create your account",
+      "subtitleStart": "Enter your name and mobile number. We will send an OTP to verify it.",
+      "subtitleOtp": "Enter the 6-digit OTP for +91 {{mobile}}",
+      "subtitleVerified": "Your mobile number is verified.",
+      "nameLabel": "Your full name",
+      "namePlaceholderDoctor": "e.g. Dr. Anita Sharma",
+      "namePlaceholderAdmin": "e.g. Rahul Verma",
+      "roleLabel": "I also treat patients",
+      "roleHint": "Turn off if you only manage the clinic",
+      "roleLocked": "Can't be changed after the OTP is sent",
+      "mobileLabel": "Mobile Number",
+      "mobilePlaceholder": "10-digit mobile number",
+      "change": "Change",
+      "verified": "Verified",
+      "testCode": "Test number. Your code is",
+      "useIt": "Use it",
+      "sentWhatsapp": "Sent on WhatsApp",
+      "sentEmail": "Sent by email",
+      "alreadyTitle": "This number is already registered",
+      "alreadyBody": "Sign in with your password or an OTP instead.",
+      "deactivatedTitle": "This account is deactivated",
+      "signIn": "Sign in",
+      "differentNumber": "Use a different number",
+      "continue": "Continue",
+      "needName": "Add your name to continue",
+      "needMobile": "Enter your 10-digit mobile number",
+      "terms": "By continuing you agree to the Terms and Privacy Policy.",
+      "haveAccount": "Already have an account?",
+      "signInHere": "Sign in here"
+    },
+    "clinic": {
+      "title": "Set up your clinic",
+      "labels": {
+        "name": "Hospital / clinic name",
+        "type": "Type",
+        "locationSection": "Location",
+        "location": "Address",
+        "city": "City",
+        "pincode": "Pincode",
+        "state": "State",
+        "country": "Country",
+        "specialty": "Specialty"
+      },
+      "namePlaceholder": "e.g. City Care Clinic",
+      "types": {
+        "clinic": "Clinic",
+        "hospital": "Hospital",
+        "dental": "Dental clinic",
+        "eye": "Eye clinic",
+        "superSpeciality": "Super speciality hospital",
+        "nursing": "Nursing home",
+        "other": "Other"
+      },
+      "optional": "(optional)",
+      "specialties": {
+        "general": "General physician",
+        "paediatrics": "Paediatrics",
+        "gynaecology": "Gynaecology",
+        "dermatology": "Dermatology",
+        "other": "Other"
+      },
+      "useLocation": "Use my current location",
+      "finding": "Finding your location...",
+      "locationHelp": "One tap fills your address and map pin.",
+      "manual": "Search by address or pincode instead",
+      "redo": "Redo",
+      "status": {
+        "filling": "Filling the address from the pin...",
+        "filled": "Location captured. Check the address and map pin.",
+        "pinOnly": "Pin captured. Enter the address below.",
+        "failed": "Couldn't get your location. Enter the address below."
+      },
+      "searchPlaceholder": "Search by address or pincode",
+      "addressPlaceholder": "Street, area",
+      "errors": {
+        "name": "Enter the hospital or clinic name",
+        "location": "Enter the address",
+        "city": "Enter the city",
+        "pincode": "Enter a 6-digit pincode",
+        "state": "Enter the state"
+      },
+      "need": {
+        "name": "Add your clinic name to continue",
+        "type": "Choose a type to continue",
+        "useLocation": "Tap \"Use my current location\" to continue",
+        "location": "Add the address to continue",
+        "city": "Add the city to continue",
+        "pincode": "Add a 6-digit pincode to continue",
+        "state": "Add the state to continue"
+      },
+      "continue": "Continue"
+    },
+    "secure": {
+      "title": "Protect your account",
+      "subtitle": "Last step: add your email and set a password to secure your account.",
+      "emailLabel": "Email",
+      "emailPlaceholder": "you@example.com",
+      "emailError": "Enter a valid email address",
+      "accountSaved": "Your email and password are saved. Press Try again to finish setting up your clinic.",
+      "passwordLabel": "Password",
+      "passwordPlaceholder": "At least 8 characters",
+      "confirmLabel": "Confirm password",
+      "confirmPlaceholder": "Type it again",
+      "show": "Show password",
+      "hide": "Hide password",
+      "rules": {
+        "length": "8 or more characters",
+        "letter": "A letter",
+        "number": "A number"
+      },
+      "ruleMet": "(met)",
+      "ruleNotMet": "(not met yet)",
+      "match": "Passwords match",
+      "mismatch": "Passwords do not match",
+      "need": {
+        "email": "Enter your email address to continue",
+        "rules": "Choose a password that meets all 3 rules",
+        "confirm": "Type the password again to confirm",
+        "match": "Passwords need to match"
+      },
+      "inviteApplied": "Invite code {{code}} applied from your invite link",
+      "remove": "Remove",
+      "haveReferral": "Have a referral code?",
+      "referralLabel": "Referral code (optional)",
+      "referralPlaceholder": "If someone invited you",
+      "start": "Start",
+      "creating": "Creating your account...",
+      "tryAgain": "Try again",
+      "errorTitle": "Couldn't create your account",
+      "errorKept": "Nothing you entered was lost.",
+      "sessionError": "Your session has ended. Go back and verify your mobile number again.",
+      "done": {
+        "title": "Your workspace is ready",
+        "subtitle": "Taking you in..."
+      }
+    }
   }
 }

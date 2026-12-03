@@ -18,6 +18,7 @@ import { bedBoardApi, type BedBoardItem } from '../services/bedBoardApi';
 import { IpdSectionHeader, type IpdTab } from '../components/IpdSectionHeader';
 import { BED_STATES, BED_STATE_LABEL, bedCounts, bedState, occupancyPercent, type BedState } from '../utils/rosterBoard';
 import { formatIstDayLabel } from '../utils/istDate';
+import { ageSex } from '../utils/ageSex';
 
 const STATE_TILE: Record<BedState, string> = {
     OCCUPIED: 'border-rose-200 bg-rose-50 dark:bg-rose-950/20 dark:border-rose-900/60',
@@ -74,7 +75,7 @@ const BedTile: React.FC<{ bed: BedBoardItem; flashing: boolean; onClick: () => v
                 <div className="min-w-0 mt-1.5">
                     <p className="text-xs font-bold truncate leading-tight text-slate-900 dark:text-zinc-50">{bed.patientName || 'Patient'}</p>
                     <p className="text-[10px] text-slate-600 dark:text-zinc-400 truncate mt-0.5">
-                        {bed.patientAge ?? ''}{bed.patientSex ?? ''}{bed.admissionToken ? ` · Token ${bed.admissionToken}` : bed.admissionNo ? ` · ${bed.admissionNo}` : ''}
+                        {ageSex(bed.patientAge, bed.patientSex)}{bed.admissionToken ? ` · Token ${bed.admissionToken}` : bed.admissionNo ? ` · ${bed.admissionNo}` : ''}
                     </p>
                 </div>
             ) : (
@@ -300,7 +301,7 @@ export const BedBoardScreen: React.FC<Props> = ({ onBack, onNavigate, onAdmit, r
                                                         </span>
                                                         <span className="flex-1 min-w-0 text-xs truncate">
                                                             {hasPatient
-                                                                ? <><span className="font-semibold text-slate-900 dark:text-zinc-50">{b.patientName || 'Patient'}</span><span className="text-slate-500"> · {b.patientAge ?? ''}{b.patientSex ?? ''}{b.admissionNo ? ` · ${b.admissionNo}` : ''}</span></>
+                                                                ? <><span className="font-semibold text-slate-900 dark:text-zinc-50">{b.patientName || 'Patient'}</span><span className="text-slate-500"> · {ageSex(b.patientAge, b.patientSex)}{b.admissionNo ? ` · ${b.admissionNo}` : ''}</span></>
                                                                 : <span className="text-slate-400">—</span>}
                                                         </span>
                                                         <span className="text-[11px] font-semibold text-slate-500 shrink-0 hidden sm:inline">₹{b.effectiveDailyRate.toLocaleString('en-IN')}/day</span>

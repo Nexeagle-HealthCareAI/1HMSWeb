@@ -10,6 +10,7 @@ import {
   type VitaMode,
   type VitaScreenContext,
   type VitaScreenLink,
+  type VitaTab,
 } from '../api/vitaClient';
 import type { GuideOffer, GuidePayload } from '../guide/types';
 
@@ -37,6 +38,9 @@ export interface VitaChatMessage {
   card?: string;
   /** A guide Vita picked itself waits for Start (guide.preview); false once started. */
   awaitingStart?: boolean;
+  /** The other tab is the right place for this; `asked` is what the user typed. */
+  suggest?: VitaTab;
+  asked?: string;
 }
 
 let seq = 0;
@@ -78,7 +82,8 @@ export function useVitaChat(
       setMessages((ms) => [
         ...ms,
         { key: userKey, role: 'user', text: q, status: 'done', citations: [] },
-        { key: botKey, role: 'assistant', text: '', status: 'pending', citations: [] },
+        // A tapped button is not a typed question: there is nothing to carry to the other tab.
+        { key: botKey, role: 'assistant', text: '', status: 'pending', citations: [], asked: choice ? undefined : q },
       ]);
       setBusy(true);
       const ac = new AbortController();
@@ -88,7 +93,11 @@ export function useVitaChat(
         setConversationId(acc.conversationId);
         if (acc.removed?.length) {
           // The server removed phone numbers, names, ids... before keeping or using the question.
-          setNotice('Patient details were removed from your question. Vita never needs them to help.');
+          setNotice(
+            mode === 'work'
+              ? 'Patient details are used only for this task. They are not kept in the chat.'
+              : 'Patient details were removed from your question. Vita never needs them to help.',
+          );
         }
         turnRef.current = acc.turnId;
         patch(botKey, (m) => ({ ...m, turnId: acc.turnId }));
@@ -133,6 +142,7 @@ export function useVitaChat(
                 text: ev.text || m.text,
                 messageId: ev.messageId,
                 card: ev.card ?? m.card,
+                suggest: ev.suggest,
               }));
               break;
             case 'error':
@@ -156,6 +166,9 @@ export function useVitaChat(
     },
     [client, busy, conversationId, patch],
   );
+
+  /** The guide a message is waiting with was started another way ("Do it with me"). */
+  const dismissGuide = useCallback((k: string) => patch(k, (x) => ({ ...x, awaitingStart: false })), [patch]);
 
   /** Start the guide a message is waiting with (its Start button). */
   const startGuide = useCallback(
@@ -267,6 +280,7 @@ export function useVitaChat(
     notice,
     send,
     startGuide,
+    dismissGuide,
     stop,
     rate,
     newChat,

@@ -32,6 +32,10 @@ ENV VITE_DOCTORDEKHO_URL=$VITE_DOCTORDEKHO_URL
 # the dock completely (src/features/vita/config.ts).
 ARG VITE_VITA_API_URL
 ENV VITE_VITA_API_URL=$VITE_VITA_API_URL
+# "true" shows the new three-step registration (features/auth/config/onboardingFlag.ts). Only the Dev build sets it
+# (see deploy-web.yml); unset keeps the existing registration.
+ARG VITE_NEW_ONBOARDING
+ENV VITE_NEW_ONBOARDING=$VITE_NEW_ONBOARDING
 RUN npm run build:prod
 
 # ───────────────────────── Serve stage ─────────────────────────

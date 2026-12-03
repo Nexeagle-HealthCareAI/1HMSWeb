@@ -20,6 +20,7 @@ import { useEffect } from 'react';
 import { generateDefaultLetterheadTemplate } from '@/components/shared/prescription-preview';
 import { doctorApi } from '@/features/doctor/services/doctorApi';
 import { parseTranslations, hasTranslation, translationLanguage } from '../utils/dischargeSections';
+import { ageSex } from '../utils/ageSex';
 
 interface Props {
     admission: ActiveAdmissionItem;
@@ -89,7 +90,7 @@ export const PrintDischargeButton: React.FC<Props> = ({ admission }) => {
                 admissionNo: admission.admissionNo,
                 patientName: admission.patientName || admission.patientId || '',
                 patientId: admission.patientId || '',
-                ageGender: admission.patientAge != null ? `${admission.patientAge}${admission.patientSex ?? ''}` : '',
+                ageGender: ageSex(admission.patientAge, admission.patientSex),
                 mobile: admission.mobile || '',
                 patientAddress: admission.patientAddress || undefined,
                 admittedAt: admission.admittedAt,

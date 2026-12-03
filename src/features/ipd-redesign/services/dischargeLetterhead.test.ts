@@ -16,6 +16,13 @@ describe('which letterhead a discharge prints on', () => {
         expect(pickEffectiveLetterhead({ ...base, headerHeight: 30 }, { ...base, uri: 'hosp.pdf' })?.uri).toBe('hosp.pdf');
         expect(pickEffectiveLetterhead(null, { ...base, uri: 'hosp.pdf' })?.uri).toBe('hosp.pdf');
     });
+    it("on the hospital letterhead the doctor's own next-page choice wins, the hospital's margins stay", () => {
+        const picked = pickEffectiveLetterhead({ ...base, headerHeight: 30, overFlowPage: false }, { ...base, uri: 'hosp.pdf', headerHeight: 45, overFlowPage: true });
+        expect(picked?.uri).toBe('hosp.pdf');
+        expect(picked?.overFlowPage).toBe(false);
+        expect(picked?.headerHeight).toBe(45);
+        expect(pickEffectiveLetterhead(null, { ...base, uri: 'hosp.pdf', overFlowPage: true })?.overFlowPage).toBe(true);
+    });
     it('neither: keeps the doctor settings (margins) or null', () => {
         expect(pickEffectiveLetterhead({ ...base, headerHeight: 30 }, null)?.headerHeight).toBe(30);
         expect(pickEffectiveLetterhead(null, null)).toBeNull();

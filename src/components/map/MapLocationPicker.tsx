@@ -28,6 +28,9 @@ interface MapLocationPickerProps {
   className?: string;
   // Mobile: one finger scrolls the page past the map, two fingers move it (stops the map swallowing the scroll inside long forms).
   cooperativeGestures?: boolean;
+  searchInputClassName?: string;
+  // Hides the latitude/longitude boxes. Coordinates are then set only by the caller or the map; without a map nothing is shown.
+  hideCoordinateInputs?: boolean;
 }
 
 // Combined address-search + draggable-pin map for capturing a hospital/lab's GPS location.
@@ -40,7 +43,9 @@ export const MapLocationPicker: React.FC<MapLocationPickerProps> = ({
   disabled = false,
   searchPlaceholder = 'Search for an address or place...',
   className,
-  cooperativeGestures = false
+  cooperativeGestures = false,
+  searchInputClassName,
+  hideCoordinateInputs = false
 }) => {
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<mapboxgl.Map | null>(null);
@@ -192,7 +197,7 @@ export const MapLocationPicker: React.FC<MapLocationPickerProps> = ({
                 onFocus={() => setShowSuggestions(true)}
                 placeholder={searchPlaceholder}
                 disabled={disabled}
-                className="h-10 pl-9 pr-9 rounded-xl"
+                className={cn('h-10 pl-9 pr-9 rounded-xl', searchInputClassName)}
               />
               {query && (
                 <button
@@ -239,32 +244,34 @@ export const MapLocationPicker: React.FC<MapLocationPickerProps> = ({
             </p>
           )}
         </>
-      ) : (
+      ) : hideCoordinateInputs ? null : (
         <p className="text-[10px] text-amber-600 dark:text-amber-500">
           {mapError ?? 'Map preview unavailable (no Mapbox token configured) -- coordinates can still be entered manually below.'}
         </p>
       )}
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <Input
-          type="number"
-          step="any"
-          value={latitude ?? ''}
-          onChange={(e) => handleManualCoordinateChange('latitude', e.target.value)}
-          placeholder="Latitude"
-          disabled={disabled}
-          className="h-10 rounded-xl border border-slate-205 dark:border-zinc-800 bg-white dark:bg-zinc-900 focus-visible:ring-2 focus-visible:ring-brand-500/20 focus-visible:border-brand-500 hover:border-slate-300 dark:hover:border-zinc-700 transition-all"
-        />
-        <Input
-          type="number"
-          step="any"
-          value={longitude ?? ''}
-          onChange={(e) => handleManualCoordinateChange('longitude', e.target.value)}
-          placeholder="Longitude"
-          disabled={disabled}
-          className="h-10 rounded-xl border border-slate-205 dark:border-zinc-800 bg-white dark:bg-zinc-900 focus-visible:ring-2 focus-visible:ring-brand-500/20 focus-visible:border-brand-500 hover:border-slate-300 dark:hover:border-zinc-700 transition-all"
-        />
-      </div>
+      {!hideCoordinateInputs && (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <Input
+            type="number"
+            step="any"
+            value={latitude ?? ''}
+            onChange={(e) => handleManualCoordinateChange('latitude', e.target.value)}
+            placeholder="Latitude"
+            disabled={disabled}
+            className="h-10 rounded-xl border border-slate-205 dark:border-zinc-800 bg-white dark:bg-zinc-900 focus-visible:ring-2 focus-visible:ring-brand-500/20 focus-visible:border-brand-500 hover:border-slate-300 dark:hover:border-zinc-700 transition-all"
+          />
+          <Input
+            type="number"
+            step="any"
+            value={longitude ?? ''}
+            onChange={(e) => handleManualCoordinateChange('longitude', e.target.value)}
+            placeholder="Longitude"
+            disabled={disabled}
+            className="h-10 rounded-xl border border-slate-205 dark:border-zinc-800 bg-white dark:bg-zinc-900 focus-visible:ring-2 focus-visible:ring-brand-500/20 focus-visible:border-brand-500 hover:border-slate-300 dark:hover:border-zinc-700 transition-all"
+          />
+        </div>
+      )}
     </div>
   );
 };

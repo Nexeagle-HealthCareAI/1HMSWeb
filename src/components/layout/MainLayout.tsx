@@ -342,7 +342,7 @@ export const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-950 transition-all duration-300 overflow-x-hidden">
       {/* Sidebar (Desktop Only) */}
-      <div className="hidden lg:flex fixed top-0 left-0 z-50 h-full w-24 bg-gradient-to-b from-[#4f46e5] to-[#3f37c9] dark:from-gray-800 dark:to-gray-900 border-r border-white/10 dark:border-gray-700 shadow-xl shadow-black/20 flex-col">
+      <div className="hidden lg:flex fixed top-0 left-0 z-50 h-full w-24 bg-brand-900 dark:bg-brand-950 border-r border-white/10 dark:border-gray-700 shadow-xl shadow-black/20 flex-col">
         <div className="relative h-full w-full overflow-hidden flex flex-col">
           {/* Brand */}
           <div className="flex items-center justify-center shrink-0 h-16 border-b border-white/10">
