@@ -34,33 +34,23 @@ export const IpdSectionHeader: React.FC<Props> = ({ active, subtitle, onNavigate
     const { isReadOnly, blockAction } = useSubscriptionReadOnly();
     const admit = () => { if (isReadOnly) { blockAction('Admitting patients'); return; } onAdmit?.(); };
 
+    // One slim bar in the admin bar's deep indigo: title on the left, the screens in the middle,
+    // Admit on the right. On narrow screens the tabs drop to a second row and scroll sideways, and
+    // Admit moves to the roster's thumb-reach button.
     return (
-        <div className="bg-gradient-to-r from-brand-600 via-brand-600 to-violet-600 dark:from-brand-900/80 dark:via-brand-900/80 dark:to-violet-900/80 px-4 sm:px-5 py-3.5 rounded-3xl text-white shadow-lg relative overflow-hidden">
-            <div className="absolute top-0 right-0 w-64 h-64 bg-white/10 rounded-full blur-3xl -translate-y-1/3 translate-x-1/3 pointer-events-none" />
-            <div className="relative z-10 flex flex-col gap-3">
-                <div className="flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-3 min-w-0">
-                        <div className="h-10 w-10 rounded-xl bg-white/10 flex items-center justify-center border border-white/20 shrink-0">
-                            <Hotel className="h-5 w-5 text-white" />
-                        </div>
-                        <div className="min-w-0">
-                            <h1 className="text-lg sm:text-xl font-bold tracking-tight leading-tight">Inpatient Department</h1>
-                            <p className="text-[11px] text-brand-100 mt-0.5 truncate">{subtitle}</p>
-                        </div>
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                        {actions}
-                        {onAdmit && (
-                            <button type="button" onClick={admit}
-                                className="hidden sm:flex items-center justify-center h-10 px-4 rounded-xl text-xs font-bold bg-white text-brand-700 hover:bg-brand-50 active:scale-[0.98] transition-all shadow-md shadow-black/5">
-                                <Plus className="h-3.5 w-3.5 mr-1.5" /> Admit Patient
-                            </button>
-                        )}
+        <div className="bg-brand-900 dark:bg-brand-950 rounded-2xl px-3 sm:px-4 py-2.5 text-white shadow-sm">
+            <div className="flex flex-wrap lg:flex-nowrap items-center gap-x-4 gap-y-2.5">
+                <div className="flex items-center gap-2.5 min-w-0 flex-1 lg:flex-none">
+                    <Hotel className="h-5 w-5 text-brand-200 shrink-0" aria-hidden="true" />
+                    <div className="min-w-0">
+                        <h1 className="text-base sm:text-lg font-bold tracking-tight leading-tight">Inpatient Department</h1>
+                        <p className="text-[11px] text-brand-200 truncate">{subtitle}</p>
                     </div>
                 </div>
 
                 {onNavigate && (
-                    <div role="tablist" aria-label="Inpatient screens" className="flex gap-1 p-1 rounded-2xl bg-black/15 dark:bg-black/30 overflow-x-auto hide-scrollbar">
+                    <div role="tablist" aria-label="Inpatient screens"
+                        className="order-last lg:order-none w-full lg:w-auto lg:flex-1 flex gap-1 p-1 rounded-xl bg-black/20 dark:bg-black/40 overflow-x-auto hide-scrollbar">
                         {TABS.map(t => {
                             const Icon = t.icon;
                             const selected = t.key === active;
@@ -68,22 +58,32 @@ export const IpdSectionHeader: React.FC<Props> = ({ active, subtitle, onNavigate
                             return (
                                 <button key={t.key} type="button" role="tab" aria-selected={selected}
                                     onClick={() => { if (!selected) onNavigate(t.key); }}
-                                    className={cn('shrink-0 sm:shrink sm:flex-1 h-10 px-3 rounded-xl flex items-center justify-center gap-1.5 text-xs whitespace-nowrap transition-all',
+                                    className={cn('shrink-0 sm:flex-1 min-h-[40px] px-3 rounded-lg flex items-center justify-center gap-1.5 text-[13px] whitespace-nowrap transition-colors',
                                         selected
-                                            ? 'bg-white dark:bg-zinc-900 text-brand-700 dark:text-brand-300 font-bold shadow-sm cursor-default'
-                                            : 'text-brand-50 font-semibold hover:bg-white/10 active:scale-[0.97]')}>
-                                    <Icon className="h-4 w-4 shrink-0" />
+                                            ? 'bg-white dark:bg-zinc-900 text-brand-800 dark:text-brand-200 font-bold shadow-sm cursor-default'
+                                            : 'text-white/80 font-semibold hover:bg-white/10 hover:text-white')}>
+                                    <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
                                     <span className="hidden md:inline">{t.label}</span>
                                     <span className="md:hidden">{t.short}</span>
                                     {!!badge && (
                                         <span className={cn('min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-bold flex items-center justify-center',
-                                            selected ? 'bg-brand-600 text-white' : 'bg-white text-brand-700')}>{badge}</span>
+                                            selected ? 'bg-brand-700 text-white' : 'bg-amber-400 text-slate-900')}>{badge}</span>
                                     )}
                                 </button>
                             );
                         })}
                     </div>
                 )}
+
+                <div className="flex items-center gap-2 shrink-0">
+                    {actions}
+                    {onAdmit && (
+                        <button type="button" onClick={admit}
+                            className="hidden sm:flex items-center justify-center min-h-[40px] px-4 rounded-lg text-[13px] font-bold bg-white text-brand-800 hover:bg-brand-50 transition-colors">
+                            <Plus className="h-4 w-4 mr-1.5" aria-hidden="true" />Admit Patient
+                        </button>
+                    )}
+                </div>
             </div>
         </div>
     );
