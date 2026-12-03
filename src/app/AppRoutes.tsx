@@ -23,7 +23,7 @@ const RoleBasedRedirect = () => {
 const SubscriptionPage = lazy(() => import('@/features/subscription/pages/SubscriptionPage').then(m => ({ default: m.SubscriptionPage })));
 const LoginPage = lazy(() => import('@/features/auth/pages/LoginPage').then(module => ({ default: module.default })));
 const MagicLoginPage = lazy(() => import('@/features/auth/pages/MagicLoginPage').then(module => ({ default: module.default })));
-const AnalyticsBoard = lazy(() => import('@/features/analytics/components/AnalyticsBoard'));
+const AdminDashboard = lazy(() => import('@/features/dashboard/components/AdminDashboard').then(module => ({ default: module.AdminDashboard })));
 // DEV-ONLY: unauthenticated mobile-UI preview harness for the Admin dashboard (see route below).
 const AdminDashboardPreview = lazy(() => import('@/features/dashboard/pages/AdminDashboardPreview').then(module => ({ default: module.default })));
 const AdminConfigModule = lazy(() => import('@/features/dashboard/components/AdminConfigModule').then(module => ({ default: module.AdminConfigModule })));
@@ -347,7 +347,7 @@ export const AppRoutes: React.FC = () => {
               element={
                 <RouteGuard requiredPermissions={getRequiredPermissions('/admin')}>
                   <MainLayout>
-                    <AnalyticsBoard />
+                    <AdminDashboard />
                   </MainLayout>
                 </RouteGuard>
               }
