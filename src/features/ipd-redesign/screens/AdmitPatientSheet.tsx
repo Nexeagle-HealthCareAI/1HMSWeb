@@ -1654,7 +1654,7 @@ export const AdmitPatientSheet: React.FC<Props> = ({ open, onOpenChange, onAdmit
                                             {openAdmission ? `Already admitted as ${openAdmission.admissionNo}: open that admission instead.` : partialPhone ? 'A phone number needs all 10 digits, or leave it empty.' : isEmergencyQuickAdmit ? 'Sex and approximate age are required to continue.' : 'Patient name is required to continue.'}
                                         </p>
                                     )}
-                                    {!!selectedPatientId && <p className="text-[11px] text-slate-400 dark:text-zinc-500 truncate">Re-admitting <span className="font-mono">{selectedPatientId}</span></p>}
+                                    {!!selectedPatientId && !openAdmission && <p className="text-[11px] text-slate-400 dark:text-zinc-500 truncate">Re-admitting <span className="font-mono">{selectedPatientId}</span></p>}
                                 </div>
                             )}
                             {(() => {
