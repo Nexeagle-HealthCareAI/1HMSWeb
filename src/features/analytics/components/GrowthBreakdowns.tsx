@@ -7,7 +7,7 @@ import { Change, Panel, fmtInt } from './analyticsUi';
 export const DistrictsPanel: React.FC<{ districts: GrowthDistrict[] }> = ({ districts }) => {
     const max = Math.max(1, ...districts.map(d => d.visits90Days));
     return (
-        <Panel title="Where most patients come from" subtitle="By district, last 90 days · district from the patient's record or their pincode · towns: visits from each">
+        <Panel title="Where most patients come from" subtitle="By district, last 90 days, with the busiest blocks in each (city when no block is recorded) · district from the patient's record or their pincode">
             {districts.length === 0 ? <p className="text-sm text-slate-500">No districts or pincodes on patient records yet.</p> : (
                 <div className="flex flex-col gap-2.5">
                     {districts.map((d, i) => (
