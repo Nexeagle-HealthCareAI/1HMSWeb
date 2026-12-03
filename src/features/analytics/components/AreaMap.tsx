@@ -54,6 +54,9 @@ const useAreaCoords = (areas: GrowthArea[]) => {
 
 const FitTo: React.FC<{ points: [number, number][] }> = ({ points }) => {
     const map = useMap();
+    // Fit only when the set of places changes: a new array on every render would undo the
+    // zoom-in that picking an area in the list just made.
+    const key = points.map(p => p.join(',')).join(';');
     useEffect(() => {
         // The large view opens in a dialog: wait for it to have a size before fitting.
         const t = setTimeout(() => {
@@ -62,7 +65,8 @@ const FitTo: React.FC<{ points: [number, number][] }> = ({ points }) => {
             else if (points.length > 1) map.fitBounds(points, { padding: [40, 40], maxZoom: 13 });
         }, 50);
         return () => clearTimeout(t);
-    }, [map, points]);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [map, key]);
     return null;
 };
 
