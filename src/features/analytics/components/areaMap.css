@@ -1,0 +1,13 @@
+/* Name labels sitting on the map circles: small white chips that stay readable over any tile. */
+.leaflet-tooltip.area-label {
+    background: #fff;
+    color: #0f172a;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    padding: 1px 6px;
+    font-size: 11px;
+    font-weight: 600;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.15);
+    white-space: nowrap;
+}
+.leaflet-tooltip.area-label::before { display: none; }

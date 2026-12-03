@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { cn } from '@/lib/utils';
 import { analyticsBoardApi, type GrowthForecast, type GrowthKpi, type HospitalGrowthData } from '../services/analyticsBoardApi';
 import { Change, ErrorBlock, LoadingBlock, Panel, fmtInt } from './analyticsUi';
-import { AreaMap, growthColour } from './AreaMap';
+import { AreaMap } from './AreaMap';
 import { DistrictsPanel, IpdMixPanel, SegmentsPanel } from './GrowthBreakdowns';
 
 const HORIZONS: { key: GrowthForecast['key']; label: string; title: string; unit: string }[] = [
@@ -121,13 +121,8 @@ export const GrowthBoard: React.FC<{ hospitalId: string }> = ({ hospitalId }) =>
             <DistrictsPanel districts={data.districts ?? []} />
 
             <div className="flex flex-wrap gap-5 items-start">
-                <Panel className="flex-[1_1_480px]" title="Where patients come from" subtitle="By pincode, last 90 days · circle size: visits · colour: growth on the 90 days before">
+                <Panel className="flex-[1_1_480px]" title="Where patients come from" subtitle="By pincode, last 90 days · tap a circle for details, or open the larger map">
                     <AreaMap areas={data.areas} />
-                    <div className="flex gap-4 text-[11px] text-slate-500">
-                        <span className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full" style={{ background: growthColour(10) }} />growing</span>
-                        <span className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full" style={{ background: growthColour(0) }} />steady</span>
-                        <span className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full" style={{ background: growthColour(-10) }} />falling</span>
-                    </div>
                 </Panel>
                 <Panel className="flex-[1_1_520px]" title="Areas: now and next month">
                     <div className="overflow-x-auto">

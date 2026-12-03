@@ -1,6 +1,11 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { MapContainer, TileLayer, CircleMarker, Tooltip, useMap } from 'react-leaflet';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { MapContainer, TileLayer, CircleMarker, Tooltip, Popup, useMap } from 'react-leaflet';
+import type L from 'leaflet';
+import { Maximize2 } from 'lucide-react';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { cn } from '@/lib/utils';
 import 'leaflet/dist/leaflet.css';
+import './areaMap.css';
 import type { GrowthArea } from '../services/analyticsBoardApi';
 
 const MAPBOX_TOKEN = import.meta.env.VITE_MAPBOX_TOKEN as string | undefined;
@@ -50,39 +55,143 @@ const useAreaCoords = (areas: GrowthArea[]) => {
 const FitTo: React.FC<{ points: [number, number][] }> = ({ points }) => {
     const map = useMap();
     useEffect(() => {
-        if (points.length === 1) map.setView(points[0], 12);
-        else if (points.length > 1) map.fitBounds(points, { padding: [30, 30] });
+        // The large view opens in a dialog: wait for it to have a size before fitting.
+        const t = setTimeout(() => {
+            map.invalidateSize();
+            if (points.length === 1) map.setView(points[0], 12);
+            else if (points.length > 1) map.fitBounds(points, { padding: [40, 40], maxZoom: 13 });
+        }, 50);
+        return () => clearTimeout(t);
     }, [map, points]);
     return null;
 };
 
+/** Flies to the area picked in the list and opens its details. */
+const FlyTo: React.FC<{ target: { c: [number, number]; key: string } | null; markers: React.MutableRefObject<Record<string, L.CircleMarker | null>> }> = ({ target, markers }) => {
+    const map = useMap();
+    useEffect(() => {
+        if (!target) return;
+        map.flyTo(target.c, Math.max(map.getZoom(), 12), { duration: 0.6 });
+        const m = markers.current[target.key];
+        const t = setTimeout(() => m?.openPopup(), 650);
+        return () => clearTimeout(t);
+    }, [map, target, markers]);
+    return null;
+};
+
 export const growthColour = (g: number | null) => (g == null ? '#64748B' : g >= 5 ? '#1D4ED8' : g <= -5 ? '#EA580C' : '#94A3B8');
+const growthWord = (g: number | null) => (g == null ? 'new' : g >= 5 ? 'growing' : g <= -5 ? 'falling' : 'steady');
+
+/** Short name for a label on the map: the place, else the pincode. */
+const shortName = (a: GrowthArea) => a.locality || a.city || a.district || a.pincode || a.label;
+
+type Placed = { a: GrowthArea; c: [number, number] };
+
+const usePlaced = (areas: GrowthArea[]) => {
+    const coords = useAreaCoords(areas);
+    return useMemo(() => areas
+        .map(a => ({ a, c: a.latitude != null && a.longitude != null ? [a.latitude, a.longitude] as [number, number] : coords[queryFor(a)] }))
+        .filter((x): x is Placed => !!x.c)
+        .sort((x, y) => y.a.visits90Days - x.a.visits90Days), [areas, coords]);
+};
+
+const Legend: React.FC = () => (
+    <div className="absolute bottom-2 left-2 z-[400] rounded-lg bg-white/95 dark:bg-slate-900/95 shadow px-2.5 py-1.5 text-[11px] text-slate-700 dark:text-slate-200 flex flex-wrap items-center gap-x-3 gap-y-1">
+        {[10, 0, -10].map(g => (
+            <span key={g} className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full" style={{ background: growthColour(g) }} />{growthWord(g)}</span>
+        ))}
+        <span className="text-slate-500">· bigger circle, more visits</span>
+    </div>
+);
+
+/** The map itself. `labelAll` puts a name on every circle (large view); otherwise only the busiest few. */
+const MapView: React.FC<{ placed: Placed[]; labelAll: boolean; zoomWithWheel: boolean; target?: { c: [number, number]; key: string } | null }> = ({ placed, labelAll, zoomWithWheel, target = null }) => {
+    const max = Math.max(1, ...placed.map(p => p.a.visits90Days));
+    const markers = useRef<Record<string, L.CircleMarker | null>>({});
+    const labelled = labelAll ? placed.length : 6;
+    return (
+        <MapContainer center={[22.5, 82]} zoom={5} scrollWheelZoom={zoomWithWheel} style={{ height: '100%', width: '100%' }}>
+            <TileLayer attribution='&copy; OpenStreetMap contributors' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+            <FitTo points={placed.map(p => p.c)} />
+            <FlyTo target={target} markers={markers} />
+            {placed.map(({ a, c }, i) => (
+                <CircleMarker key={a.label} center={c} radius={7 + Math.sqrt(a.visits90Days / max) * 22}
+                    ref={el => { markers.current[a.label] = el; }}
+                    pathOptions={{ color: '#fff', fillColor: growthColour(a.growthPercent), fillOpacity: 0.75, weight: 2 }}>
+                    {i < labelled && (
+                        <Tooltip permanent direction="top" offset={[0, -6]} className="area-label">
+                            {shortName(a)} · <b>{a.visits90Days}</b>
+                        </Tooltip>
+                    )}
+                    <Popup>
+                        <div className="text-xs leading-relaxed">
+                            <b className="text-sm">{a.label}</b>
+                            {a.district && <div>{[a.district, a.state].filter(Boolean).join(', ')}</div>}
+                            <div>{a.visits90Days} visits from {a.patients90Days} patients in 90 days</div>
+                            <div>{a.growthPercent != null ? `${a.growthPercent > 0 ? '+' : ''}${a.growthPercent}% on the 90 days before` : 'new in this period'}</div>
+                            <div>Next month: about {a.nextMonthForecast}</div>
+                            {a.topSpecialty && <div>Mostly {a.topSpecialty}</div>}
+                        </div>
+                    </Popup>
+                </CircleMarker>
+            ))}
+        </MapContainer>
+    );
+};
 
 export const AreaMap: React.FC<{ areas: GrowthArea[] }> = ({ areas }) => {
-    const coords = useAreaCoords(areas);
-    const placed = useMemo(() => areas
-        .map(a => ({ a, c: a.latitude != null && a.longitude != null ? [a.latitude, a.longitude] as [number, number] : coords[queryFor(a)] }))
-        .filter((x): x is { a: GrowthArea; c: [number, number] } => !!x.c), [areas, coords]);
+    const placed = usePlaced(areas);
+    const [open, setOpen] = useState(false);
+    const [target, setTarget] = useState<{ c: [number, number]; key: string } | null>(null);
 
     if (areas.length === 0) return <p className="text-sm text-slate-500 py-8 text-center">No patient addresses with a pincode or city yet.</p>;
+    const unplaced = areas.length - placed.length;
 
-    const max = Math.max(1, ...areas.map(a => a.visits90Days));
     return (
-        <div className="h-[340px] rounded-xl overflow-hidden border border-slate-200 dark:border-slate-800">
-            <MapContainer center={[22.5, 82]} zoom={5} scrollWheelZoom={false} style={{ height: '100%', width: '100%' }}>
-                <TileLayer attribution='&copy; OpenStreetMap contributors' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
-                <FitTo points={placed.map(p => p.c)} />
-                {placed.map(({ a, c }) => (
-                    <CircleMarker key={a.label} center={c} radius={6 + Math.sqrt(a.visits90Days / max) * 22}
-                        pathOptions={{ color: growthColour(a.growthPercent), fillColor: growthColour(a.growthPercent), fillOpacity: 0.55, weight: 1.5 }}>
-                        <Tooltip>
-                            <b>{a.label}</b><br />{a.visits90Days} visits, {a.patients90Days} patients in 90 days
-                            {a.growthPercent != null && <><br />{a.growthPercent > 0 ? '+' : ''}{a.growthPercent}% on the 90 days before</>}
-                            {a.topSpecialty && <><br />Mostly {a.topSpecialty}</>}
-                        </Tooltip>
-                    </CircleMarker>
-                ))}
-            </MapContainer>
-        </div>
+        <>
+            <div className="relative h-[360px] rounded-xl overflow-hidden border border-slate-200 dark:border-slate-800">
+                {!open && <MapView placed={placed} labelAll={false} zoomWithWheel={false} />}
+                <Legend />
+                <button type="button" onClick={() => { setTarget(null); setOpen(true); }}
+                    className="absolute top-2 right-2 z-[400] inline-flex items-center gap-1.5 min-h-[36px] rounded-lg bg-white/95 dark:bg-slate-900/95 shadow px-3 text-xs font-semibold text-slate-800 dark:text-slate-100 hover:bg-white">
+                    <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" /> Larger map
+                </button>
+            </div>
+            {unplaced > 0 && <p className="text-[11px] text-slate-500">{unplaced} area{unplaced === 1 ? '' : 's'} could not be placed on the map; they are in the table.</p>}
+
+            <Dialog open={open} onOpenChange={setOpen}>
+                <DialogContent className="max-w-[min(1400px,96vw)] w-[96vw] h-[88vh] p-0 gap-0 overflow-hidden flex flex-col">
+                    <DialogHeader className="px-5 py-3 border-b border-slate-200 dark:border-slate-800">
+                        <DialogTitle>Where patients come from</DialogTitle>
+                        <DialogDescription>Last 90 days, by pincode. Pick an area to zoom to it.</DialogDescription>
+                    </DialogHeader>
+                    <div className="flex-1 min-h-0 flex flex-col md:flex-row">
+                        <div className="relative flex-1 min-h-[300px]">
+                            {open && <MapView placed={placed} labelAll zoomWithWheel target={target} />}
+                            <Legend />
+                        </div>
+                        <ol className="md:w-80 max-h-[38%] md:max-h-none overflow-y-auto border-t md:border-t-0 md:border-l border-slate-200 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800">
+                            {placed.map(({ a, c }, i) => (
+                                <li key={a.label}>
+                                    <button type="button" onClick={() => setTarget({ c, key: a.label })}
+                                        className={cn('w-full text-left px-4 py-2.5 flex items-center gap-3 hover:bg-slate-50 dark:hover:bg-slate-900', target?.key === a.label && 'bg-brand-50 dark:bg-brand-950/40')}>
+                                        <span className="w-5 text-xs font-bold text-slate-500">{i + 1}</span>
+                                        <span className="h-3 w-3 rounded-full shrink-0" style={{ background: growthColour(a.growthPercent) }} aria-hidden="true" />
+                                        <span className="min-w-0 flex-1">
+                                            <span className="block text-sm font-semibold truncate">{a.label}</span>
+                                            <span className="block text-[11px] text-slate-500 truncate">{[a.district, a.state].filter(Boolean).join(', ') || growthWord(a.growthPercent)}</span>
+                                        </span>
+                                        <span className="text-right">
+                                            <span className="block text-sm font-bold">{a.visits90Days}</span>
+                                            <span className="block text-[10px] text-slate-500">next ~{a.nextMonthForecast}</span>
+                                        </span>
+                                    </button>
+                                </li>
+                            ))}
+                        </ol>
+                    </div>
+                </DialogContent>
+            </Dialog>
+        </>
     );
 };

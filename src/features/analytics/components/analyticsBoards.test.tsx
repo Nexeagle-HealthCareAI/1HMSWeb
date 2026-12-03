@@ -8,7 +8,7 @@ vi.mock('../services/analyticsBoardApi', async () => {
     const actual = await vi.importActual<typeof import('../services/analyticsBoardApi')>('../services/analyticsBoardApi');
     return { ...actual, analyticsBoardApi: { clinical: vi.fn(), growth: vi.fn(), patientRisk: vi.fn(), trackRecord: vi.fn(), saveFeedback: vi.fn() } };
 });
-vi.mock('./AreaMap', () => ({ AreaMap: () => <div>map</div>, growthColour: () => '#000' }));
+vi.mock('./AreaMap', () => ({ AreaMap: () => <div>map</div> }));
 
 import { analyticsBoardApi } from '../services/analyticsBoardApi';
 import { ClinicalBoard } from './ClinicalBoard';
