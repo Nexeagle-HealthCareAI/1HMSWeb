@@ -53,7 +53,9 @@ const Explanation: React.FC<{ data: PatientRiskExplanation; hospitalId: string }
                 <section className="rounded-xl border border-slate-200 dark:border-slate-800 p-4 flex flex-col gap-1.5">
                     <h3 className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">What the score says</h3>
                     <div className="flex items-center gap-2"><span className={cn('text-4xl font-bold leading-none', p.stale ? 'text-slate-400' : colour)}>{p.score}</span><BandPill band={p.band} /></div>
-                    {p.stale && <p className="text-sm font-medium text-amber-700 dark:text-amber-400">From observations taken {fmtTime(p.lastObservationAt)}: this is how the patient was then. Take a new set before acting on it.</p>}
+                    {p.stale && <p className="text-sm font-medium text-amber-700 dark:text-amber-400">{p.lastObservationAt
+                        ? <>From observations taken {fmtTime(p.lastObservationAt)}: this is how the patient was then. Take a new set before acting on it.</>
+                        : <>No observations recorded in this stay, so this is not a score. Record a first set.</>}</p>}
                     <p className="text-sm">
                         {p.chancePercent != null
                             ? <>At this hospital, <b>{p.chancePercent}%</b> of patients scoring {data.chanceBucket} needed a rapid-response call, an ICU move or died within 24 h.</>

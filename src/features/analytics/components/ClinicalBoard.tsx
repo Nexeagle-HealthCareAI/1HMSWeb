@@ -166,6 +166,7 @@ export const ClinicalBoard: React.FC<{ hospitalId: string }> = ({ hospitalId }) 
 
 const WorklistRow: React.FC<{ row: ClinicalWorklistRow; onOpen: () => void }> = ({ row, onOpen }) => {
     const colour = row.stale ? 'text-slate-400' : bandStyle[row.band]?.text ?? '';
+    const neverObserved = row.stale && !row.lastObservationAt;
     const who = [row.age != null ? `${row.age}` : null, row.sex ? row.sex.charAt(0).toUpperCase() : null].filter(Boolean).join(' ');
     return (
         <tr className="border-b border-slate-100 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-900/60 cursor-pointer" onClick={onOpen}>
@@ -188,13 +189,13 @@ const WorklistRow: React.FC<{ row: ClinicalWorklistRow; onOpen: () => void }> = 
             </td>
             <td className="py-2.5 px-2 align-middle whitespace-nowrap">
                 {row.stale
-                    ? <span className="inline-flex items-center rounded-full bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-xs font-semibold text-slate-600 dark:text-slate-300" title={`${row.band} from old readings`}>Old readings</span>
+                    ? <span className="inline-flex items-center rounded-full bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-xs font-semibold text-slate-600 dark:text-slate-300" title={neverObserved ? 'No observations recorded in this stay' : `${row.band} from old readings`}>{neverObserved ? 'No readings' : 'Old readings'}</span>
                     : <BandPill band={row.band} />}
-                <div className="text-[11px] text-slate-500 mt-0.5">{row.stale ? `was ${row.band.toLowerCase()} · ` : ''}score {row.score}{row.chancePercent != null ? ` · ${row.chancePercent}% here` : ''}{row.sepsisFlag ? ' · sepsis screen +' : ''}</div>
+                <div className="text-[11px] text-slate-500 mt-0.5">{neverObserved ? 'not scored' : <>{row.stale ? `was ${row.band.toLowerCase()} · ` : ''}score {row.score}</>}{row.chancePercent != null ? ` · ${row.chancePercent}% here` : ''}{row.sepsisFlag ? ' · sepsis screen +' : ''}</div>
             </td>
             <td className="py-2.5 px-2 align-middle text-xs text-slate-700 dark:text-slate-300 max-w-[280px]">
-                {row.stale && <span className="block text-amber-700 dark:text-amber-400 font-medium">Take a new set of observations</span>}
-                {row.topDrivers.length === 0 ? 'Nothing abnormal in the latest observations' : row.topDrivers.map(d => `${d.label} ${d.detail}`).join(' · ')}
+                {row.stale && <span className="block text-amber-700 dark:text-amber-400 font-medium">{neverObserved ? 'Record a first set of observations' : 'Take a new set of observations'}</span>}
+                {neverObserved ? null : row.topDrivers.length === 0 ? 'Nothing abnormal in the latest observations' : row.topDrivers.map(d => `${d.label} ${d.detail}`).join(' · ')}
             </td>
             <td className="py-2.5 px-2 align-middle text-xs whitespace-nowrap">{row.laceBand} <span className="text-slate-500">(LACE {row.laceScore})</span></td>
             <td className="py-2.5 px-2 align-middle">

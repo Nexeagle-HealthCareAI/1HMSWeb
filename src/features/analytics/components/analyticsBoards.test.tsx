@@ -66,6 +66,16 @@ describe('clinical board', () => {
         expect(screen.getByText(/last 04 Jul/)).toBeInTheDocument();
         expect(screen.getByText('Take a new set of observations')).toBeInTheDocument();
     });
+
+    it('does not call a patient with no observations low risk', async () => {
+        const never = { ...row('a4', 'Rahul Kumar', 'Low', 0), stale: true, lastObservationAt: null };
+        vi.mocked(analyticsBoardApi.clinical).mockResolvedValue({ ...board, worklist: [never] });
+        wrap(<ClinicalBoard hospitalId="h1" />);
+        expect(await screen.findByText('No readings')).toBeInTheDocument();
+        expect(screen.getByText('not scored')).toBeInTheDocument();
+        expect(screen.getByText('Record a first set of observations')).toBeInTheDocument();
+        expect(screen.queryByText('Nothing abnormal in the latest observations')).toBeNull();
+    });
 });
 
 describe('fmtWhen', () => {
