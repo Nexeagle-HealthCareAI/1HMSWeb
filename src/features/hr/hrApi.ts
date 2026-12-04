@@ -34,7 +34,17 @@ import type {
   DispatchPayslipsResponseModel,
   LicenseAlertDto,
   ConsultantFeeConfigDto,
-  UpsertConsultantFeeConfigRequest
+  UpsertConsultantFeeConfigRequest,
+  UpdateHrEmployeeRequest,
+  SetSalaryStructureRequest,
+  SaveCredentialRequest,
+  AddVaccinationRequest,
+  AddNeedleStickRequest,
+  HrStaffRecordResponse,
+  HrSalaryStructure,
+  HrEmployeeCredential,
+  HrVaccinationRecord,
+  HrNeedleStickLog,
 } from './types';
 
 // The old fetch()-based implementation threw new Error(body.message) on failure, so components
@@ -96,6 +106,66 @@ export function useLicenseAlerts(hospitalId: string) {
 
 // ─── Employees ────────────────────────────────────────────────────────────────
 
+// The API names the id hrEmployeeId and the birth date dateOfBirth, sends gender as typed
+// (FEMALE, Female) and nests salary, credentials and health records under their own ids.
+// Every screen reads HrEmployee, so the API shape is converted here, once.
+type Raw = Record<string, any>;
+const titleCase = (v?: string) => (v ? v.charAt(0).toUpperCase() + v.slice(1).toLowerCase() : v);
+
+export function toHrEmployee(r: Raw): HrEmployee {
+  const id = String(r.hrEmployeeId ?? r.id ?? '');
+  const salary: HrSalaryStructure | undefined = r.salaryStructure
+    ? { ...r.salaryStructure, employeeId: id, isActive: true }
+    : undefined;
+  return {
+    id,
+    hospitalId: r.hospitalId,
+    employeeCode: r.employeeCode ?? '',
+    firstName: r.firstName ?? '',
+    lastName: r.lastName ?? '',
+    gender: (titleCase(r.gender) ?? 'Other') as HrEmployee['gender'],
+    dob: r.dateOfBirth ?? r.dob ?? '',
+    bloodGroup: r.bloodGroup ?? undefined,
+    contactNumber: r.contactNumber ?? '',
+    email: r.email ?? undefined,
+    employmentType: r.employmentType,
+    departmentId: r.departmentId,
+    departmentName: r.departmentName ?? '',
+    designation: r.designation ?? '',
+    reportingManagerId: r.reportingManagerId ?? undefined,
+    reportingManagerName: r.reportingManagerName ?? undefined,
+    dateOfJoining: r.dateOfJoining ?? '',
+    probationEndDate: r.probationEndDate ?? undefined,
+    panNumber: r.panNumber ?? '',
+    uanNumber: r.uanNumber ?? undefined,
+    esiNumber: r.esiNumber ?? undefined,
+    bankName: r.bankName ?? undefined,
+    bankAccountNumber: r.bankAccountNumber ?? undefined,
+    bankIfsc: r.bankIfsc ?? undefined,
+    isActive: r.isActive ?? true,
+    status: (r.status ?? 'ACTIVE') as HrEmployee['status'],
+    payrollTrack: r.payrollTrack,
+    createdAt: r.createdAt ?? '',
+    hasSalaryStructure: r.hasSalaryStructure ?? !!salary,
+    monthlyGross: r.monthlyGross ?? salary?.monthlyGrossCtc,
+    nextLicenceExpiry: r.nextLicenceExpiry ?? undefined,
+    sensitiveShown: r.sensitiveShown ?? false,
+    salaryStructure: salary,
+    credentials: Array.isArray(r.credentials)
+      ? r.credentials.map((c: Raw): HrEmployeeCredential => ({ ...c, id: String(c.id), employeeId: id } as HrEmployeeCredential))
+      : undefined,
+    vaccinationRecords: Array.isArray(r.vaccinationRecords)
+      ? r.vaccinationRecords.map((v: Raw): HrVaccinationRecord => ({ ...v, id: String(v.id), employeeId: id } as HrVaccinationRecord))
+      : undefined,
+    needleStickLogs: Array.isArray(r.needleStickLogs)
+      ? r.needleStickLogs.map((n: Raw): HrNeedleStickLog => ({
+          id: String(n.id), employeeId: id, incidentDate: n.incidentDateTime, sourcePatientStatus: n.sourcePatientStatus ?? '',
+          pepStarted: !!n.pepStarted, pepStartDate: n.pepStartDate ?? undefined, reportedBy: n.reportedBy ?? '', notes: n.notes ?? undefined,
+        }))
+      : undefined,
+  };
+}
+
 export function useHrEmployees(filters: EmployeeFilters = {}) {
   return useQuery<HrEmployee[]>({
     queryKey: HR_QUERY_KEYS.employees(filters),
@@ -110,25 +180,56 @@ export function useHrEmployees(filters: EmployeeFilters = {}) {
       // than 20 staff silently saw only the first 20. Ask for a full page until real paging is added.
       params.append('take', '500');
 
-      const data = await apiClient.get<{ employees: HrEmployee[] }>(`/api/v1/hr/employees?${params.toString()}`);
-      return data.employees || [];
+      const data = await apiClient.get<{ employees: Raw[] }>(`/api/v1/hr/employees?${params.toString()}`);
+      return (data.employees || []).map(toHrEmployee);
     },
     staleTime: 60_000,
   });
 }
 
-export function useHrEmployee(id: string) {
+/** One staff member with salary, credentials and health records. */
+export function useHrEmployee(id: string, hospitalId: string) {
   return useQuery<HrEmployee | undefined>({
     queryKey: HR_QUERY_KEYS.employee(id),
     queryFn: async () => {
-      // Use the generic employees endpoint and filter for now (or a specific by-id endpoint if available)
-      const data = await apiClient.get<{ employees: HrEmployee[] }>('/api/v1/hr/employees');
-      const all = data.employees || [];
-      return all.find(e => e.id === id);
+      const data = await apiClient.get<{ employee?: Raw }>(`/api/v1/hr/employees/${id}?hospitalId=${hospitalId}`);
+      return data.employee ? toHrEmployee(data.employee) : undefined;
     },
-    enabled: !!id,
+    enabled: !!id && !!hospitalId,
   });
 }
+
+function useStaffRecordMutation<TVars>(request: (vars: TVars) => Promise<HrStaffRecordResponse>, employeeId: string) {
+  const qc = useQueryClient();
+  return useMutation<HrStaffRecordResponse, Error, TVars>({
+    mutationFn: vars => unwrapMutationError(() => request(vars)),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: HR_QUERY_KEYS.employee(employeeId) });
+      qc.invalidateQueries({ queryKey: ['hr', 'employees'] });
+      qc.invalidateQueries({ queryKey: ['hr', 'kpi'] });
+      qc.invalidateQueries({ queryKey: ['hr', 'license-alerts'] });
+    },
+  });
+}
+
+export const useUpdateEmployee = (employeeId: string) =>
+  useStaffRecordMutation<UpdateHrEmployeeRequest>(body => apiClient.put(`/api/v1/hr/employees/${employeeId}`, body), employeeId);
+
+export const useSetSalaryStructure = (employeeId: string, hospitalId: string) =>
+  useStaffRecordMutation<SetSalaryStructureRequest>(
+    body => apiClient.put(`/api/v1/hr/employees/${employeeId}/salary-structure`, { ...body, hospitalId }), employeeId);
+
+export const useSaveCredential = (employeeId: string, hospitalId: string) =>
+  useStaffRecordMutation<SaveCredentialRequest & { credentialId?: string }>(({ credentialId, ...body }) =>
+    credentialId
+      ? apiClient.put(`/api/v1/hr/employees/${employeeId}/credentials/${credentialId}`, { ...body, hospitalId })
+      : apiClient.post(`/api/v1/hr/employees/${employeeId}/credentials`, { ...body, hospitalId }), employeeId);
+
+export const useAddVaccination = (employeeId: string) =>
+  useStaffRecordMutation<AddVaccinationRequest>(body => apiClient.post(`/api/v1/hr/employees/${employeeId}/vaccinations`, body), employeeId);
+
+export const useAddNeedleStick = (employeeId: string) =>
+  useStaffRecordMutation<AddNeedleStickRequest>(body => apiClient.post(`/api/v1/hr/employees/${employeeId}/needle-sticks`, body), employeeId);
 
 // ─── Leave Requests ───────────────────────────────────────────────────────────
 

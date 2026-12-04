@@ -26,12 +26,14 @@ import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import { EmploymentTypeBadge, TrackBadge, SeverityBadge } from './ShiftBadge';
 import { ConsultantFeeConfigForm } from './ConsultantFeeConfigForm';
-import { useConsultantFeeConfig } from '../hrApi';
-import type { HrEmployee } from '../types';
+import { useConsultantFeeConfig, useHrEmployee } from '../hrApi';
+import { EditProfileForm, SalaryForm, CredentialForm, VaccinationForm, NeedleStickForm } from './StaffRecordForms';
+import type { HrEmployee, HrEmployeeCredential } from '../types';
 import { format, differenceInDays, parseISO } from 'date-fns';
 
 interface EmployeeDrawerProps {
   employee: HrEmployee | null;
+  hospitalId: string;
   isOpen: boolean;
   onClose: () => void;
 }
@@ -48,9 +50,31 @@ const AVATAR_COLORS = [
 ];
 
 function getAvatarColor(id: string) {
+  if (!id) return AVATAR_COLORS[0];
   const idx = id.charCodeAt(id.length - 1) % AVATAR_COLORS.length;
   return AVATAR_COLORS[idx];
 }
+
+/** Formats an ISO date, showing a dash for an empty or unreadable one instead of throwing. */
+function fmtDate(value: string | undefined | null, pattern = 'dd MMM yyyy') {
+  if (!value) return '—';
+  const d = parseISO(value);
+  return isNaN(d.getTime()) ? '—' : format(d, pattern);
+}
+
+function daysUntil(value: string | undefined | null) {
+  if (!value) return Number.POSITIVE_INFINITY;
+  const d = parseISO(value);
+  return isNaN(d.getTime()) ? Number.POSITIVE_INFINITY : differenceInDays(d, new Date());
+}
+
+type Editing =
+  | { kind: 'profile' }
+  | { kind: 'salary' }
+  | { kind: 'credential'; credential?: HrEmployeeCredential }
+  | { kind: 'vaccination' }
+  | { kind: 'needleStick' }
+  | null;
 
 function formatINR(n: number) {
   return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(n);
@@ -68,14 +92,20 @@ const InfoRow: React.FC<{ icon: React.ReactNode; label: string; value: React.Rea
   </div>
 );
 
-export const EmployeeDrawer: React.FC<EmployeeDrawerProps> = ({ employee, isOpen, onClose }) => {
+export const EmployeeDrawer: React.FC<EmployeeDrawerProps> = ({ employee: listEmployee, hospitalId, isOpen, onClose }) => {
   const [activeTab, setActiveTab] = useState<Tab>('profile');
   const [isFeeConfigOpen, setIsFeeConfigOpen] = useState(false);
-  const { data: liveFeeConfig } = useConsultantFeeConfig(employee?.id ?? '');
+  const [editing, setEditing] = useState<Editing>(null);
+  // The list row has no salary, credentials or health records; the detail does.
+  const { data: detail, isLoading: detailLoading } = useHrEmployee(listEmployee?.id ?? '', hospitalId);
+  const employee = detail ?? listEmployee;
+  const { data: liveFeeConfig } = useConsultantFeeConfig(employee?.payrollTrack === 'TRACK_B_CONSULTANT' ? employee.id : '');
 
   if (!employee) return null;
   const avatarGradient = getAvatarColor(employee.id);
-  const initials = `${employee.firstName[0]}${employee.lastName[0]}`.toUpperCase();
+  const initials = `${employee.firstName?.[0] ?? ''}${employee.lastName?.[0] ?? ''}`.toUpperCase();
+  const stopEditing = () => setEditing(null);
+  const closeDrawer = () => { setEditing(null); onClose(); };
 
   const tabs: { id: Tab; label: string; icon: React.ReactNode }[] = [
     { id: 'profile', label: 'Profile', icon: <User className="h-3.5 w-3.5" /> },
@@ -94,7 +124,7 @@ export const EmployeeDrawer: React.FC<EmployeeDrawerProps> = ({ employee, isOpen
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             className="fixed inset-0 bg-black/40 backdrop-blur-sm z-40"
-            onClick={onClose}
+            onClick={closeDrawer}
           />
 
           {/* Drawer */}
@@ -109,7 +139,7 @@ export const EmployeeDrawer: React.FC<EmployeeDrawerProps> = ({ employee, isOpen
             <div className={`bg-gradient-to-r ${avatarGradient} p-5 relative overflow-hidden`}>
               <div className="absolute inset-0 opacity-20 bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-white via-transparent to-transparent" />
               <button
-                onClick={onClose}
+                onClick={closeDrawer}
                 className="absolute top-3 right-3 p-2 rounded-xl bg-white/20 hover:bg-white/30 text-white transition-colors"
               >
                 <X className="h-4 w-4" />
@@ -136,7 +166,7 @@ export const EmployeeDrawer: React.FC<EmployeeDrawerProps> = ({ employee, isOpen
               {tabs.map(tab => (
                 <button
                   key={tab.id}
-                  onClick={() => setActiveTab(tab.id)}
+                  onClick={() => { setActiveTab(tab.id); setEditing(null); }}
                   className={`flex items-center gap-1.5 text-xs font-semibold px-3 py-3 border-b-2 transition-colors ${
                     activeTab === tab.id
                       ? 'border-brand-500 text-brand-600 dark:text-brand-400'
@@ -161,11 +191,14 @@ export const EmployeeDrawer: React.FC<EmployeeDrawerProps> = ({ employee, isOpen
                   className="p-4 space-y-4"
                 >
                   {/* ── PROFILE TAB ── */}
-                  {activeTab === 'profile' && (
+                  {activeTab === 'profile' && editing?.kind === 'profile' && (
+                    <EditProfileForm employee={employee} hospitalId={hospitalId} onDone={stopEditing} />
+                  )}
+                  {activeTab === 'profile' && editing?.kind !== 'profile' && (
                     <div className="space-y-4">
                       <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-900/30 p-4">
                         <h3 className="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-3">Personal Info</h3>
-                        <InfoRow icon={<Calendar className="h-3.5 w-3.5" />} label="Date of Birth" value={format(parseISO(employee.dob), 'dd MMM yyyy')} />
+                        <InfoRow icon={<Calendar className="h-3.5 w-3.5" />} label="Date of Birth" value={fmtDate(employee.dob)} />
                         <InfoRow icon={<User className="h-3.5 w-3.5" />} label="Gender" value={employee.gender} />
                         <InfoRow icon={<Activity className="h-3.5 w-3.5" />} label="Blood Group" value={employee.bloodGroup} />
                         <InfoRow icon={<Phone className="h-3.5 w-3.5" />} label="Contact" value={employee.contactNumber} />
@@ -176,7 +209,11 @@ export const EmployeeDrawer: React.FC<EmployeeDrawerProps> = ({ employee, isOpen
                         <h3 className="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-3">Employment Details</h3>
                         <InfoRow icon={<Building2 className="h-3.5 w-3.5" />} label="Department" value={employee.departmentName} />
                         <InfoRow icon={<Award className="h-3.5 w-3.5" />} label="Designation" value={employee.designation} />
-                        <InfoRow icon={<Calendar className="h-3.5 w-3.5" />} label="Date of Joining" value={format(parseISO(employee.dateOfJoining), 'dd MMM yyyy')} />
+                        <InfoRow icon={<Calendar className="h-3.5 w-3.5" />} label="Date of Joining" value={fmtDate(employee.dateOfJoining)} />
+                        {employee.probationEndDate && (
+                          <InfoRow icon={<Clock className="h-3.5 w-3.5" />} label="Probation Ends" value={fmtDate(employee.probationEndDate)} />
+                        )}
+                        <InfoRow icon={<User className="h-3.5 w-3.5" />} label="Status" value={employee.status.replace('_', ' ')} />
                         {employee.reportingManagerName && (
                           <InfoRow icon={<User className="h-3.5 w-3.5" />} label="Reporting Manager" value={employee.reportingManagerName} />
                         )}
@@ -188,22 +225,30 @@ export const EmployeeDrawer: React.FC<EmployeeDrawerProps> = ({ employee, isOpen
                         <InfoRow icon={<Shield className="h-3.5 w-3.5" />} label="UAN (PF)" value={employee.uanNumber} />
                         <InfoRow icon={<Shield className="h-3.5 w-3.5" />} label="ESI IP Number" value={employee.esiNumber} />
                         <InfoRow icon={<Banknote className="h-3.5 w-3.5" />} label="Bank" value={employee.bankName} />
-                        <InfoRow icon={<CreditCard className="h-3.5 w-3.5" />} label="Account Number" value={employee.bankAccountNumber ? `••••${employee.bankAccountNumber.slice(-4)}` : '—'} />
+                        <InfoRow icon={<CreditCard className="h-3.5 w-3.5" />} label="Account Number" value={employee.bankAccountNumber} />
                         <InfoRow icon={<CreditCard className="h-3.5 w-3.5" />} label="IFSC Code" value={employee.bankIfsc} />
                       </div>
                     </div>
                   )}
 
                   {/* ── CREDENTIALS TAB ── */}
-                  {activeTab === 'credentials' && (
+                  {activeTab === 'credentials' && editing?.kind === 'credential' && (
+                    <CredentialForm employee={employee} hospitalId={hospitalId} credential={editing.credential} onDone={stopEditing} />
+                  )}
+                  {activeTab === 'credentials' && editing?.kind !== 'credential' && (
                     <div className="space-y-3">
-                      {(!employee.credentials || employee.credentials.length === 0) ? (
+                      <Button variant="outline" size="sm" className="w-full rounded-xl text-xs" onClick={() => setEditing({ kind: 'credential' })}>
+                        + Add Credential
+                      </Button>
+                      {detailLoading && !detail ? (
+                        <div className="h-24 rounded-2xl bg-gray-100 dark:bg-gray-800 animate-pulse" />
+                      ) : (!employee.credentials || employee.credentials.length === 0) ? (
                         <div className="text-center py-10 text-gray-400">
                           <Shield className="h-8 w-8 mx-auto mb-2 opacity-30" />
                           <p className="text-sm">No credentials on file</p>
                         </div>
                       ) : employee.credentials.map(cred => {
-                        const daysLeft = differenceInDays(parseISO(cred.licenseValidUntil), new Date());
+                        const daysLeft = daysUntil(cred.licenseValidUntil);
                         const isExpired = daysLeft < 0;
                         const isCritical = daysLeft >= 0 && daysLeft <= 30;
 
@@ -218,16 +263,20 @@ export const EmployeeDrawer: React.FC<EmployeeDrawerProps> = ({ employee, isOpen
                                 <div className="font-semibold text-sm text-gray-900 dark:text-white">{cred.councilName}</div>
                                 <div className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">{cred.qualificationDegree} — {cred.degreeCompletionYear}</div>
                               </div>
-                              {cred.isVerified ? (
-                                <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0 mt-1" />
-                              ) : (
-                                <AlertTriangle className="h-4 w-4 text-amber-500 shrink-0 mt-1" />
-                              )}
+                              <div className="flex items-center gap-2">
+                                <button className="text-xs font-semibold text-brand-600 dark:text-brand-400 hover:underline"
+                                  onClick={() => setEditing({ kind: 'credential', credential: cred })}>Edit</button>
+                                {cred.isVerified ? (
+                                  <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" aria-label="Verified" />
+                                ) : (
+                                  <AlertTriangle className="h-4 w-4 text-amber-500 shrink-0" aria-label="Not verified" />
+                                )}
+                              </div>
                             </div>
                             <div className="text-xs font-mono text-gray-400 dark:text-gray-600 mb-2">{cred.registrationNumber}</div>
                             <div className="flex items-center justify-between">
                               <div className="text-xs text-gray-500 dark:text-gray-400">
-                                Expires: <span className="font-medium text-gray-700 dark:text-gray-300">{format(parseISO(cred.licenseValidUntil), 'dd MMM yyyy')}</span>
+                                Expires: <span className="font-medium text-gray-700 dark:text-gray-300">{fmtDate(cred.licenseValidUntil)}</span>
                               </div>
                               <SeverityBadge severity={isExpired ? 'CRITICAL' : isCritical ? 'CRITICAL' : 'MEDIUM'} daysLeft={daysLeft} />
                             </div>
@@ -239,22 +288,22 @@ export const EmployeeDrawer: React.FC<EmployeeDrawerProps> = ({ employee, isOpen
                                 {cred.blsExpiryDate && (
                                   <div className="flex items-center justify-between text-xs">
                                     <span className="text-gray-600 dark:text-gray-400">BLS</span>
-                                    <span className={`font-medium ${differenceInDays(parseISO(cred.blsExpiryDate), new Date()) < 0 ? 'text-red-600 dark:text-red-400' : 'text-gray-700 dark:text-gray-300'}`}>
-                                      {format(parseISO(cred.blsExpiryDate), 'MMM yyyy')}
-                                      {differenceInDays(parseISO(cred.blsExpiryDate), new Date()) < 0 && ' ⚠️ EXPIRED'}
+                                    <span className={`font-medium ${daysUntil(cred.blsExpiryDate) < 0 ? 'text-red-600 dark:text-red-400' : 'text-gray-700 dark:text-gray-300'}`}>
+                                      {fmtDate(cred.blsExpiryDate, 'MMM yyyy')}
+                                      {daysUntil(cred.blsExpiryDate) < 0 && ' ⚠️ EXPIRED'}
                                     </span>
                                   </div>
                                 )}
                                 {cred.aclsExpiryDate && (
                                   <div className="flex items-center justify-between text-xs">
                                     <span className="text-gray-600 dark:text-gray-400">ACLS</span>
-                                    <span className="font-medium text-gray-700 dark:text-gray-300">{format(parseISO(cred.aclsExpiryDate), 'MMM yyyy')}</span>
+                                    <span className="font-medium text-gray-700 dark:text-gray-300">{fmtDate(cred.aclsExpiryDate, 'MMM yyyy')}</span>
                                   </div>
                                 )}
                                 {cred.palsExpiryDate && (
                                   <div className="flex items-center justify-between text-xs">
                                     <span className="text-gray-600 dark:text-gray-400">PALS</span>
-                                    <span className="font-medium text-gray-700 dark:text-gray-300">{format(parseISO(cred.palsExpiryDate), 'MMM yyyy')}</span>
+                                    <span className="font-medium text-gray-700 dark:text-gray-300">{fmtDate(cred.palsExpiryDate, 'MMM yyyy')}</span>
                                   </div>
                                 )}
                               </div>
@@ -266,7 +315,10 @@ export const EmployeeDrawer: React.FC<EmployeeDrawerProps> = ({ employee, isOpen
                   )}
 
                   {/* ── PAYROLL TAB ── */}
-                  {activeTab === 'payroll' && (
+                  {activeTab === 'payroll' && editing?.kind === 'salary' && (
+                    <SalaryForm employee={employee} hospitalId={hospitalId} onDone={stopEditing} />
+                  )}
+                  {activeTab === 'payroll' && editing?.kind !== 'salary' && (
                     <div className="space-y-3">
                       {employee.payrollTrack === 'TRACK_A_SALARIED' && employee.salaryStructure ? (
                         <div className="rounded-2xl border border-emerald-200 dark:border-emerald-800/50 bg-emerald-50/50 dark:bg-emerald-950/20 p-4">
@@ -275,6 +327,11 @@ export const EmployeeDrawer: React.FC<EmployeeDrawerProps> = ({ employee, isOpen
                               <IndianRupee className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
                             </div>
                             <span className="text-sm font-bold text-emerald-700 dark:text-emerald-300">Track A — Salaried (Section 192)</span>
+                            <button onClick={() => setEditing({ kind: 'salary' })}
+                              className="ml-auto text-xs font-semibold text-emerald-700 dark:text-emerald-300 hover:underline">Revise</button>
+                          </div>
+                          <div className="text-xs text-gray-500 dark:text-gray-400 mb-2">
+                            Effective from {fmtDate(employee.salaryStructure.effectiveFrom)} · {employee.salaryStructure.taxRegime === 'OLD' ? 'Old' : 'New'} tax regime
                           </div>
 
                           <div className="space-y-2">
@@ -290,7 +347,8 @@ export const EmployeeDrawer: React.FC<EmployeeDrawerProps> = ({ employee, isOpen
                               ['DA', employee.salaryStructure.dearnessAllowance],
                               ['Special Allowance', employee.salaryStructure.specialAllowance],
                               ['Medical Allowance', employee.salaryStructure.medicalAllowance],
-                            ].map(([label, val]) => (
+                              ['Uniform Allowance', employee.salaryStructure.uniformAllowance ?? 0],
+                            ].filter(([, val]) => (val as number) > 0).map(([label, val]) => (
                               <div key={label as string} className="flex justify-between text-xs text-gray-600 dark:text-gray-400">
                                 <span>{label}</span>
                                 <span className="font-mono font-medium">{formatINR(val as number)}</span>
@@ -300,8 +358,8 @@ export const EmployeeDrawer: React.FC<EmployeeDrawerProps> = ({ employee, isOpen
                             <div className="text-xs font-bold text-gray-400 uppercase tracking-wide mb-1">Deductions</div>
                             {employee.salaryStructure.isPfEligible && (
                               <div className="flex justify-between text-xs text-gray-600 dark:text-gray-400">
-                                <span>PF Employee (12% of Basic)</span>
-                                <span className="font-mono font-medium text-rose-500">- {formatINR(employee.salaryStructure.basicSalary * 0.12)}</span>
+                                <span>PF Employee (12% of Basic, wage cap ₹15,000)</span>
+                                <span className="font-mono font-medium text-rose-500">- {formatINR(Math.min(employee.salaryStructure.basicSalary, 15000) * 0.12)}</span>
                               </div>
                             )}
                             {employee.salaryStructure.isEsiEligible && (
@@ -366,8 +424,13 @@ export const EmployeeDrawer: React.FC<EmployeeDrawerProps> = ({ employee, isOpen
                           <p className="text-gray-400 text-sm">No fee config set — payroll run will fail for this consultant until it's configured.</p>
                           <Button size="sm" onClick={() => setIsFeeConfigOpen(true)}>Configure Fee Structure</Button>
                         </div>
+                      ) : detailLoading && !detail ? (
+                        <div className="h-32 rounded-2xl bg-gray-100 dark:bg-gray-800 animate-pulse" />
                       ) : (
-                        <div className="text-center py-10 text-gray-400 text-sm">No payroll structure configured</div>
+                        <div className="text-center py-10 space-y-3">
+                          <p className="text-gray-400 text-sm">No salary set — payroll skips this staff member until one is.</p>
+                          <Button size="sm" onClick={() => setEditing({ kind: 'salary' })}>Set Salary</Button>
+                        </div>
                       )}
 
                       {employee.payrollTrack === 'TRACK_B_CONSULTANT' && (
@@ -381,7 +444,13 @@ export const EmployeeDrawer: React.FC<EmployeeDrawerProps> = ({ employee, isOpen
                   )}
 
                   {/* ── HEALTH TAB ── */}
-                  {activeTab === 'health' && (
+                  {activeTab === 'health' && editing?.kind === 'vaccination' && (
+                    <VaccinationForm employee={employee} hospitalId={hospitalId} onDone={stopEditing} />
+                  )}
+                  {activeTab === 'health' && editing?.kind === 'needleStick' && (
+                    <NeedleStickForm employee={employee} hospitalId={hospitalId} onDone={stopEditing} />
+                  )}
+                  {activeTab === 'health' && editing?.kind !== 'vaccination' && editing?.kind !== 'needleStick' && (
                     <div className="space-y-3">
                       {employee.vaccinationRecords && employee.vaccinationRecords.length > 0 ? (
                         <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-900/30 p-4">
@@ -394,21 +463,27 @@ export const EmployeeDrawer: React.FC<EmployeeDrawerProps> = ({ employee, isOpen
                               <div key={vac.id} className="flex items-center justify-between py-1.5 border-b border-gray-100 dark:border-gray-800/60 last:border-0">
                                 <div>
                                   <div className="text-sm font-medium text-gray-800 dark:text-gray-200">{vac.vaccineName}</div>
-                                  <div className="text-xs text-gray-400 dark:text-gray-500">Dose {vac.doseNumber} · {format(parseISO(vac.administeredOn), 'dd MMM yyyy')}</div>
+                                  <div className="text-xs text-gray-400 dark:text-gray-500">Dose {vac.doseNumber} · {fmtDate(vac.administeredOn)}{vac.batchNumber ? ` · Batch ${vac.batchNumber}` : ''}</div>
                                 </div>
                                 {vac.nextDueDate && (
                                   <div className="text-xs text-amber-600 dark:text-amber-400 font-medium">
-                                    Due: {format(parseISO(vac.nextDueDate), 'MMM yyyy')}
+                                    Due: {fmtDate(vac.nextDueDate, 'MMM yyyy')}
                                   </div>
                                 )}
                               </div>
                             ))}
                           </div>
+                          <Button variant="outline" size="sm" className="w-full rounded-xl text-xs mt-3" onClick={() => setEditing({ kind: 'vaccination' })}>
+                            + Record Dose
+                          </Button>
                         </div>
                       ) : (
                         <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-900/30 p-4">
                           <h3 className="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-3">Vaccination Record</h3>
                           <p className="text-sm text-gray-400 dark:text-gray-500 text-center py-4">No vaccination records on file</p>
+                          <Button variant="outline" size="sm" className="w-full rounded-xl text-xs mt-1" onClick={() => setEditing({ kind: 'vaccination' })}>
+                            + Record Dose
+                          </Button>
                         </div>
                       )}
 
@@ -417,8 +492,25 @@ export const EmployeeDrawer: React.FC<EmployeeDrawerProps> = ({ employee, isOpen
                           <AlertTriangle className="h-3.5 w-3.5" />
                           Needle-Stick / Exposure Log
                         </h3>
-                        <p className="text-sm text-gray-400 dark:text-gray-500 text-center py-4">No incident records on file</p>
-                        <Button variant="outline" size="sm" className="w-full rounded-xl text-xs mt-1">
+                        {employee.needleStickLogs && employee.needleStickLogs.length > 0 ? (
+                          <div className="space-y-2">
+                            {employee.needleStickLogs.map(n => (
+                              <div key={n.id} className="py-1.5 border-b border-gray-100 dark:border-gray-800/60 last:border-0 text-xs">
+                                <div className="flex justify-between">
+                                  <span className="font-medium text-gray-800 dark:text-gray-200">{fmtDate(n.incidentDate, 'dd MMM yyyy, HH:mm')}</span>
+                                  <span className={n.pepStarted ? 'text-emerald-600 dark:text-emerald-400 font-medium' : 'text-gray-500'}>
+                                    {n.pepStarted ? `PEP from ${fmtDate(n.pepStartDate)}` : 'No PEP'}
+                                  </span>
+                                </div>
+                                <div className="text-gray-400 mt-0.5">Source: {n.sourcePatientStatus.replace('_', ' ')} · Reported by {n.reportedBy}</div>
+                                {n.notes && <div className="text-gray-500 mt-0.5">{n.notes}</div>}
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <p className="text-sm text-gray-400 dark:text-gray-500 text-center py-4">No incident records on file</p>
+                        )}
+                        <Button variant="outline" size="sm" className="w-full rounded-xl text-xs mt-1" onClick={() => setEditing({ kind: 'needleStick' })}>
                           + Log New Incident
                         </Button>
                       </div>
@@ -430,14 +522,18 @@ export const EmployeeDrawer: React.FC<EmployeeDrawerProps> = ({ employee, isOpen
 
             {/* Footer */}
             <div className="border-t border-gray-200 dark:border-gray-800 p-4 flex gap-2 bg-gray-50 dark:bg-gray-900/50">
-              <Button variant="outline" size="sm" className="flex-1 gap-1.5 rounded-xl text-xs">
+              <Button variant="outline" size="sm" className="flex-1 gap-1.5 rounded-xl text-xs"
+                onClick={() => { setActiveTab('profile'); setEditing({ kind: 'profile' }); }}>
                 <Edit className="h-3.5 w-3.5" />
                 Edit Profile
               </Button>
-              <Button variant="outline" size="sm" className="flex-1 gap-1.5 rounded-xl text-xs">
-                <FileText className="h-3.5 w-3.5" />
-                View Payslips
-              </Button>
+              {employee.payrollTrack === 'TRACK_A_SALARIED' && (
+                <Button variant="outline" size="sm" className="flex-1 gap-1.5 rounded-xl text-xs"
+                  onClick={() => { setActiveTab('payroll'); setEditing({ kind: 'salary' }); }}>
+                  <IndianRupee className="h-3.5 w-3.5" />
+                  {employee.salaryStructure || employee.hasSalaryStructure ? 'Revise Salary' : 'Set Salary'}
+                </Button>
+              )}
             </div>
           </motion.div>
         </>

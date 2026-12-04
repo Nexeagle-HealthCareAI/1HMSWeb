@@ -45,16 +45,22 @@ const AVATAR_COLORS = [
 ];
 
 function getInitials(first: string, last: string) {
-  return `${first[0]}${last[0]}`.toUpperCase();
+  return `${first?.[0] ?? ''}${last?.[0] ?? ''}`.toUpperCase();
 }
 
 function getAvatarColor(id: string) {
+  if (!id) return AVATAR_COLORS[0];
   const idx = id.charCodeAt(id.length - 1) % AVATAR_COLORS.length;
   return AVATAR_COLORS[idx];
 }
 
 function getLicenseStatus(employee: HrEmployee): 'ok' | 'warning' | 'critical' | 'none' {
-  if (!employee.credentials?.length) return 'none';
+  // The list row carries only the nearest licence expiry; the full credentials come with the detail.
+  if (!employee.credentials?.length) {
+    if (!employee.nextLicenceExpiry) return 'none';
+    const diff = differenceInDays(parseISO(employee.nextLicenceExpiry), new Date());
+    return diff <= 30 ? 'critical' : diff <= 60 ? 'warning' : 'ok';
+  }
   const now = new Date();
   for (const cred of employee.credentials) {
     const expiry = parseISO(cred.licenseValidUntil);
@@ -185,7 +191,8 @@ export const EmployeeVault: React.FC<EmployeeVaultProps> = ({ hospitalId, onEmpl
               const licenseStatus = getLicenseStatus(employee);
               const avatarGradient = getAvatarColor(employee.id);
               const initials = getInitials(employee.firstName, employee.lastName);
-              const joiningDate = format(parseISO(employee.dateOfJoining), 'MMM yyyy');
+              const joined = employee.dateOfJoining ? parseISO(employee.dateOfJoining) : null;
+              const joiningDate = joined && !isNaN(joined.getTime()) ? format(joined, 'MMM yyyy') : '—';
 
               return (
                 <motion.div
@@ -216,7 +223,7 @@ export const EmployeeVault: React.FC<EmployeeVaultProps> = ({ hospitalId, onEmpl
                         employee.status === 'ON_LEAVE'
                           ? 'bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300'
                           : 'bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400'
-                      }`}>{employee.status.replace('_', ' ')}</span>
+                      }`}>{(employee.status ?? '').replace('_', ' ')}</span>
                     </div>
                   )}
 
@@ -248,6 +255,14 @@ export const EmployeeVault: React.FC<EmployeeVaultProps> = ({ hospitalId, onEmpl
                       )}
                     </div>
                   </div>
+
+                  {employee.payrollTrack === 'TRACK_A_SALARIED' && (
+                    <div className={`mb-2 text-[11px] text-center font-medium ${employee.hasSalaryStructure ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}`}>
+                      {employee.hasSalaryStructure && employee.monthlyGross
+                        ? `₹${employee.monthlyGross.toLocaleString('en-IN')} / month`
+                        : 'No salary set'}
+                    </div>
+                  )}
 
                   {/* Badge row */}
                   <div className="flex items-center justify-between">
