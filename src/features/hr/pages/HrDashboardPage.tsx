@@ -25,7 +25,8 @@ import { BiometricDevicesPanel } from '../components/BiometricDevicesPanel';
 import { PayrollWizard } from '../components/PayrollWizard';
 import { PayrollSettingsCard } from '../components/PayrollSettingsCard';
 import { LicenseAlertsPanel } from '../components/LicenseAlertsPanel';
-import { useHrKpi } from '../hrApi';
+import { useHrKpi, useBiometricDevices } from '../hrApi';
+import { format } from 'date-fns';
 import type { HrEmployee } from '../types';
 
 type HrTab = 'overview' | 'employees' | 'roster' | 'leave' | 'attendance' | 'devices' | 'payroll' | 'licenses';
@@ -91,6 +92,9 @@ export const HrDashboardPage: React.FC = () => {
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
 
   const { data: kpi, isLoading: kpiLoading } = useHrKpi(hospitalId);
+  const { data: devices = [] } = useBiometricDevices(hospitalId);
+  const activeDevices = devices.filter(d => d.isActive);
+  const onlineDevices = activeDevices.filter(d => d.isOnline).length;
 
   const handleEmployeeSelect = (employee: HrEmployee) => {
     setSelectedEmployee(employee);
@@ -121,20 +125,24 @@ export const HrDashboardPage: React.FC = () => {
                 <h1 className="text-2xl font-bold text-gray-900 dark:text-white tracking-tight">
                   1HR Suite
                 </h1>
-                <p className="text-sm text-gray-500 dark:text-gray-400">Hospital Workforce Management — August 2026</p>
+                <p className="text-sm text-gray-500 dark:text-gray-400">Hospital Workforce Management — {format(new Date(), 'MMMM yyyy')}</p>
               </div>
             </div>
           </div>
 
           {/* Quick actions */}
           <div className="flex items-center gap-2 text-xs">
-            <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300">
-              <Fingerprint className="h-3.5 w-3.5" />
-              ZKTeco Online
-            </div>
+            {activeDevices.length > 0 && (
+              <div className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border ${onlineDevices > 0
+                ? 'bg-emerald-50 dark:bg-emerald-900/20 border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300'
+                : 'bg-amber-50 dark:bg-amber-900/20 border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300'}`}>
+                <Fingerprint className="h-3.5 w-3.5" />
+                {onlineDevices}/{activeDevices.length} device{activeDevices.length === 1 ? '' : 's'} online
+              </div>
+            )}
             <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-400">
               <Building2 className="h-3.5 w-3.5" />
-              84 Staff
+              {kpi ? `${kpi.totalStaff} Staff` : '— Staff'}
             </div>
           </div>
         </motion.div>
@@ -273,6 +281,7 @@ export const HrDashboardPage: React.FC = () => {
       {/* Employee Detail Drawer */}
       <EmployeeDrawer
         employee={selectedEmployee}
+        hospitalId={hospitalId}
         isOpen={isDrawerOpen}
         onClose={handleDrawerClose}
       />

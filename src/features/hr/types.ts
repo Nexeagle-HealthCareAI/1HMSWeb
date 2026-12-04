@@ -9,7 +9,7 @@ export type EmploymentType =
   | 'CONTRACTUAL'
   | 'INTERN';
 
-export type EmployeeStatus = 'ACTIVE' | 'INACTIVE' | 'ON_LEAVE' | 'SUSPENDED';
+export type EmployeeStatus = 'ACTIVE' | 'INACTIVE' | 'ON_LEAVE' | 'ON_NOTICE' | 'SUSPENDED' | 'EXITED';
 
 export type ShiftCode = 'SFT_M' | 'SFT_E' | 'SFT_N' | 'SFT_G' | 'SFT_CALL';
 
@@ -65,8 +65,15 @@ export interface HrEmployee {
   // Derived / aggregated
   credentials?: HrEmployeeCredential[];
   vaccinationRecords?: HrVaccinationRecord[];
+  needleStickLogs?: HrNeedleStickLog[];
   salaryStructure?: HrSalaryStructure;
   consultantFeeConfig?: HrConsultantFeeConfig;
+  // From the list row: enough to badge a card without loading the detail.
+  hasSalaryStructure?: boolean;
+  monthlyGross?: number;
+  nextLicenceExpiry?: string;
+  // True when PAN and bank number arrive in full (the caller manages payroll); otherwise masked.
+  sensitiveShown?: boolean;
 }
 
 export interface HrEmployeeCredential {
@@ -80,6 +87,7 @@ export interface HrEmployeeCredential {
   documentScanUrl?: string;
   isVerified: boolean;
   verifiedBy?: string;
+  verifiedAt?: string;
   // BLS/ACLS/PALS certifications
   blsExpiryDate?: string;
   aclsExpiryDate?: string;
@@ -225,11 +233,98 @@ export interface HrSalaryStructure {
   dearnessAllowance: number;
   specialAllowance: number;
   medicalAllowance: number;
+  uniformAllowance: number;
   nightShiftAllowanceRate: number; // per night shift
   isPfEligible: boolean;
   isEsiEligible: boolean;
   professionalTax: number; // monthly (state-specific slab)
+  taxRegime: 'NEW' | 'OLD';
+  annualDeclaredDeductions: number;
   isActive: boolean;
+}
+
+// ─── Staff record writes (edit, salary, credentials, health) ─────────────────
+
+export interface UpdateHrEmployeeRequest {
+  hospitalId: string;
+  firstName: string;
+  lastName: string;
+  gender: string;
+  dateOfBirth: string;
+  bloodGroup?: string;
+  contactNumber: string;
+  email?: string;
+  employmentType: EmploymentType;
+  departmentId: string;
+  designation: string;
+  reportingManagerId?: string | null;
+  dateOfJoining: string;
+  probationEndDate?: string | null;
+  panNumber?: string;
+  uanNumber?: string;
+  esiNumber?: string;
+  bankName?: string;
+  /** Leave empty to keep the stored account number. */
+  bankAccountNumber?: string;
+  bankIfsc?: string;
+  payrollTrack: PayrollTrack;
+  status: 'ACTIVE' | 'ON_NOTICE' | 'SUSPENDED' | 'EXITED';
+}
+
+export interface SetSalaryStructureRequest {
+  hospitalId?: string;
+  effectiveFrom: string;
+  basicSalary: number;
+  hra: number;
+  dearnessAllowance: number;
+  specialAllowance: number;
+  medicalAllowance: number;
+  uniformAllowance: number;
+  nightShiftAllowanceRate: number;
+  isPfEligible: boolean;
+  isEsiEligible: boolean;
+  professionalTax: number;
+  taxRegime: 'NEW' | 'OLD';
+  annualDeclaredDeductions: number;
+}
+
+export interface SaveCredentialRequest {
+  hospitalId?: string;
+  councilName: string;
+  registrationNumber: string;
+  qualificationDegree: string;
+  degreeCompletionYear: number;
+  licenseValidUntil: string;
+  blsExpiryDate?: string | null;
+  aclsExpiryDate?: string | null;
+  palsExpiryDate?: string | null;
+  isVerified: boolean;
+}
+
+export interface AddVaccinationRequest {
+  hospitalId: string;
+  vaccineName: string;
+  doseNumber: number;
+  administeredOn: string;
+  nextDueDate?: string | null;
+  batchNumber?: string;
+  administeredBy?: string;
+}
+
+export interface AddNeedleStickRequest {
+  hospitalId: string;
+  incidentDateTime: string;
+  sourcePatientStatus: string;
+  pepStarted: boolean;
+  pepStartDate?: string | null;
+  reportedBy: string;
+  notes?: string;
+}
+
+export interface HrStaffRecordResponse {
+  success: boolean;
+  message?: string;
+  id?: string;
 }
 
 export interface HrConsultantFeeConfig {
@@ -401,6 +496,15 @@ export interface CreateHrEmployeeRequest {
   bankName?: string;
   bankAccountNumber?: string;
   bankIfsc?: string;
+  bloodGroup?: string;
+  reportingManagerId?: string;
+  probationEndDate?: string;
+  uanNumber?: string;
+  esiNumber?: string;
+  /** Opening salary; needs payroll permission. */
+  salary?: SetSalaryStructureRequest;
+  /** First registration / licence. */
+  credential?: SaveCredentialRequest;
 }
 
 // ─── Filter/Pagination Helpers ─────────────────────────────────────────────

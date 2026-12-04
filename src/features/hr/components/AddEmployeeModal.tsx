@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, ChevronRight, ChevronLeft, User, Building2, CreditCard, Stethoscope, Check } from 'lucide-react';
+import { X, ChevronRight, ChevronLeft, User, Building2, CreditCard, Stethoscope, Check, IndianRupee } from 'lucide-react';
+import { Switch } from '@/components/ui/switch';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -21,14 +22,22 @@ interface AddEmployeeModalProps {
   onClose: () => void;
 }
 
-type Step = 'personal' | 'employment' | 'statutory' | 'clinical';
+type Step = 'personal' | 'employment' | 'statutory' | 'salary' | 'clinical';
 
-const STEPS: { id: Step; label: string; icon: React.ReactNode }[] = [
+const ALL_STEPS: { id: Step; label: string; icon: React.ReactNode }[] = [
   { id: 'personal', label: 'Personal Info', icon: <User className="h-4 w-4" /> },
   { id: 'employment', label: 'Employment', icon: <Building2 className="h-4 w-4" /> },
   { id: 'statutory', label: 'Statutory & Bank', icon: <CreditCard className="h-4 w-4" /> },
+  { id: 'salary', label: 'Salary', icon: <IndianRupee className="h-4 w-4" /> },
   { id: 'clinical', label: 'Clinical Credentials', icon: <Stethoscope className="h-4 w-4" /> },
 ];
+
+const SALARY_FIELDS: [string, string][] = [
+  ['basicSalary', 'Basic *'], ['hra', 'HRA'], ['dearnessAllowance', 'DA'], ['specialAllowance', 'Special allowance'],
+  ['medicalAllowance', 'Medical allowance'], ['uniformAllowance', 'Uniform allowance'],
+  ['nightShiftAllowanceRate', 'Night shift rate (₹/night)'], ['professionalTax', 'Professional tax (₹/month)'],
+];
+const amount = (v?: string) => (v && v.trim() !== '' ? Number(v) : 0);
 
 // TRACK_A (salaried) vs TRACK_B (consultant) drives which payroll strategy runs for this
 // employee -- see RunMonthlyPayrollHandler / SalariedPayrollStrategy / ConsultantPayrollStrategy.
@@ -62,6 +71,12 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({ hospitalId, 
     employmentType: 'FULL_TIME_SALARIED',
   });
   const [success, setSuccess] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [pfEligible, setPfEligible] = useState(true);
+  const [esiEligible, setEsiEligible] = useState(false);
+  const isSalaried = PAYROLL_TRACK_FOR[(formData.employmentType as EmploymentType) || 'FULL_TIME_SALARIED'] === 'TRACK_A_SALARIED';
+  // Consultants are paid from a fee configuration set in their drawer, not a salary.
+  const STEPS = ALL_STEPS.filter(st => st.id !== 'salary' || isSalaried);
   const { mutateAsync: createEmployee, isPending } = useCreateEmployee();
   const { data: departmentsData } = useDepartments(hospitalId);
   const departments = departmentsData?.departments ?? [];
@@ -70,7 +85,19 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({ hospitalId, 
 
   const update = (key: string, value: string) => setFormData(prev => ({ ...prev, [key]: value }));
 
+  const required: Record<Step, [string, string][]> = {
+    personal: [['firstName', 'first name'], ['lastName', 'last name'], ['dob', 'date of birth'], ['contactNumber', 'mobile number']],
+    employment: [['departmentId', 'department'], ['designation', 'designation'], ['dateOfJoining', 'date of joining']],
+    statutory: [['panNumber', 'PAN']],
+    salary: [],
+    clinical: [],
+  };
+  const missingFor = (step: Step) => required[step].filter(([k]) => !formData[k]?.trim()).map(([, label]) => label);
+
   const handleNext = () => {
+    const missing = missingFor(currentStep);
+    if (missing.length) { setError(`Enter the ${missing.join(', ')}.`); return; }
+    setError(null);
     const idx = STEPS.findIndex(s => s.id === currentStep);
     if (idx < STEPS.length - 1) setCurrentStep(STEPS[idx + 1].id);
   };
@@ -82,6 +109,11 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({ hospitalId, 
 
   const handleSubmit = async () => {
     const employmentType = (formData.employmentType as EmploymentType) || 'FULL_TIME_SALARIED';
+    const missing = (['personal', 'employment', 'statutory'] as Step[]).flatMap(missingFor);
+    if (missing.length) { setError(`Enter the ${missing.join(', ')}.`); return; }
+    const salaryGiven = isSalaried && amount(formData.basicSalary) > 0;
+    const credentialGiven = !!formData.registrationNumber?.trim();
+    setError(null);
     try {
       await createEmployee({
         hospitalId,
@@ -100,16 +132,46 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({ hospitalId, 
         bankName: formData.bankName || undefined,
         bankAccountNumber: formData.bankAccountNumber || undefined,
         bankIfsc: formData.bankIfsc || undefined,
+        bloodGroup: formData.bloodGroup || undefined,
+        probationEndDate: formData.probationEndDate || undefined,
+        uanNumber: formData.uanNumber || undefined,
+        esiNumber: formData.esiNumber || undefined,
+        salary: salaryGiven ? {
+          effectiveFrom: formData.dateOfJoining || '',
+          basicSalary: amount(formData.basicSalary),
+          hra: amount(formData.hra),
+          dearnessAllowance: amount(formData.dearnessAllowance),
+          specialAllowance: amount(formData.specialAllowance),
+          medicalAllowance: amount(formData.medicalAllowance),
+          uniformAllowance: amount(formData.uniformAllowance),
+          nightShiftAllowanceRate: amount(formData.nightShiftAllowanceRate),
+          professionalTax: amount(formData.professionalTax),
+          isPfEligible: pfEligible,
+          isEsiEligible: esiEligible,
+          taxRegime: formData.taxRegime === 'OLD' ? 'OLD' : 'NEW',
+          annualDeclaredDeductions: 0,
+        } : undefined,
+        credential: credentialGiven ? {
+          councilName: formData.councilName || '',
+          registrationNumber: formData.registrationNumber || '',
+          qualificationDegree: formData.qualification || '',
+          degreeCompletionYear: amount(formData.degreeCompletionYear),
+          licenseValidUntil: formData.licenseValidUntil || '',
+          blsExpiryDate: formData.blsExpiryDate || null,
+          isVerified: false,
+        } : undefined,
       });
       setSuccess(true);
       setTimeout(() => {
         setSuccess(false);
         setFormData({ gender: 'Male', employmentType: 'FULL_TIME_SALARIED' });
+        setPfEligible(true);
+        setEsiEligible(false);
         setCurrentStep('personal');
         onClose();
       }, 2000);
-    } catch {
-      // toast handled globally
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not save the staff member.');
     }
   };
 
@@ -310,9 +372,15 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({ hospitalId, 
                               </Select>
                             </div>
                           </div>
-                          <div className="space-y-1.5">
-                            <Label className="text-xs font-semibold text-gray-600 dark:text-gray-400">Date of Joining *</Label>
-                            <Input type="date" value={formData.dateOfJoining || ''} onChange={e => update('dateOfJoining', e.target.value)} className="rounded-xl" />
+                          <div className="grid grid-cols-2 gap-3">
+                            <div className="space-y-1.5">
+                              <Label className="text-xs font-semibold text-gray-600 dark:text-gray-400">Date of Joining *</Label>
+                              <Input type="date" value={formData.dateOfJoining || ''} onChange={e => update('dateOfJoining', e.target.value)} className="rounded-xl" />
+                            </div>
+                            <div className="space-y-1.5">
+                              <Label className="text-xs font-semibold text-gray-600 dark:text-gray-400">Probation Ends</Label>
+                              <Input type="date" value={formData.probationEndDate || ''} onChange={e => update('probationEndDate', e.target.value)} className="rounded-xl" />
+                            </div>
                           </div>
                         </>
                       )}
@@ -330,7 +398,7 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({ hospitalId, 
                               <Input placeholder="XXXX" maxLength={4} value={formData.aadhaarLast4 || ''} onChange={e => update('aadhaarLast4', e.target.value)} className="rounded-xl font-mono" />
                             </div>
                           </div>
-                          {formData.employmentType === 'FULL_TIME_SALARIED' && (
+                          {isSalaried && (
                             <div className="grid grid-cols-2 gap-3">
                               <div className="space-y-1.5">
                                 <Label className="text-xs font-semibold text-gray-600 dark:text-gray-400">UAN Number (PF)</Label>
@@ -366,7 +434,38 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({ hospitalId, 
                         </>
                       )}
 
-                      {/* STEP 4: Clinical Credentials */}
+                      {/* STEP 4: Salary (salaried tracks only) */}
+                      {currentStep === 'salary' && (
+                        <>
+                          <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/50 text-xs text-emerald-700 dark:text-emerald-300">
+                            Effective from the joining date. Payroll skips staff without a salary, so set it now or later from their profile.
+                            Setting a salary needs the payroll permission.
+                          </div>
+                          <div className="grid grid-cols-2 gap-3">
+                            {SALARY_FIELDS.map(([key, label]) => (
+                              <div key={key} className="space-y-1.5">
+                                <Label className="text-xs font-semibold text-gray-600 dark:text-gray-400">{label}</Label>
+                                <Input type="number" min={0} value={formData[key] || ''} onChange={e => update(key, e.target.value)} className="rounded-xl" />
+                              </div>
+                            ))}
+                          </div>
+                          <div className="flex items-center justify-between text-sm"><span>PF eligible</span><Switch checked={pfEligible} onCheckedChange={setPfEligible} /></div>
+                          <div className="flex items-center justify-between text-sm"><span>ESI eligible</span><Switch checked={esiEligible} onCheckedChange={setEsiEligible} /></div>
+                          <div className="space-y-1.5">
+                            <Label className="text-xs font-semibold text-gray-600 dark:text-gray-400">Tax Regime</Label>
+                            <Select value={formData.taxRegime || 'NEW'} onValueChange={v => update('taxRegime', v)}>
+                              <SelectTrigger className="rounded-xl"><SelectValue /></SelectTrigger>
+                              <SelectContent><SelectItem value="NEW">New regime</SelectItem><SelectItem value="OLD">Old regime</SelectItem></SelectContent>
+                            </Select>
+                          </div>
+                          <div className="text-sm font-semibold text-gray-800 dark:text-gray-200">
+                            Monthly gross: ₹{['basicSalary', 'hra', 'dearnessAllowance', 'specialAllowance', 'medicalAllowance', 'uniformAllowance']
+                              .reduce((t, k) => t + amount(formData[k]), 0).toLocaleString('en-IN')}
+                          </div>
+                        </>
+                      )}
+
+                      {/* STEP 5: Clinical Credentials */}
                       {currentStep === 'clinical' && (
                         <>
                           <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 text-xs text-amber-700 dark:text-amber-300 mb-1">
@@ -406,16 +505,29 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({ hospitalId, 
                               <Input type="date" value={formData.licenseValidUntil || ''} onChange={e => update('licenseValidUntil', e.target.value)} className="rounded-xl" />
                             </div>
                           </div>
-                          <div className="space-y-1.5">
-                            <Label className="text-xs font-semibold text-gray-600 dark:text-gray-400">BLS Expiry Date</Label>
-                            <Input type="date" value={formData.blsExpiryDate || ''} onChange={e => update('blsExpiryDate', e.target.value)} className="rounded-xl" />
+                          <div className="grid grid-cols-2 gap-3">
+                            <div className="space-y-1.5">
+                              <Label className="text-xs font-semibold text-gray-600 dark:text-gray-400">Year Completed</Label>
+                              <Input type="number" placeholder="e.g. 2015" value={formData.degreeCompletionYear || ''} onChange={e => update('degreeCompletionYear', e.target.value)} className="rounded-xl" />
+                            </div>
+                            <div className="space-y-1.5">
+                              <Label className="text-xs font-semibold text-gray-600 dark:text-gray-400">BLS Expiry Date</Label>
+                              <Input type="date" value={formData.blsExpiryDate || ''} onChange={e => update('blsExpiryDate', e.target.value)} className="rounded-xl" />
+                            </div>
                           </div>
+                          <p className="text-[11px] text-gray-400">If you enter a registration number, the council, qualification, year and licence expiry are needed too.</p>
                         </>
                       )}
                     </motion.div>
                   </AnimatePresence>
                 )}
               </div>
+
+              {error && !success && (
+                <div className="mx-5 mb-2 p-2.5 rounded-xl bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800/50 text-xs text-red-700 dark:text-red-300">
+                  {error}
+                </div>
+              )}
 
               {/* Footer actions */}
               {!success && (
