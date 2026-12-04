@@ -3,6 +3,8 @@ import { Button } from '@/components/ui/button';
 import { SharedMobileVerification } from '@/components/shared';
 
 interface OTPLoginFormProps {
+  /** Filled in when the login opens right after sign-up found the account already created. */
+  initialMobile?: string;
   onSendOTP: (mobile: string) => Promise<void>;
   onVerifyOTP: (mobile: string, otp: string) => Promise<void>;
   onSwitchToPassword: () => void;
@@ -12,13 +14,14 @@ interface OTPLoginFormProps {
 }
 
 export const OTPLoginForm: React.FC<OTPLoginFormProps> = ({
+  initialMobile,
   onSendOTP,
   onVerifyOTP,
   onSwitchToPassword,
   isLoading,
   isLocked
 }) => {
-  const [mobile, setMobile] = useState('');
+  const [mobile, setMobile] = useState(initialMobile ?? '');
   const [otp, setOtp] = useState('');
   const [isOtpSent, setIsOtpSent] = useState(false);
   const [otpTimer, setOtpTimer] = useState(0);

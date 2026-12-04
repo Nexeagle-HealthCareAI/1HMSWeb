@@ -7,6 +7,8 @@ import { test, expect, type Locator, type Page } from '@playwright/test';
 //   ->  clinic and location  ->  email and password  ->  signed in
 //
 // Follows the three-step registration, which the Dev build switches on (VITE_NEW_ONBOARDING in deploy-web.yml).
+// No account exists until the last step: the number is proved with auth/signup/otp/*, and Start makes ONE call, auth/signup/complete, that
+// creates the account and the clinic together (decision B26). The screens and this journey are unchanged; the Dev API needs those three calls.
 //
 // Needs E2E_BASE_URL plus E2E_TESTER_MOBILE and E2E_TESTER_RESET_KEY (see e2e/README.md); skipped without them.
 // It runs in its own Playwright project ("onboarding"): no saved login, since it starts signed out.

@@ -3485,7 +3485,14 @@
       "otpExpired": "OTP has expired.",
       "otpLocked": "Too many incorrect attempts. Please request a new OTP.",
       "emailInUse": "Email is already in use by another user.",
-      "deactivated": "This mobile number belongs to a deactivated account. Contact your hospital admin to reactivate it."
+      "deactivated": "This mobile number belongs to a deactivated account. Contact your hospital admin to reactivate it.",
+      "tooSoon": "Please wait {{seconds}} seconds before asking for another code.",
+      "tooManyCodes": "Too many codes were requested for this number. Please try again in {{minutes}} min.",
+      "dailyLimit": "The daily limit of codes for this number is reached. Please try again in about {{hours}} hr.",
+      "tokenExpired": "Your mobile number check has expired. Please verify your number again.",
+      "alreadyCreated": "Your account was created. Please sign in.",
+      "passwordRule": "Use at least 8 characters with a letter and a number.",
+      "tryAgain": "Please try again in a moment."
     },
     "back": "Back",
     "backToLogin": "Back to login",

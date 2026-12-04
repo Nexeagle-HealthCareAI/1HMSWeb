@@ -12,7 +12,10 @@ vi.mock('react-i18next', () => {
   return { useTranslation: () => ({ t }), initReactI18next: { type: '3rdParty', init: () => {} } };
 });
 
-const api = vi.hoisted(() => ({ register: vi.fn(), sendOTP: vi.fn(), verifyOTP: vi.fn(), setPassword: vi.fn() }));
+const api = vi.hoisted(() => ({
+  register: vi.fn(), sendOTP: vi.fn(), verifyOTP: vi.fn(), setPassword: vi.fn(),
+  signupSendOtp: vi.fn(), signupVerifyOtp: vi.fn(), signupComplete: vi.fn(),
+}));
 vi.mock('@/features/auth/services/authApi', () => ({ authApi: api, fetchAndStoreUserPermissions: vi.fn() }));
 const flag = vi.hoisted(() => ({ on: true }));
 vi.mock('@/features/auth/config/onboardingFlag', () => ({ isNewOnboardingEnabled: () => flag.on }));
@@ -22,7 +25,7 @@ vi.mock('@/hooks/use-toast', () => ({ toast, useToast: () => ({ toast }) }));
 
 import { Registration } from '@/features/auth/components/Registration';
 import { toTenDigitMobile } from './StepYou';
-import { clearRegistrationDraft, saveRegistrationDraft } from '@/features/auth/services/registrationDraft';
+import { clearRegistrationDraft, clearSignupDraft, loadSignupDraft, saveSignupDraft } from '@/features/auth/services/registrationDraft';
 import { emptyQuickHospital } from '@/features/auth/components/HospitalQuickSetup';
 import { useAuthStore } from '@/store/authStore';
 
@@ -62,10 +65,14 @@ describe('registration, new Step 1', () => {
     flag.on = true;
     vi.clearAllMocks();
     clearRegistrationDraft();
+    clearSignupDraft();
     useAuthStore.getState().clearSession();
+    // The earlier flow's calls (used only when the switch is off).
     api.register.mockResolvedValue({ success: true, message: 'ok', userId: 'u1', accessToken: null });
     api.sendOTP.mockResolvedValue({ success: true, isWhatsappSent: true, isEmailSent: false, message: 'sent', userId: 'u1' });
-    api.verifyOTP.mockResolvedValue({ success: true, message: 'ok', userId: 'u1', accessToken: 'token' });
+    // The new flow: the number is proved first, with no account.
+    api.signupSendOtp.mockResolvedValue({ success: true, isWhatsappSent: true, message: 'sent' });
+    api.signupVerifyOtp.mockResolvedValue({ success: true, message: 'ok', signupToken: 'signup-token', expiresInSeconds: 3600 });
   });
 
   it("leaves today's registration unchanged when the switch is off", async () => {
@@ -136,11 +143,9 @@ describe('registration, new Step 1', () => {
   });
 
   it('ticks the first two steps on the account screen', () => {
-    useAuthStore.getState().setToken('token');
-    useAuthStore.getState().setUserId('u1');
-    saveRegistrationDraft({
-      step: 5, userType: 'Doctor & Admin', mobile: MOBILE, hospital: emptyQuickHospital(MOBILE),
-      fullName: 'Anita Sharma', email: '', accountDone: false, hospitalDone: false,
+    saveSignupDraft({
+      step: 5, userType: 'Doctor & Admin', mobile: MOBILE, hospital: emptyQuickHospital(MOBILE), fullName: 'Anita Sharma', email: '',
+      verified: true, signupToken: 'signup-token', tokenExpiresAt: Date.now() + 3600 * 1000,
     });
     renderRegistration();
 
@@ -161,7 +166,7 @@ describe('registration, new Step 1', () => {
   });
 
   it('still warns when the code could not be delivered', async () => {
-    api.sendOTP.mockResolvedValue({ success: true, isWhatsappSent: false, isEmailSent: false, message: 'not delivered', userId: 'u1' });
+    api.signupSendOtp.mockResolvedValue({ success: true, isWhatsappSent: false, message: 'not delivered' });
     renderRegistration();
     await sendCode();
 
@@ -195,26 +200,30 @@ describe('registration, new Step 1', () => {
     expect(toTenDigitMobile('98765432109')).toBe(MOBILE);
   });
 
-  it('sends name and role, opens the OTP field on the same screen, locks number and role (R3 to R5)', async () => {
+  it('sends only the number, creates no account, and opens the OTP field on the same screen (R3 to R5)', async () => {
     renderRegistration();
     fireEvent.click(roleSwitch());
     await sendCode();
 
-    expect(api.register.mock.calls[0][0]).toEqual({ mobileNumber: MOBILE, roles: 'Admin', fullName: 'Anita Sharma' });
+    expect(api.signupSendOtp.mock.calls[0][0]).toEqual({ mobileNumber: MOBILE });
+    // Nothing is created yet: neither the earlier register call nor any session.
+    expect(api.register).not.toHaveBeenCalled();
+    expect(api.sendOTP).not.toHaveBeenCalled();
+    expect(useAuthStore.getState().getToken()).toBeFalsy();
     expect(otpField()).toHaveAttribute('autocomplete', 'one-time-code');
     expect(mobileField()).toBeDisabled();
-    expect(roleSwitch()).toBeDisabled();
     expect(nameField()).toBeEnabled();
     expect(screen.getByText('Sent on WhatsApp')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Resend OTP in 30s/ })).toBeDisabled();
 
+    // The role is not saved anywhere yet, so it stays editable the whole way to the last step.
+    expect(roleSwitch()).toBeEnabled();
+    fireEvent.click(roleSwitch());
+    expect(roleSwitch()).toBeChecked();
+
     fireEvent.click(screen.getByRole('button', { name: 'Change' }));
     expect(mobileField()).toBeEnabled();
     expect(screen.queryByLabelText('Enter OTP')).toBeNull();
-    // The same number keeps the role the server saved for it; a different number can choose again.
-    expect(roleSwitch()).toBeDisabled();
-    type(mobileField(), '9000000002');
-    expect(roleSwitch()).toBeEnabled();
   });
 
   it('verifies at the sixth digit and moves to the clinic step (R3, R8)', async () => {
@@ -222,17 +231,21 @@ describe('registration, new Step 1', () => {
     await sendCode();
 
     type(otpField(), '12345');
-    expect(api.verifyOTP).not.toHaveBeenCalled();
+    expect(api.signupVerifyOtp).not.toHaveBeenCalled();
     type(otpField(), '123456');
 
     await screen.findAllByText('Set up your clinic');
-    expect(api.verifyOTP).toHaveBeenCalledTimes(1);
-    expect(api.verifyOTP.mock.calls[0][0]).toEqual({ mobileNumber: MOBILE, otp: '123456' });
-    expect(api.register.mock.calls[0][0].roles).toBe('AdminDoctor');
+    expect(api.signupVerifyOtp).toHaveBeenCalledTimes(1);
+    expect(api.signupVerifyOtp.mock.calls[0][0]).toEqual({ mobileNumber: MOBILE, otp: '123456' });
+    // Proof of the number is kept for the last step; there is still no session and no account.
+    expect(api.verifyOTP).not.toHaveBeenCalled();
+    expect(useAuthStore.getState().getToken()).toBeFalsy();
+    expect(loadSignupDraft()).toMatchObject({ verified: true, signupToken: 'signup-token', mobile: MOBILE, fullName: 'Anita Sharma' });
+    expect(JSON.stringify(sessionStorage)).not.toMatch(/password|123456/i);
   });
 
   it('shows a wrong code under the field and clears it on typing (E1)', async () => {
-    api.verifyOTP.mockResolvedValue({ success: false, message: 'Invalid or already used OTP.' });
+    api.signupVerifyOtp.mockResolvedValue({ success: false, message: 'Invalid or already used OTP.' });
     renderRegistration();
     await sendCode();
     type(otpField(), '000000');
@@ -242,21 +255,21 @@ describe('registration, new Step 1', () => {
 
     // A seventh digit changes nothing, so it must not spend another attempt.
     type(otpField(), '0000007');
-    expect(api.verifyOTP).toHaveBeenCalledTimes(1);
+    expect(api.signupVerifyOtp).toHaveBeenCalledTimes(1);
 
     type(otpField(), '00000');
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('offers sign in or another number when the number is already registered (E2)', async () => {
-    api.register.mockResolvedValue({ success: false, message: 'User with this mobile number already exists.' });
+    api.signupSendOtp.mockResolvedValue({ success: false, errorCode: 'ALREADY_EXISTS', message: 'User with this mobile number already exists.' });
     renderRegistration();
     type(nameField(), 'Anita Sharma');
     type(mobileField(), MOBILE);
     fireEvent.click(continueButton());
 
     expect(await screen.findByRole('alert')).toHaveTextContent('This number is already registered');
-    expect(api.sendOTP).not.toHaveBeenCalled();
+    expect(screen.queryByLabelText('Enter OTP')).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'Use a different number' }));
     expect(mobileField()).toHaveValue('');
@@ -270,7 +283,7 @@ describe('registration, new Step 1', () => {
 
   it('does not offer sign in for a deactivated account', async () => {
     const message = 'This mobile number belongs to a deactivated account. Contact your hospital admin to reactivate it.';
-    api.register.mockResolvedValue({ success: false, message });
+    api.signupSendOtp.mockResolvedValue({ success: false, errorCode: 'DEACTIVATED', message });
     renderRegistration();
     type(nameField(), 'Anita Sharma');
     type(mobileField(), MOBILE);
@@ -292,10 +305,106 @@ describe('registration, new Step 1', () => {
     await waitFor(() => expect(screen.getByText('Your mobile number is verified.')).toBeInTheDocument());
     expect(screen.getByText('Verified')).toBeInTheDocument();
     expect(mobileField()).toBeDisabled();
-    expect(roleSwitch()).toBeDisabled();
+    // Name and role stay editable on the way back.
+    expect(roleSwitch()).toBeEnabled();
     type(nameField(), '');
     expect(continueButton()).toBeDisabled();
     type(nameField(), 'Anita S');
     expect(continueButton()).toBeEnabled();
+  });
+
+  it('says how long to wait when too many codes were asked for (limit of 5 in 10 minutes)', async () => {
+    api.signupSendOtp.mockResolvedValue({
+      success: false, errorCode: 'TOO_MANY_CODES', message: 'Too many codes were requested for this number. Please try again later.',
+      retryAfterSeconds: 410, retryAfterMinutes: 7, isWhatsappSent: false,
+    });
+    renderRegistration();
+    type(nameField(), 'Anita Sharma');
+    type(mobileField(), MOBILE);
+    fireEvent.click(continueButton());
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Too many codes were requested for this number. Please try again in 7 min.');
+    expect(screen.queryByLabelText('Enter OTP')).toBeNull();
+    // The entries are kept, so the person can try again later without retyping.
+    expect(nameField()).toHaveValue('Anita Sharma');
+    expect(mobileField()).toHaveValue(MOBILE);
+    expect(mobileField()).toBeEnabled();
+  });
+
+  it('says how long to wait for the short gap and for the daily limit', async () => {
+    api.signupSendOtp.mockResolvedValueOnce({ success: false, errorCode: 'TOO_SOON', message: 'wait', retryAfterSeconds: 12, retryAfterMinutes: 1, isWhatsappSent: false });
+    renderRegistration();
+    type(nameField(), 'Anita Sharma');
+    type(mobileField(), MOBILE);
+    fireEvent.click(continueButton());
+    expect(await screen.findByRole('alert')).toHaveTextContent('Please wait 12 seconds before asking for another code.');
+
+    api.signupSendOtp.mockResolvedValueOnce({ success: false, errorCode: 'DAILY_LIMIT', message: 'daily', retryAfterSeconds: 9000, retryAfterMinutes: 150, isWhatsappSent: false });
+    fireEvent.click(continueButton());
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('The daily limit of codes for this number is reached. Please try again in about 3 hr.'));
+  });
+
+  it('shows a resend refusal while the code box is open, and keeps the box', async () => {
+    renderRegistration();
+    await sendCode();
+    api.signupSendOtp.mockResolvedValue({ success: false, errorCode: 'TOO_MANY_CODES', message: 'x', retryAfterSeconds: 60, retryAfterMinutes: 1, isWhatsappSent: false });
+    // The resend button is disabled during the 30-second timer, so ask again by changing and re-entering the number.
+    fireEvent.click(screen.getByRole('button', { name: 'Change' }));
+    fireEvent.click(continueButton());
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Please try again in 1 min.');
+  });
+
+  it('keeps nothing on the server when the person leaves before the last step', async () => {
+    renderRegistration();
+    await sendCode();
+    type(otpField(), '123456');
+    await screen.findAllByText('Set up your clinic');
+
+    expect(api.register).not.toHaveBeenCalled();
+    expect(api.setPassword).not.toHaveBeenCalled();
+    expect(api.signupComplete).not.toHaveBeenCalled();
+    expect(useAuthStore.getState().getToken()).toBeFalsy();
+    expect(useAuthStore.getState().getUserId()).toBeFalsy();
+  });
+
+  it('reopens on the clinic step after a reload while the proof of the number is still good', () => {
+    saveSignupDraft({
+      step: 3, userType: 'Admin Only', mobile: MOBILE, hospital: emptyQuickHospital(MOBILE), fullName: 'Anita Sharma', email: 'a@b.co',
+      verified: true, signupToken: 'signup-token', tokenExpiresAt: Date.now() + 60 * 1000,
+    });
+    renderRegistration();
+
+    expect(screen.getByText('Set up your clinic')).toBeInTheDocument();
+  });
+
+  it('reopens on Step 1 with the entries kept when the proof of the number has expired', () => {
+    saveSignupDraft({
+      step: 5, userType: 'Admin Only', mobile: MOBILE, hospital: emptyQuickHospital(MOBILE), fullName: 'Anita Sharma', email: 'a@b.co',
+      verified: true, signupToken: 'signup-token', tokenExpiresAt: Date.now() - 1000,
+    });
+    renderRegistration();
+
+    expect(screen.getByText('Create your account')).toBeInTheDocument();
+    expect(nameField()).toHaveValue('Anita Sharma');
+    expect(mobileField()).toHaveValue(MOBILE);
+    expect(mobileField()).toBeEnabled();
+    expect(screen.queryByLabelText('Enter OTP')).toBeNull();
+    expect(roleSwitch()).not.toBeChecked();
+  });
+
+  it('forgets the draft when the person goes back to login', async () => {
+    saveSignupDraft({
+      step: 3, userType: 'Doctor & Admin', mobile: MOBILE, hospital: emptyQuickHospital(MOBILE), fullName: 'Anita Sharma', email: '',
+      verified: true, signupToken: 'signup-token', tokenExpiresAt: Date.now() + 60 * 1000,
+    });
+    renderRegistration();
+    await screen.findByText('Set up your clinic');
+    fireEvent.click(screen.getAllByRole('button', { name: 'Back' })[0]);
+    await waitFor(() => expect(screen.getByText('Your mobile number is verified.')).toBeInTheDocument());
+    fireEvent.click(screen.getAllByRole('button', { name: 'Back to login' })[0]);
+
+    expect(onSwitchToLogin).toHaveBeenCalled();
+    expect(loadSignupDraft()).toBeNull();
   });
 });

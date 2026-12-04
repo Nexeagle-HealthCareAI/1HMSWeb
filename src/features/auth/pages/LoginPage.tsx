@@ -1,11 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { SecureLogin } from '@/features/auth/components/SecureLogin';
+import { SecureLogin, type LoginNotice } from '@/features/auth/components/SecureLogin';
 import { Registration } from '@/features/auth/components/Registration';
 import { useIsAuthenticated } from '@/store';
 import { useAuthStore } from '@/store/authStore';
 import { getLandingPath } from '@/config/landing';
-import { loadValidRegistrationDraft } from '@/features/auth/services/registrationDraft';
+import { hasSignupDraft, loadValidRegistrationDraft } from '@/features/auth/services/registrationDraft';
 import { isNewOnboardingEnabled } from '@/features/auth/config/onboardingFlag';
 import { getInviteCode } from '@/features/auth/components/onboarding/StepSecure';
 
@@ -18,8 +18,12 @@ const LoginPage = () => {
   // Reopen registration where it was left when the page reloaded after the mobile was verified. An invite link opens registration too.
   const [currentState, setCurrentState] = useState<AppState>(() => {
     const invited = !isAuthenticated && isNewOnboardingEnabled() && !!getInviteCode();
-    return loadValidRegistrationDraft() || invited ? 'register' : 'login';
+    // The new sign-up keeps its own same-tab draft (nothing is on the server before the last step).
+    const resumeNew = !isAuthenticated && isNewOnboardingEnabled() && hasSignupDraft();
+    return loadValidRegistrationDraft() || invited || resumeNew ? 'register' : 'login';
   });
+  // Set when sign-up finds the account already created: the login page then opens with the number filled in and a line of explanation.
+  const [loginNotice, setLoginNotice] = useState<LoginNotice | null>(null);
 
 
   // Where to send the user once signed in: the page they originally asked for, else the landing
@@ -64,14 +68,21 @@ const LoginPage = () => {
         return (
           <SecureLogin
             onLogin={handleLogin}
-            onSwitchToRegister={() => setCurrentState('register')}
+            onSwitchToRegister={() => {
+              setLoginNotice(null);
+              setCurrentState('register');
+            }}
+            notice={loginNotice}
           />
         );
       case 'register':
         return (
           <Registration
             onRegister={handleRegister}
-            onSwitchToLogin={() => setCurrentState('login')}
+            onSwitchToLogin={notice => {
+              setLoginNotice(notice ?? null);
+              setCurrentState('login');
+            }}
           />
         );     
       default:

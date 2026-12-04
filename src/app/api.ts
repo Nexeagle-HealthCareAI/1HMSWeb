@@ -84,6 +84,10 @@ export const API_ENDPOINTS = {
     SIGN_UP: 'auth/user/register',
     OTP_CHECKER: 'auth/otp/verify',
     MAGIC_LINK_EXCHANGE: 'auth/magic-link/exchange',
+    // New sign-up (decision B26): the number is proved first with no account; the account and clinic are created together at the end.
+    SIGNUP_SEND_OTP: 'auth/signup/otp/send',
+    SIGNUP_VERIFY_OTP: 'auth/signup/otp/verify',
+    SIGNUP_COMPLETE: 'auth/signup/complete',
     SET_PASSWORD: 'auth/user/password?scope=set-password',
     RESET_PASSWORD: 'auth/user/password?scope=reset-password',
     CHANGE_PASSWORD: 'auth/user/password?scope=change-password',

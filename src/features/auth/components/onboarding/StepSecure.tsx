@@ -22,8 +22,6 @@ interface StepSecureProps {
   mobile: string;
   email: string;
   onEmailChange: (email: string) => void;
-  /** The email and password were saved by an earlier attempt, so only the rest is left to save. */
-  accountSaved: boolean;
   password: string;
   onPasswordChange: (password: string) => void;
   confirmPassword: string;
@@ -39,7 +37,7 @@ interface StepSecureProps {
 
 /** Step 3: the account's email and password, and an optional referral code. */
 export const StepSecure: React.FC<StepSecureProps> = ({
-  mobile, email, onEmailChange, accountSaved, password, onPasswordChange, confirmPassword, onConfirmPasswordChange, referralCode, onReferralCodeChange,
+  mobile, email, onEmailChange, password, onPasswordChange, confirmPassword, onConfirmPasswordChange, referralCode, onReferralCodeChange,
   inviteCode, isSaving, error, onStart,
 }) => {
   const { t } = useTranslation();
@@ -57,10 +55,8 @@ export const StepSecure: React.FC<StepSecureProps> = ({
   const rulesMet = RULES.every(rule => rule.met(password));
   const matches = password === confirmPassword;
   const mismatch = !!confirmPassword && !matches;
-  const canStart = !isSaving && (accountSaved || (emailValid && rulesMet && matches));
-  const hint = accountSaved
-    ? ''
-    : !emailValid
+  const canStart = !isSaving && emailValid && rulesMet && matches;
+  const hint = !emailValid
       ? t('onboarding.secure.need.email')
       : !rulesMet
         ? t('onboarding.secure.need.rules')
@@ -83,107 +79,97 @@ export const StepSecure: React.FC<StepSecureProps> = ({
       {/* Lets a password manager save the mobile number together with the password. */}
       <input type="text" name="username" autoComplete="username" value={mobile} readOnly tabIndex={-1} aria-hidden="true" className="sr-only" />
 
-      {accountSaved ? (
-        // The server will not save the same email twice, and a change here would be ignored, so the fields are not shown again.
-        <p role="status" className="flex items-center gap-2 rounded-lg border border-border bg-muted/40 px-3 py-3 text-sm">
-          <Check className="h-4 w-4 shrink-0 text-green-700 dark:text-green-400" aria-hidden="true" />
-          {t('onboarding.secure.accountSaved')}
+      <div className="space-y-2">
+        <Label htmlFor={`${id}-email`} className="text-sm font-medium">{t('onboarding.secure.emailLabel')}</Label>
+        <Input
+          id={`${id}-email`}
+          type="email"
+          autoComplete="email"
+          maxLength={100}
+          value={email}
+          onChange={e => onEmailChange(e.target.value)}
+          onBlur={() => setEmailTouched(true)}
+          placeholder={t('onboarding.secure.emailPlaceholder')}
+          disabled={isSaving}
+          aria-invalid={emailInvalid ? true : undefined}
+          aria-describedby={emailInvalid ? `${id}-email-error` : undefined}
+          className={`${FIELD_CLASS} ${emailInvalid ? 'border-red-500' : ''}`}
+        />
+        {emailInvalid && (
+          <p id={`${id}-email-error`} role="alert" className="flex items-center gap-1 text-xs text-red-600">
+            <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+            {t('onboarding.secure.emailError')}
+          </p>
+        )}
+      </div>
+
+      <div className="space-y-2">
+        <Label htmlFor={`${id}-password`} className="text-sm font-medium">{t('onboarding.secure.passwordLabel')}</Label>
+        <div className="relative">
+          <Input
+            id={`${id}-password`}
+            type={visible ? 'text' : 'password'}
+            autoComplete="new-password"
+            maxLength={128}
+            value={password}
+            onChange={e => onPasswordChange(e.target.value)}
+            placeholder={t('onboarding.secure.passwordPlaceholder')}
+            disabled={isSaving}
+            aria-describedby={`${id}-rules`}
+            className={`${FIELD_CLASS} pr-12`}
+          />
+          <button
+            type="button"
+            onClick={() => setVisible(previous => !previous)}
+            aria-label={t(visible ? 'onboarding.secure.hide' : 'onboarding.secure.show')}
+            aria-pressed={visible}
+            className="absolute right-0 top-0 flex h-12 w-12 items-center justify-center rounded-md text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            {visible ? <EyeOff className="h-5 w-5" aria-hidden="true" /> : <Eye className="h-5 w-5" aria-hidden="true" />}
+          </button>
+        </div>
+        <ul id={`${id}-rules`} className="space-y-1">
+          {RULES.map(rule => {
+            const met = rule.met(password);
+            return (
+              <li key={rule.key} className={`flex items-center gap-2 text-xs ${met ? 'text-green-700 dark:text-green-400' : 'text-muted-foreground'}`}>
+                {met ? <Check className="h-4 w-4" aria-hidden="true" /> : <Circle className="h-4 w-4" aria-hidden="true" />}
+                {t(`onboarding.secure.rules.${rule.key}`)}
+                <span className="sr-only">{t(met ? 'onboarding.secure.ruleMet' : 'onboarding.secure.ruleNotMet')}</span>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+
+      <div className="space-y-2">
+        <Label htmlFor={`${id}-confirm`} className="text-sm font-medium">{t('onboarding.secure.confirmLabel')}</Label>
+        <Input
+          id={`${id}-confirm`}
+          type={visible ? 'text' : 'password'}
+          autoComplete="new-password"
+          maxLength={128}
+          value={confirmPassword}
+          onChange={e => onConfirmPasswordChange(e.target.value)}
+          placeholder={t('onboarding.secure.confirmPlaceholder')}
+          disabled={isSaving}
+          aria-invalid={mismatch ? true : undefined}
+          aria-describedby={`${id}-match`}
+          className={`${FIELD_CLASS} ${mismatch ? 'border-red-500' : ''}`}
+        />
+        <p
+          id={`${id}-match`}
+          aria-live="polite"
+          className={`flex items-center gap-1 text-xs empty:hidden ${mismatch ? 'text-red-600' : 'text-green-700 dark:text-green-400'}`}
+        >
+          {confirmPassword && (
+            <>
+              {mismatch ? <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" /> : <Check className="h-4 w-4 shrink-0" aria-hidden="true" />}
+              {t(mismatch ? 'onboarding.secure.mismatch' : 'onboarding.secure.match')}
+            </>
+          )}
         </p>
-      ) : (
-        <>
-          <div className="space-y-2">
-            <Label htmlFor={`${id}-email`} className="text-sm font-medium">{t('onboarding.secure.emailLabel')}</Label>
-            <Input
-              id={`${id}-email`}
-              type="email"
-              autoComplete="email"
-              maxLength={100}
-              value={email}
-              onChange={e => onEmailChange(e.target.value)}
-              onBlur={() => setEmailTouched(true)}
-              placeholder={t('onboarding.secure.emailPlaceholder')}
-              disabled={isSaving}
-              aria-invalid={emailInvalid ? true : undefined}
-              aria-describedby={emailInvalid ? `${id}-email-error` : undefined}
-              className={`${FIELD_CLASS} ${emailInvalid ? 'border-red-500' : ''}`}
-            />
-            {emailInvalid && (
-              <p id={`${id}-email-error`} role="alert" className="flex items-center gap-1 text-xs text-red-600">
-                <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-                {t('onboarding.secure.emailError')}
-              </p>
-            )}
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor={`${id}-password`} className="text-sm font-medium">{t('onboarding.secure.passwordLabel')}</Label>
-            <div className="relative">
-              <Input
-                id={`${id}-password`}
-                type={visible ? 'text' : 'password'}
-                autoComplete="new-password"
-                maxLength={128}
-                value={password}
-                onChange={e => onPasswordChange(e.target.value)}
-                placeholder={t('onboarding.secure.passwordPlaceholder')}
-                disabled={isSaving}
-                aria-describedby={`${id}-rules`}
-                className={`${FIELD_CLASS} pr-12`}
-              />
-              <button
-                type="button"
-                onClick={() => setVisible(previous => !previous)}
-                aria-label={t(visible ? 'onboarding.secure.hide' : 'onboarding.secure.show')}
-                aria-pressed={visible}
-                className="absolute right-0 top-0 flex h-12 w-12 items-center justify-center rounded-md text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                {visible ? <EyeOff className="h-5 w-5" aria-hidden="true" /> : <Eye className="h-5 w-5" aria-hidden="true" />}
-              </button>
-            </div>
-            <ul id={`${id}-rules`} className="space-y-1">
-              {RULES.map(rule => {
-                const met = rule.met(password);
-                return (
-                  <li key={rule.key} className={`flex items-center gap-2 text-xs ${met ? 'text-green-700 dark:text-green-400' : 'text-muted-foreground'}`}>
-                    {met ? <Check className="h-4 w-4" aria-hidden="true" /> : <Circle className="h-4 w-4" aria-hidden="true" />}
-                    {t(`onboarding.secure.rules.${rule.key}`)}
-                    <span className="sr-only">{t(met ? 'onboarding.secure.ruleMet' : 'onboarding.secure.ruleNotMet')}</span>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor={`${id}-confirm`} className="text-sm font-medium">{t('onboarding.secure.confirmLabel')}</Label>
-            <Input
-              id={`${id}-confirm`}
-              type={visible ? 'text' : 'password'}
-              autoComplete="new-password"
-              maxLength={128}
-              value={confirmPassword}
-              onChange={e => onConfirmPasswordChange(e.target.value)}
-              placeholder={t('onboarding.secure.confirmPlaceholder')}
-              disabled={isSaving}
-              aria-invalid={mismatch ? true : undefined}
-              aria-describedby={`${id}-match`}
-              className={`${FIELD_CLASS} ${mismatch ? 'border-red-500' : ''}`}
-            />
-            <p
-              id={`${id}-match`}
-              aria-live="polite"
-              className={`flex items-center gap-1 text-xs empty:hidden ${mismatch ? 'text-red-600' : 'text-green-700 dark:text-green-400'}`}
-            >
-              {confirmPassword && (
-                <>
-                  {mismatch ? <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" /> : <Check className="h-4 w-4 shrink-0" aria-hidden="true" />}
-                  {t(mismatch ? 'onboarding.secure.mismatch' : 'onboarding.secure.match')}
-                </>
-              )}
-            </p>
-          </div>
-        </>
-      )}
+      </div>
 
       {invited && !showReferral ? (
         <div className="flex items-center justify-between gap-3 rounded-lg border border-border bg-muted/40 px-3 py-2">

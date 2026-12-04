@@ -36,10 +36,11 @@ interface StepYouProps {
   onNameChange: (name: string) => void;
   treatsPatients: boolean;
   onTreatsPatientsChange: (value: boolean) => void;
-  roleLocked: boolean;
   mobile: string;
   onMobileChange: (mobile: string) => void;
   mobileBlock: MobileBlock | null;
+  /** Why the last code could not be sent (too many codes, a short wait, a network problem); empty when there is nothing to say. */
+  sendError?: string;
   otp: string;
   onOtpChange: (otp: string) => void;
   otpSent: boolean;
@@ -60,7 +61,7 @@ interface StepYouProps {
 
 /** Step 1: name, role and mobile number, with the number verified on the same screen. */
 export const StepYou: React.FC<StepYouProps> = ({
-  name, onNameChange, treatsPatients, onTreatsPatientsChange, roleLocked, mobile, onMobileChange, mobileBlock,
+  name, onNameChange, treatsPatients, onTreatsPatientsChange, mobile, onMobileChange, mobileBlock, sendError,
   otp, onOtpChange, otpSent, otpChannel, otpError, verified, resendTimer, isSending, isVerifying,
   onSendOtp, onVerifyOtp, onResendOtp, onChangeNumber, onUseDifferentNumber, onContinue, onSignIn,
 }) => {
@@ -122,17 +123,17 @@ export const StepYou: React.FC<StepYouProps> = ({
       </div>
 
       <div className="flex items-center justify-between gap-3 rounded-lg border border-border bg-muted/40 px-3 py-2">
-        <label htmlFor={`${id}-role`} className={`flex min-h-[44px] flex-1 flex-col justify-center ${roleLocked ? '' : 'cursor-pointer'}`}>
+        <label htmlFor={`${id}-role`} className="flex min-h-[44px] flex-1 cursor-pointer flex-col justify-center">
           <span className="text-sm font-medium">{t('onboarding.you.roleLabel')}</span>
           <span id={`${id}-role-hint`} className="text-xs text-muted-foreground">
-            {t(roleLocked ? 'onboarding.you.roleLocked' : 'onboarding.you.roleHint')}
+            {t('onboarding.you.roleHint')}
           </span>
         </label>
         <Switch
           id={`${id}-role`}
           checked={treatsPatients}
           onCheckedChange={onTreatsPatientsChange}
-          disabled={roleLocked || isSending}
+          disabled={isSending}
           aria-describedby={`${id}-role-hint`}
         />
       </div>
@@ -140,17 +141,19 @@ export const StepYou: React.FC<StepYouProps> = ({
       <div className="space-y-2">
         <div className="flex min-h-[24px] items-center justify-between gap-2">
           <Label htmlFor={`${id}-mobile`} className="text-sm font-medium">{t('onboarding.you.mobileLabel')}</Label>
-          {showOtp && (
-            <Button type="button" variant="link" onClick={onChangeNumber} disabled={isVerifying} className="h-auto min-h-[44px] md:min-h-0 p-0 text-xs">
-              {t('onboarding.you.change')}
-            </Button>
-          )}
-          {verified && (
-            <span role="status" className="flex items-center gap-1 text-xs font-semibold text-green-700 dark:text-green-400">
-              <Check className="h-4 w-4" aria-hidden="true" />
-              {t('onboarding.you.verified')}
-            </span>
-          )}
+          <div className="flex items-center gap-3">
+            {(showOtp || verified) && (
+              <Button type="button" variant="link" onClick={onChangeNumber} disabled={isVerifying || isSending} className="h-auto min-h-[44px] md:min-h-0 p-0 text-xs">
+                {t('onboarding.you.change')}
+              </Button>
+            )}
+            {verified && (
+              <span role="status" className="flex items-center gap-1 text-xs font-semibold text-green-700 dark:text-green-400">
+                <Check className="h-4 w-4" aria-hidden="true" />
+                {t('onboarding.you.verified')}
+              </span>
+            )}
+          </div>
         </div>
         <div className="flex gap-2">
           <span aria-hidden="true" className="flex h-12 items-center rounded-md border border-input bg-muted px-3 text-sm font-semibold text-muted-foreground">
@@ -200,6 +203,13 @@ export const StepYou: React.FC<StepYouProps> = ({
             </Button>
           </div>
         </div>
+      )}
+
+      {sendError && (
+        <p role="alert" className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          {sendError}
+        </p>
       )}
 
       {showOtp && (

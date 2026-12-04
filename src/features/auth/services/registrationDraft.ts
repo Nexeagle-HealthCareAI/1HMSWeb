@@ -60,3 +60,67 @@ export const loadValidRegistrationDraft = (): RegistrationDraft | null => {
     return null;
   }
 };
+
+// ---------------------------------------------------------------------------------------------------------------------------------------------
+// New sign-up (decision B26, option A). Nothing exists on the server until the last step, so the draft holds what the person typed plus the
+// proof that their number was verified (the signup token). Same tab only (sessionStorage): a reload keeps it, a closed tab does not. It
+// NEVER holds the password or the code. Own key, so the earlier flow's draft above is untouched.
+// ---------------------------------------------------------------------------------------------------------------------------------------------
+const SIGNUP_KEY = 'nx_signup_draft_v2';
+
+export interface SignupDraft {
+  /** The screen to reopen: 1 = you, 3 = clinic, 5 = password (the numbering Registration.tsx already uses). */
+  step: 1 | 3 | 5;
+  userType: string;
+  mobile: string;
+  fullName: string;
+  email: string;
+  hospital: QuickHospitalData;
+  /** The number was verified and `signupToken` is its proof. */
+  verified: boolean;
+  signupToken: string | null;
+  /** When the token stops working (milliseconds since 1970). */
+  tokenExpiresAt: number | null;
+}
+
+export const saveSignupDraft = (draft: SignupDraft): void => {
+  try {
+    sessionStorage.setItem(SIGNUP_KEY, JSON.stringify(draft));
+  } catch { /* storage unavailable: sign-up still works, it just cannot resume after a reload */ }
+};
+
+export const clearSignupDraft = (): void => {
+  try {
+    sessionStorage.removeItem(SIGNUP_KEY);
+  } catch { /* ignore */ }
+};
+
+export const hasSignupDraft = (): boolean => {
+  try {
+    return !!sessionStorage.getItem(SIGNUP_KEY);
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * The draft to resume from, or null. An expired token is not the end of the sign-up: the entries are kept, but the number counts as
+ * not verified, so the person returns to Step 1 to get a new code. A broken or unknown draft is discarded.
+ */
+export const loadSignupDraft = (now: number = Date.now()): SignupDraft | null => {
+  try {
+    const raw = sessionStorage.getItem(SIGNUP_KEY);
+    if (!raw) return null;
+    const draft = JSON.parse(raw) as SignupDraft;
+    if (!draft || typeof draft !== 'object' || ![1, 3, 5].includes(draft.step) || typeof draft.mobile !== 'string') {
+      clearSignupDraft();
+      return null;
+    }
+    const tokenAlive = !!draft.signupToken && typeof draft.tokenExpiresAt === 'number' && draft.tokenExpiresAt > now;
+    if (draft.verified && tokenAlive) return draft;
+    return { ...draft, step: 1, verified: false, signupToken: null, tokenExpiresAt: null };
+  } catch {
+    clearSignupDraft();
+    return null;
+  }
+};

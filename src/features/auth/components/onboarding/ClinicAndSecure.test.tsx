@@ -15,7 +15,10 @@ vi.mock('react-i18next', () => {
   return { useTranslation: () => ({ t }), initReactI18next: { type: '3rdParty', init: () => {} } };
 });
 
-const api = vi.hoisted(() => ({ register: vi.fn(), sendOTP: vi.fn(), verifyOTP: vi.fn(), setPassword: vi.fn() }));
+const api = vi.hoisted(() => ({
+  register: vi.fn(), sendOTP: vi.fn(), verifyOTP: vi.fn(), setPassword: vi.fn(),
+  signupSendOtp: vi.fn(), signupVerifyOtp: vi.fn(), signupComplete: vi.fn(),
+}));
 vi.mock('@/features/auth/services/authApi', () => ({ authApi: api, fetchAndStoreUserPermissions: vi.fn() }));
 const hospitals = vi.hoisted(() => ({ registerHospital: vi.fn(), getMyHospitals: vi.fn() }));
 vi.mock('@/features/hospital/services/hospitalApi', () => ({ hospitalApi: hospitals }));
@@ -28,7 +31,7 @@ const toast = vi.hoisted(() => vi.fn());
 vi.mock('@/hooks/use-toast', () => ({ toast, useToast: () => ({ toast }) }));
 
 import { Registration } from '@/features/auth/components/Registration';
-import { clearRegistrationDraft, loadValidRegistrationDraft, saveRegistrationDraft } from '@/features/auth/services/registrationDraft';
+import { clearRegistrationDraft, clearSignupDraft, loadSignupDraft, saveSignupDraft } from '@/features/auth/services/registrationDraft';
 import { emptyQuickHospital, type QuickHospitalData } from '@/features/auth/components/HospitalQuickSetup';
 import { useAuthStore } from '@/store/authStore';
 
@@ -40,22 +43,25 @@ vi.stubGlobal('ResizeObserver', class {
 
 const MOBILE = '9876543210';
 const onRegister = vi.fn();
+const onSwitchToLogin = vi.fn();
 
 const filledClinic: QuickHospitalData = {
   ...emptyQuickHospital(), name: 'City Care Clinic', type: 'Clinic', location: 'Station Road', city: 'Kishanganj', state: 'Bihar',
   pincode: '855107', latitude: 26.0982, longitude: 87.945,
 };
 
-/** Opens registration where a reload would: on the clinic screen (3) or the password screen (5). */
+/**
+ * Opens registration where a reload would: on the clinic screen (3) or the password screen (5), with the number already verified.
+ * There is no session and no account: the proof of the number is the signup token in the same-tab draft.
+ */
 const renderAt = (step: 3 | 5, hospital: QuickHospitalData) => {
-  useAuthStore.getState().setToken('token');
-  useAuthStore.getState().setUserId('u1');
-  saveRegistrationDraft({
-    step, userType: 'Doctor & Admin', mobile: MOBILE, hospital, fullName: 'Anita Sharma', email: '', accountDone: false, hospitalDone: false,
+  saveSignupDraft({
+    step, userType: 'Doctor & Admin', mobile: MOBILE, hospital, fullName: 'Anita Sharma', email: '',
+    verified: true, signupToken: 'signup-token', tokenExpiresAt: Date.now() + 3600 * 1000,
   });
   return render(
     <QueryClientProvider client={new QueryClient()}>
-      <Registration onRegister={onRegister} onSwitchToLogin={vi.fn()} />
+      <Registration onRegister={onRegister} onSwitchToLogin={onSwitchToLogin} />
     </QueryClientProvider>,
   );
 };
@@ -76,12 +82,14 @@ const fillAccount = () => {
 beforeEach(() => {
   vi.clearAllMocks();
   clearRegistrationDraft();
+  clearSignupDraft();
   useAuthStore.getState().clearSession();
   window.history.pushState({}, '', '/login');
-  api.setPassword.mockResolvedValue({ success: true, message: 'ok' });
-  hospitals.registerHospital.mockResolvedValue({ success: true, message: 'ok' });
+  api.signupComplete.mockResolvedValue({
+    success: true, message: 'ok', alreadyCreated: false, tokenInvalid: false, userId: 'u1', accessToken: 'login-token', referralCodeApplied: false,
+  });
   hospitals.getMyHospitals.mockResolvedValue([]);
-  // No hospital on the account yet.
+  // Once signed in, the new account has no hospital mapping to load yet.
   get.mockResolvedValue({ status: 204, data: undefined });
 });
 
@@ -130,7 +138,7 @@ describe('registration, new Step 2', () => {
     expect(field('Country')).toHaveValue('India');
     expect(screen.queryByText(/26\.0982/)).toBeNull();
     expect(screen.queryByPlaceholderText('Latitude')).toBeNull();
-    await waitFor(() => expect(loadValidRegistrationDraft()?.hospital).toMatchObject({ latitude: 26.0982, longitude: 87.945 }));
+    await waitFor(() => expect(loadSignupDraft()?.hospital).toMatchObject({ latitude: 26.0982, longitude: 87.945 }));
 
     fireEvent.click(button('Continue'));
     expect(screen.getByText('Protect your account')).toBeInTheDocument();
@@ -179,60 +187,127 @@ describe('registration, new Step 3', () => {
     expect(button('Start')).toBeEnabled();
   });
 
-  it('saves the account, then the clinic with the verified mobile, and signs in', async () => {
+  it('creates the account and the clinic in ONE call with the signup token, then signs in', async () => {
     renderAt(5, filledClinic);
+    expect(useAuthStore.getState().getToken()).toBeFalsy();
     fillAccount();
     fireEvent.click(button('Start'));
 
     expect(await screen.findByText('Your workspace is ready')).toBeInTheDocument();
-    expect(api.setPassword.mock.calls[0][0]).toEqual({ userId: 'u1', fullName: 'Anita Sharma', email: 'anita@example.com', password: 'clinic2026' });
-    expect(hospitals.registerHospital.mock.calls[0][0]).toMatchObject({
-      name: 'City Care Clinic', type: 'Clinic', email: 'anita@example.com', contact: MOBILE, pincode: '855107', latitude: 26.0982, longitude: 87.945,
+    expect(api.signupComplete).toHaveBeenCalledTimes(1);
+    expect(api.signupComplete.mock.calls[0][0]).toMatchObject({
+      signupToken: 'signup-token', fullName: 'Anita Sharma', role: 'AdminDoctor', email: 'anita@example.com', password: 'clinic2026',
+      hospitalName: 'City Care Clinic', hospitalType: 'Clinic', contact: MOBILE, pincode: '855107', latitude: 26.0982, longitude: 87.945,
     });
+    // The earlier two-call path is not used at all.
+    expect(api.setPassword).not.toHaveBeenCalled();
+    expect(hospitals.registerHospital).not.toHaveBeenCalled();
+    // A session exists only now.
+    expect(useAuthStore.getState().getToken()).toBe('login-token');
+    expect(useAuthStore.getState().getUserId()).toBe('u1');
     await waitFor(() => expect(onRegister).toHaveBeenCalledWith('AdminDoctor'), { timeout: 4000 });
-    expect(loadValidRegistrationDraft()).toBeNull();
+    expect(loadSignupDraft()).toBeNull();
   });
 
-  it('stays on the step when the clinic is not saved, and "Try again" saves only the clinic (E3)', async () => {
-    hospitals.registerHospital.mockResolvedValueOnce({ success: false, message: 'Server is busy.' });
+  it('shows the referral result after saving', async () => {
+    api.signupComplete.mockResolvedValue({
+      success: true, message: 'ok', alreadyCreated: false, tokenInvalid: false, userId: 'u1', accessToken: 'login-token',
+      referralCodeApplied: false, referralCodeMessage: 'Referral code not recognized.',
+    });
+    renderAt(5, { ...filledClinic, referralCode: 'WRONG1' });
+    fillAccount();
+    fireEvent.click(button('Start'));
+
+    await screen.findByText('Your workspace is ready');
+    expect(api.signupComplete.mock.calls[0][0].referralCode).toBe('WRONG1');
+    expect(toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Referral Code Not Applied', variant: 'destructive' }));
+  });
+
+  it('stays on the step when the save fails, and "Try again" sends the same details again (E3)', async () => {
+    api.signupComplete.mockResolvedValueOnce({ success: false, message: 'Server is busy.', alreadyCreated: false, tokenInvalid: false });
     renderAt(5, filledClinic);
     fillAccount();
     fireEvent.click(button('Start'));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Server is busy.');
-    expect(screen.getByText(/Your email and password are saved/)).toBeInTheDocument();
-    expect(screen.queryByLabelText('Password', { selector: 'input' })).toBeNull();
+    expect(useAuthStore.getState().getToken()).toBeFalsy();
+    expect(field('Email')).toHaveValue('anita@example.com');
 
     fireEvent.click(button('Try again'));
     expect(await screen.findByText('Your workspace is ready')).toBeInTheDocument();
-    expect(api.setPassword).toHaveBeenCalledTimes(1);
-    expect(hospitals.registerHospital).toHaveBeenCalledTimes(2);
+    expect(api.signupComplete).toHaveBeenCalledTimes(2);
+    expect(api.signupComplete.mock.calls[1][0]).toEqual(api.signupComplete.mock.calls[0][0]);
   });
 
-  it('moves on after a lost reply, without creating a second clinic', async () => {
-    api.setPassword.mockResolvedValue({ success: false, message: 'Email cannot be same as the current email.' });
-    get.mockResolvedValue({ status: 200, data: { hospitalId: 'h1' } });
+  it('after a lost reply, opens the login page with the number filled in and says the account was created', async () => {
+    api.signupComplete.mockResolvedValue({
+      success: false, message: 'Your account was created. Please sign in.', alreadyCreated: true, tokenInvalid: false, referralCodeApplied: false,
+    });
     renderAt(5, filledClinic);
     fillAccount();
     fireEvent.click(button('Start'));
 
-    expect(await screen.findByText('Your workspace is ready')).toBeInTheDocument();
-    expect(hospitals.registerHospital).not.toHaveBeenCalled();
+    await waitFor(() => expect(onSwitchToLogin).toHaveBeenCalledWith({ identifier: MOBILE, message: 'Your account was created. Please sign in.' }));
+    // No hidden sign-in: nothing was stored, and the draft is gone.
+    expect(useAuthStore.getState().getToken()).toBeFalsy();
+    expect(onRegister).not.toHaveBeenCalled();
+    expect(loadSignupDraft()).toBeNull();
   });
 
-  it('shows any other refusal and saves nothing more', async () => {
-    api.setPassword.mockResolvedValue({ success: false, message: 'Email is already in use by another user.' });
+  it('sends the person back to verify the number when the proof has expired, keeping what was typed', async () => {
+    api.signupComplete.mockResolvedValue({
+      success: false, message: 'Your mobile number check has expired. Please verify your number again.', alreadyCreated: false, tokenInvalid: true,
+      referralCodeApplied: false,
+    });
+    renderAt(5, filledClinic);
+    fillAccount();
+    fireEvent.click(button('Start'));
+
+    expect(await screen.findByText('Create your account')).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('Your mobile number check has expired. Please verify your number again.');
+    expect(screen.getByLabelText('Your full name')).toHaveValue('Anita Sharma');
+    expect(screen.getByLabelText('Mobile Number')).toHaveValue(MOBILE);
+    expect(screen.getByLabelText('Mobile Number')).toBeEnabled();
+    expect(screen.queryByLabelText('Enter OTP')).toBeNull();
+  });
+
+  it('does not call the server when the proof has already run out, and goes back to Step 1', async () => {
+    saveSignupDraft({
+      step: 5, userType: 'Doctor & Admin', mobile: MOBILE, hospital: filledClinic, fullName: 'Anita Sharma', email: '',
+      verified: true, signupToken: 'signup-token', tokenExpiresAt: Date.now() + 3600 * 1000,
+    });
+    const view = render(
+      <QueryClientProvider client={new QueryClient()}>
+        <Registration onRegister={onRegister} onSwitchToLogin={onSwitchToLogin} />
+      </QueryClientProvider>,
+    );
+    fillAccount();
+    // The hour passes while the person is still typing.
+    const realNow = Date.now;
+    Date.now = () => realNow() + 2 * 3600 * 1000;
+    try {
+      fireEvent.click(button('Start'));
+      expect(await screen.findByText('Create your account')).toBeInTheDocument();
+    } finally {
+      Date.now = realNow;
+    }
+    expect(api.signupComplete).not.toHaveBeenCalled();
+    view.unmount();
+  });
+
+  it('shows any other refusal and keeps the entries', async () => {
+    api.signupComplete.mockResolvedValue({ success: false, message: 'Email is already in use by another user.', alreadyCreated: false, tokenInvalid: false });
     renderAt(5, filledClinic);
     fillAccount();
     fireEvent.click(button('Start'));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Email is already in use by another user.');
-    expect(hospitals.registerHospital).not.toHaveBeenCalled();
     expect(field('Email')).toHaveValue('anita@example.com');
+    expect(onSwitchToLogin).not.toHaveBeenCalled();
   });
 
   it('says the server cannot be reached and offers "Try again" when offline (SAVE-04)', async () => {
-    api.setPassword.mockRejectedValueOnce(Object.assign(new Error('Network Error'), { code: 'ERR_NETWORK' }));
+    api.signupComplete.mockRejectedValueOnce(Object.assign(new Error('Network Error'), { code: 'ERR_NETWORK' }));
     renderAt(5, filledClinic);
     fillAccount();
     onlineManager.setOnline(false);
@@ -246,13 +321,11 @@ describe('registration, new Step 3', () => {
 
     fireEvent.click(button('Try again'));
     expect(await screen.findByText('Your workspace is ready')).toBeInTheDocument();
-    expect(hospitals.registerHospital).toHaveBeenCalledTimes(1);
+    expect(api.signupComplete).toHaveBeenCalledTimes(2);
   });
 
   it('applies the code from an invite link, and lets it be removed (R20)', () => {
     window.history.pushState({}, '', '/login?ref=inv-4821');
-    useAuthStore.getState().setToken('token');
-    useAuthStore.getState().setUserId('u1');
     renderAt(5, { ...filledClinic, referralCode: 'INV-4821' });
 
     expect(screen.getByText('Invite code INV-4821 applied from your invite link')).toBeInTheDocument();

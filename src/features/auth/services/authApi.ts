@@ -51,6 +51,67 @@ export interface VerifyOTPResponse {
   accessToken: string;
 }
 
+/** Why a sign-up code was refused (SignupOtpSendHandler.cs). */
+export type SignupSendErrorCode =
+  | 'TOO_SOON' | 'TOO_MANY_CODES' | 'DAILY_LIMIT' | 'ALREADY_EXISTS' | 'DEACTIVATED' | 'INVALID_MOBILE' | 'TRY_AGAIN';
+
+export interface SignupSendOtpResponse {
+  success: boolean;
+  message: string;
+  errorCode?: SignupSendErrorCode | null;
+  /** When a code was refused for the limits: how long to wait. */
+  retryAfterSeconds?: number | null;
+  retryAfterMinutes?: number | null;
+  isWhatsappSent: boolean;
+  /** Dev server + tester number only: the code itself, shown on the page (nothing is sent). */
+  devCode?: string | null;
+}
+
+export interface SignupVerifyOtpResponse {
+  success: boolean;
+  message: string;
+  /** Proves only "this person controls this number". Works for sign-up complete and nothing else. */
+  signupToken?: string | null;
+  expiresInSeconds?: number | null;
+}
+
+export interface SignupCompleteRequest {
+  signupToken: string;
+  fullName: string;
+  /** Admin or AdminDoctor. */
+  role: string;
+  email: string;
+  password: string;
+  hospitalName: string;
+  hospitalType: string;
+  registrationNumber?: string;
+  contact?: string;
+  location: string;
+  city: string;
+  state: string;
+  country: string;
+  pincode: string;
+  timeZone?: string;
+  latitude?: number;
+  longitude?: number;
+  gstIn?: string;
+  referralCode?: string;
+}
+
+export interface SignupCompleteResponse {
+  success: boolean;
+  message: string;
+  /** The token was already used and the account exists: send the person to the login page. */
+  alreadyCreated: boolean;
+  /** The token is missing, wrong or expired: send the person back to verify the number again. */
+  tokenInvalid: boolean;
+  userId?: string | null;
+  accessToken?: string | null;
+  hospitalId?: string | null;
+  referralCodeApplied: boolean;
+  referralCodeMessage?: string | null;
+}
+
 export interface ForgotPasswordRequest {
   mobileNumber: string;
 }
@@ -134,6 +195,27 @@ export const authApi = {
     if (response?.success) clearDevOtp();
     return response;
   },
+
+  // New sign-up: send a code to a number that has no account yet.
+  signupSendOtp: async (data: SendOTPRequest): Promise<SignupSendOtpResponse> => {
+    const response = await apiClient.post<SignupSendOtpResponse>(API_ENDPOINTS.AUTH.SIGNUP_SEND_OTP, data);
+    // A tester number on the Dev server gets its code back here; the code-entry screen shows it (devOtp.ts).
+    rememberDevOtp(data.mobileNumber, response?.devCode);
+    return response;
+  },
+
+  // New sign-up: check the code. A right code returns the signup token.
+  signupVerifyOtp: async (data: VerifyOTPRequest): Promise<SignupVerifyOtpResponse> => {
+    const response = await apiClient.post<SignupVerifyOtpResponse>(API_ENDPOINTS.AUTH.SIGNUP_VERIFY_OTP, data);
+    if (response?.success) clearDevOtp();
+    return response;
+  },
+
+  // New sign-up: create the account, role, password and clinic together (all or nothing).
+  signupComplete: (data: SignupCompleteRequest): Promise<SignupCompleteResponse> => {
+    return apiClient.post(API_ENDPOINTS.AUTH.SIGNUP_COMPLETE, data);
+  },
+
     // Set password (for registration)
   setPassword: (data: SetPasswordRequest): Promise<SetPasswordResponse> => {
     return apiClient.patch(API_ENDPOINTS.AUTH.SET_PASSWORD, data);
