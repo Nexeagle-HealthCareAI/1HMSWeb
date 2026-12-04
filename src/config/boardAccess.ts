@@ -46,7 +46,9 @@ export type PermissionKey =
   | 'print_preview'
   | 'health_wiki'
   | 'hr.manage_employees'
-  | 'hr.view_dashboard';
+  | 'hr.view_dashboard'
+  | 'hr.manage_payroll'
+  | 'hr.manage_leaves';
 
 export interface BoardAccessRule {
   id: string;
