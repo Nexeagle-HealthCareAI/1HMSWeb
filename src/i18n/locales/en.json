@@ -2362,6 +2362,9 @@
     "search": {
       "title": "Search Existing Patient",
       "placeholder": "Search by name, patient ID, or mobile number",
+      "unifiedPlaceholder": "Search existing patient by Phone, Name, UHID, or ABHA...",
+      "unifiedPlaceholderShort": "Phone, Name, UHID or ABHA",
+      "unifiedPlaceholderTiny": "Search patient",
       "help": "Matches name, patient ID, mobile, Aadhaar, or ABHA ID — type at least 2 characters",
       "searching": "Searching...",
       "submit": "Search Patient",
@@ -2374,6 +2377,8 @@
       "namePlaceholder": "Enter patient name",
       "phone": "Phone Number",
       "phonePlaceholder": "Enter 10-digit mobile number",
+      "phonePlaceholderShort": "10-digit number",
+      "guardianPlaceholderShort": "Name (optional)",
       "age": "Age",
       "agePlaceholder": "Age",
       "gender": "Gender",
@@ -2390,6 +2395,7 @@
       "addressPlaceholder": "Enter full address",
       "city": "City",
       "cityPlaceholder": "Enter city",
+      "cityPlaceholderShort": "City",
       "pincode": "Pincode",
       "pincodePlaceholder": "6-digit pincode"
     },
@@ -2484,6 +2490,11 @@
       "gstinInvalid": "Please enter a valid GSTIN",
       "panInvalid": "Please enter a valid PAN",
       "paymentModeRequired": "Payment mode is required when paid"
+    },
+    "moreDetails": {
+      "title": "More details (optional)",
+      "hint": "Blood group, alternate mobile, email, emergency contact",
+      "filled": "{{count}} filled"
     }
   },
   "rescheduleDialog": {

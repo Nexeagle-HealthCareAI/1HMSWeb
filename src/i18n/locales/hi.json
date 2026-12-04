@@ -2383,6 +2383,9 @@
     "search": {
       "title": "मौजूदा मरीज़ खोजें",
       "placeholder": "नाम, मरीज़ आईडी, या मोबाइल नंबर से खोजें",
+      "unifiedPlaceholder": "फ़ोन, नाम, UHID या ABHA से मौजूदा मरीज़ खोजें...",
+      "unifiedPlaceholderShort": "फ़ोन, नाम, UHID या ABHA",
+      "unifiedPlaceholderTiny": "मरीज़ खोजें",
       "help": "नाम, मरीज़ आईडी, मोबाइल, आधार, या ABHA आईडी से मेल खाता है — कम से कम 2 अक्षर दर्ज करें",
       "searching": "खोज हो रही है...",
       "submit": "मरीज़ खोजें",
@@ -2395,6 +2398,8 @@
       "namePlaceholder": "मरीज़ का नाम दर्ज करें",
       "phone": "फोन नंबर",
       "phonePlaceholder": "10 अंकों का मोबाइल नंबर दर्ज करें",
+      "phonePlaceholderShort": "10 अंकों का नंबर",
+      "guardianPlaceholderShort": "नाम (वैकल्पिक)",
       "age": "आयु",
       "agePlaceholder": "आयु",
       "gender": "लिंग",
@@ -2411,6 +2416,7 @@
       "addressPlaceholder": "पूरा पता दर्ज करें",
       "city": "शहर",
       "cityPlaceholder": "शहर दर्ज करें",
+      "cityPlaceholderShort": "शहर",
       "pincode": "पिनकोड",
       "pincodePlaceholder": "6 अंकों का पिनकोड"
     },
@@ -2505,6 +2511,11 @@
       "paymentModeRequired": "भुगतान होने पर भुगतान मोड आवश्यक है",
       "gstinInvalid": "कृपया वैध GSTIN दर्ज करें",
       "panInvalid": "कृपया वैध PAN दर्ज करें"
+    },
+    "moreDetails": {
+      "title": "अधिक जानकारी (वैकल्पिक)",
+      "hint": "ब्लड ग्रुप, वैकल्पिक मोबाइल, ईमेल, आपातकालीन संपर्क",
+      "filled": "{{count}} भरे हैं"
     }
   },
   "rescheduleDialog": {

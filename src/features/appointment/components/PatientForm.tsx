@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { LocationTypeahead } from './LocationTypeahead';
+import { PatientMoreDetails } from './PatientMoreDetails';
 import { useTranslation } from 'react-i18next';
 import { User, Phone, Calendar, Clock, MapPin, DollarSign, CreditCard, Search, Loader2, X, CheckCircle2, AlertTriangle, Pencil, ArrowLeft, Lock } from 'lucide-react';
 import { AbhaStrip, type AbhaVerified } from '@/features/abdm/components/AbhaStrip';
@@ -79,8 +80,6 @@ type PatientFormState = {
   abhaId: string;
 };
 
-const BLOOD_GROUPS = ['A+', 'A-', 'B+', 'B-', 'O+', 'O-', 'AB+', 'AB-', 'Unknown'];
-const EMERGENCY_RELATIONS = ['Spouse', 'Parent', 'Child', 'Sibling', 'Relative', 'Friend', 'Guardian', 'Other'];
 
 const PHONE_REGEX = /^\d{10}$/;
 const RELATION_OPTIONS = ['C/O', 'S/O', 'D/O', 'W/O', 'H/O', 'G/O', 'F/O', 'M/O'];
@@ -206,6 +205,34 @@ export const PatientForm: React.FC<PatientFormProps> = ({
   const [searchTerm, setSearchTerm] = useState('');
   const [showSearchResults, setShowSearchResults] = useState(false);
   const [isSearching, setIsSearching] = useState(false);
+  // Search placeholder: the longest wording that fits the box, so it is never cut off, at any width or language.
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const [placeholderIndex, setPlaceholderIndex] = useState(0);
+  const placeholderChoices = useMemo(() => [
+    t('patientForm.search.unifiedPlaceholder'),
+    t('patientForm.search.unifiedPlaceholderShort'),
+    t('patientForm.search.unifiedPlaceholderTiny'),
+  ], [t]);
+  useEffect(() => {
+    const el = searchInputRef.current;
+    if (!el) return;
+    const fit = () => {
+      try {
+        const ctx = document.createElement('canvas').getContext('2d');
+        const cs = getComputedStyle(el);
+        const room = el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+        if (!ctx || !(room > 0)) return;
+        ctx.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+        const i = placeholderChoices.findIndex(c => ctx.measureText(c).width <= room);
+        setPlaceholderIndex(i === -1 ? placeholderChoices.length - 1 : i);
+      } catch { /* no canvas (tests): keep the full wording */ }
+    };
+    fit();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(fit);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [formData.patientId, placeholderChoices]);
   const searchContainerRef = useRef<HTMLDivElement>(null);
   // True while City was filled by picking a block and has not been typed over by hand.
   const cityFromBlockRef = useRef(false);
@@ -773,6 +800,103 @@ export const PatientForm: React.FC<PatientFormProps> = ({
     }
   };
 
+  // Existing-patient search. It sits on the left of the Patient Search & ABHA strip on every booking screen.
+  const patientSearch = (
+    <div className="relative" ref={searchContainerRef}>
+      {formData.patientId ? (
+        <div className="flex items-center justify-between gap-2 h-10 px-3 rounded-xl border border-emerald-300 bg-emerald-50/90 dark:bg-emerald-950/30 dark:border-emerald-700 shadow-sm">
+          <div className="flex items-center gap-1.5 min-w-0 text-emerald-800 dark:text-emerald-300">
+            <CheckCircle2 className="h-4 w-4 shrink-0" />
+            <span className="font-semibold text-sm truncate">{doctorDateTile ? t('bookingPopup.existingPatient', { defaultValue: 'Existing patient' }) : formData.name}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              cityFromBlockRef.current = false;
+              setCityHint(null);
+              setFormData(createInitialFormState());
+              setSearchResults([]);
+              setShowSearchResults(false);
+            }}
+            className="text-emerald-700 hover:text-emerald-900 dark:text-emerald-400 shrink-0 text-xs font-semibold underline underline-offset-2"
+          >
+            {doctorDateTile ? t('bookingPopup.clear', { defaultValue: 'Clear' }) : 'Change'}
+          </button>
+        </div>
+      ) : (
+        <>
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-brand-400 pointer-events-none" />
+            <Input
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              onFocus={() => { if (searchResults.length > 0) setShowSearchResults(true); }}
+              onBlur={() => setTimeout(() => setShowSearchResults(false), 200)}
+              ref={searchInputRef}
+              placeholder={placeholderChoices[placeholderIndex]}
+              autoComplete="off"
+              className={`h-10 pl-9 ${!isSearching ? 'pr-3' : 'pr-8'} text-sm rounded-xl border-brand-200/80 dark:border-brand-700 bg-white/90 dark:bg-brand-950/40 focus-visible:ring-brand-400 shadow-sm`}
+            />
+            {isSearching && <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 animate-spin text-brand-400" />}
+          </div>
+          {showSearchResults && searchResults.length > 0 && (
+            <div className="absolute z-50 left-0 right-0 mt-1 max-h-72 overflow-y-auto rounded-xl border bg-popover shadow-xl">
+              <div className={`sticky top-0 px-3 py-2 text-xs font-semibold text-muted-foreground bg-muted/50 border-b z-10 flex justify-between items-center ${!isLowBandwidthMode ? 'backdrop-blur-sm' : ''}`}>
+                <span>Matching patients</span>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setShowSearchResults(false);
+                  }}
+                  className="p-1 hover:bg-muted-foreground/10 rounded-full transition-colors"
+                  title="Close suggestions"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+              {searchResults.map((patient) => (
+                <button
+                  key={patient.patientId}
+                  type="button"
+                  className="w-full text-left px-3 py-2.5 text-sm hover:bg-accent border-b last:border-b-0 transition-colors"
+                  onClick={() => handlePatientSelect(patient)}
+                >
+                  <div className="font-semibold text-foreground flex items-center gap-2">
+                    {patient.fullName}
+                    <Badge variant="secondary" className="text-[10px] font-mono">{patient.patientId}</Badge>
+                  </div>
+                  <div className="text-muted-foreground text-xs mt-0.5 flex gap-2">
+                    <span className="flex items-center gap-1"><Phone className="h-3 w-3" /> {patient.mobile}</span>
+                    {patient.age ? <span>· {patient.age}{patient.sex ? patient.sex[0] : ''}</span> : null}
+                  </div>
+                </button>
+              ))}
+            </div>
+          )}
+          {showSearchResults && !isSearching && searchResults.length === 0 && searchTerm.trim().length >= 2 && (
+            <div className="absolute z-50 left-0 right-0 mt-1 rounded-xl border bg-popover shadow-xl px-3 py-2.5 text-xs text-muted-foreground">
+              No matching patient found — you can register them as new below.
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+
+  // ABHA strip: first thing staff see. Verified details fill and lock the fields below.
+  const abhaStrip = (
+    <AbhaStrip
+      hospitalId={hospitalId}
+      abhaId={formData.abhaId}
+      verified={abhaActive ? abhaVerified : null}
+      onVerified={handleAbhaVerified}
+      onClear={() => { setAbhaVerified(null); setFormData(prev => ({ ...prev, abhaId: '' })); }}
+      search={patientSearch}
+    />
+  );
+
   return (
     <Dialog open={true} onOpenChange={onCancel}>
       <DialogContent className={`w-full h-[100dvh] max-w-none max-h-none p-0 flex flex-col gap-0 rounded-none border-none shadow-none ${doctorDateTile ? 'sm:!top-8 sm:!right-8 sm:!bottom-24 sm:!left-8 lg:!bottom-8 lg:!left-24 sm:!w-auto sm:!h-auto sm:!max-h-none' : 'sm:w-[96vw] sm:max-w-[1600px] sm:h-[92vh] sm:max-h-[92vh]'} sm:rounded-2xl sm:border sm:border-border/60 sm:shadow-2xl overflow-hidden bg-background dark:bg-gray-900 !m-0 !top-0 !left-0 !translate-x-0 !translate-y-0 ${doctorDateTile ? '' : 'sm:!top-1/2 sm:!left-1/2 sm:!-translate-x-1/2 sm:!-translate-y-1/2'} data-[state=open]:sm:animate-in data-[state=closed]:sm:animate-out [&>button.absolute]:hidden`}>
@@ -827,139 +951,39 @@ export const PatientForm: React.FC<PatientFormProps> = ({
             </div>
           </div>
 
-          {/* Appointment Details (left) + Patient Search (top-right on desktop, stacked on mobile) */}
+          {/* Appointment Details. Patient Search now lives in the strip under the header. */}
           <div className="px-3 pb-3 pt-2 sm:p-0 sm:mt-3 flex flex-col lg:flex-row lg:items-start gap-2 lg:gap-3">
             <div className="overflow-x-auto pb-1 -mx-3 px-3 sm:mx-0 sm:px-0 no-scrollbar lg:flex-1 lg:min-w-0">
-              {doctorDateTile && (
-                <p className="text-xs font-medium text-muted-foreground mb-1">{t('bookingPopup.currentSelection', { defaultValue: 'Current selection' })}</p>
-              )}
-              <div className="inline-flex items-center gap-x-3 md:gap-x-4 text-xs md:text-sm bg-gray-50 dark:bg-gray-800/50 sm:bg-white/80 dark:sm:bg-brand-900/30 px-3 py-2 md:px-4 md:py-2.5 rounded-xl border border-gray-200/60 sm:border-brand-200/60 dark:border-gray-700 dark:sm:border-brand-700 shadow-sm whitespace-nowrap text-gray-800 sm:text-brand-800 dark:text-gray-200 dark:sm:text-brand-200">
+              <p className="text-xs font-medium text-muted-foreground mb-1">{t('bookingPopup.currentSelection', { defaultValue: 'Current selection' })}</p>
+              <div className="inline-flex max-sm:flex max-sm:flex-wrap max-sm:gap-y-1.5 items-center gap-x-3 max-[359px]:gap-x-2 max-[359px]:px-2 max-[359px]:text-[11px] md:gap-x-4 text-xs md:text-sm bg-gray-50 dark:bg-gray-800/50 sm:bg-white/80 dark:sm:bg-brand-900/30 px-3 py-2 md:px-4 md:py-2.5 rounded-xl border border-gray-200/60 sm:border-brand-200/60 dark:border-gray-700 dark:sm:border-brand-700 shadow-sm sm:whitespace-nowrap text-gray-800 sm:text-brand-800 dark:text-gray-200 dark:sm:text-brand-200">
                 <div className="flex items-center gap-1.5 md:gap-2">
                   <User className="h-4 w-4 md:h-4 md:w-4 text-brand-600 dark:text-brand-400" />
                   <span className="font-semibold">{doctor.name}</span>
                 </div>
-                <div className="h-4 md:h-5 w-px bg-gray-300 sm:bg-brand-300 dark:bg-gray-600 dark:sm:bg-brand-600" />
+                <div className="max-sm:hidden h-4 md:h-5 w-px bg-gray-300 sm:bg-brand-300 dark:bg-gray-600 dark:sm:bg-brand-600" />
                 <div className="flex items-center gap-1.5 md:gap-2">
                   <Calendar className="h-4 w-4 md:h-4 md:w-4 text-brand-600 dark:text-brand-400" />
                   <span className="font-semibold">{dateFormatter.format(new Date(selectedSlot.date))}</span>
                 </div>
-                <div className="h-4 md:h-5 w-px bg-gray-300 sm:bg-brand-300 dark:bg-gray-600 dark:sm:bg-brand-600" />
+                <div className="max-sm:hidden h-4 md:h-5 w-px bg-gray-300 sm:bg-brand-300 dark:bg-gray-600 dark:sm:bg-brand-600" />
                 <div className="flex items-center gap-1.5 md:gap-2">
                   <Clock className="h-4 w-4 md:h-4 md:w-4 text-brand-600 dark:text-brand-400" />
                   <span className="font-semibold">{selectedSlot.time ? formatTime(selectedSlot.time) : '—'}</span>
                 </div>
-                {!doctorDateTile && (
-                  <>
-                    <div className="h-4 md:h-5 w-px bg-gray-300 sm:bg-brand-300 dark:bg-gray-600 dark:sm:bg-brand-600" />
-                    <div className="flex items-center gap-1.5 md:gap-2">
-                      <span className="text-sm">⏱️</span>
-                      <span className="font-semibold">{t('patientForm.appointmentDetails.duration', { minutes: selectedSlot.slotDurationInMinutes || 10 })}</span>
-                    </div>
-                  </>
-                )}
               </div>
             </div>
 
-            <div className="relative lg:w-[360px] lg:shrink-0" ref={searchContainerRef}>
-              {formData.patientId ? (
-                <div className="flex items-center justify-between gap-2 h-10 px-3 rounded-xl border border-emerald-300 bg-emerald-50/90 dark:bg-emerald-950/30 dark:border-emerald-700 shadow-sm">
-                  <div className="flex items-center gap-1.5 min-w-0 text-emerald-800 dark:text-emerald-300">
-                    <CheckCircle2 className="h-4 w-4 shrink-0" />
-                    <span className="font-semibold text-sm truncate">{doctorDateTile ? t('bookingPopup.existingPatient', { defaultValue: 'Existing patient' }) : formData.name}</span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      cityFromBlockRef.current = false;
-                      setCityHint(null);
-                      setFormData(createInitialFormState());
-                      setSearchResults([]);
-                      setShowSearchResults(false);
-                    }}
-                    className="text-emerald-700 hover:text-emerald-900 dark:text-emerald-400 shrink-0 text-xs font-semibold underline underline-offset-2"
-                  >
-                    {doctorDateTile ? t('bookingPopup.clear', { defaultValue: 'Clear' }) : 'Change'}
-                  </button>
-                </div>
-              ) : (
-                <>
-                  <div className="relative">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-brand-400 pointer-events-none" />
-                    <Input
-                      value={searchTerm}
-                      onChange={(e) => setSearchTerm(e.target.value)}
-                      onFocus={() => { if (searchResults.length > 0) setShowSearchResults(true); }}
-                      onBlur={() => setTimeout(() => setShowSearchResults(false), 200)}
-                      placeholder={t('patientForm.search.placeholder')}
-                      autoComplete="off"
-                      className="h-10 pl-9 pr-8 text-sm rounded-xl border-brand-200/80 dark:border-brand-700 bg-white/90 dark:bg-brand-950/40 focus-visible:ring-brand-400 shadow-sm"
-                    />
-                    {isSearching && <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 animate-spin text-brand-400" />}
-                  </div>
-                  {showSearchResults && searchResults.length > 0 && (
-                    <div className="absolute z-50 left-0 right-0 mt-1 max-h-72 overflow-y-auto rounded-xl border bg-popover shadow-xl">
-                      <div className={`sticky top-0 px-3 py-2 text-xs font-semibold text-muted-foreground bg-muted/50 border-b z-10 flex justify-between items-center ${!isLowBandwidthMode ? 'backdrop-blur-sm' : ''}`}>
-                        <span>Matching patients</span>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.preventDefault();
-                            e.stopPropagation();
-                            setShowSearchResults(false);
-                          }}
-                          className="p-1 hover:bg-muted-foreground/10 rounded-full transition-colors"
-                          title="Close suggestions"
-                        >
-                          <X className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                      {searchResults.map((patient) => (
-                        <button
-                          key={patient.patientId}
-                          type="button"
-                          className="w-full text-left px-3 py-2.5 text-sm hover:bg-accent border-b last:border-b-0 transition-colors"
-                          onClick={() => handlePatientSelect(patient)}
-                        >
-                          <div className="font-semibold text-foreground flex items-center gap-2">
-                            {patient.fullName}
-                            <Badge variant="secondary" className="text-[10px] font-mono">{patient.patientId}</Badge>
-                          </div>
-                          <div className="text-muted-foreground text-xs mt-0.5 flex gap-2">
-                            <span className="flex items-center gap-1"><Phone className="h-3 w-3" /> {patient.mobile}</span>
-                            {patient.age ? <span>· {patient.age}{patient.sex ? patient.sex[0] : ''}</span> : null}
-                          </div>
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                  {showSearchResults && !isSearching && searchResults.length === 0 && searchTerm.trim().length >= 2 && (
-                    <div className="absolute z-50 left-0 right-0 mt-1 rounded-xl border bg-popover shadow-xl px-3 py-2.5 text-xs text-muted-foreground">
-                      No matching patient found — you can register them as new below.
-                    </div>
-                  )}
-                </>
-              )}
-            </div>
           </div>
         </DialogHeader>
 
         {/* Scrollable Form Content */}
         <ScrollArea className="flex-1 min-h-0 px-4 md:px-6 py-3 bg-slate-50/60 dark:bg-transparent">
           <div className="grid grid-cols-1 gap-4 md:gap-5 pb-3">
+          {/* Search and ABHA strip. Kept outside the form so Enter in the search never books. */}
+          {abhaStrip}
           {/* Main Form */}
           <div className="w-full">
             <form id="patient-form" onSubmit={handleSubmit} className={doctorDateTile ? 'flex flex-wrap items-start gap-4' : 'grid grid-cols-1 xl:grid-cols-12 gap-4 md:gap-5 items-start'}>
-              {/* ABHA strip: first thing staff see. Verified details fill and lock the fields below. */}
-              <div className={doctorDateTile ? 'basis-full w-full' : 'contents'}>
-                <AbhaStrip
-                  hospitalId={hospitalId}
-                  abhaId={formData.abhaId}
-                  verified={abhaActive ? abhaVerified : null}
-                  onVerified={handleAbhaVerified}
-                  onClear={() => { setAbhaVerified(null); setFormData(prev => ({ ...prev, abhaId: '' })); }}
-                />
-              </div>
-
               {/* Duplicate-patient warning (new patient only) */}
               {!formData.patientId && dupMatches.length > 0 && !dupDismissed && (() => {
                 const abhaVerified = dupMatches.some(m => m.confidence === 'ABHA_VERIFIED');
@@ -1081,7 +1105,7 @@ export const PatientForm: React.FC<PatientFormProps> = ({
                         id="guardianName"
                         value={formData.guardianName}
                         onChange={(e) => setFormData(prev => ({ ...prev, guardianName: e.target.value }))}
-                        placeholder="Guardian / relative name (optional)"
+                        placeholder={t('patientForm.personal.guardianPlaceholderShort', { defaultValue: 'Name (optional)' })}
                         className="flex-1 min-w-0 h-full border-0 focus-visible:ring-0 focus-visible:ring-offset-0 rounded-none rounded-r-md bg-transparent px-3 text-sm"
                       />
                     </div>
@@ -1287,8 +1311,8 @@ export const PatientForm: React.FC<PatientFormProps> = ({
                     )}
                   </div>
 
-                  <div className={doctorDateTile ? 'md:col-span-2 flex flex-wrap gap-3 md:gap-4' : 'md:col-span-2 flex flex-col md:flex-row gap-3 md:gap-4'}>
-                    <div className={doctorDateTile ? 'flex-[1_1_170px] min-w-0' : 'flex-[0.8]'}>
+                  <div className="md:col-span-2 flex flex-wrap gap-3 md:gap-4">
+                    <div className="flex-[1_1_170px] min-w-0">
                       <Label htmlFor="phone" className="text-sm md:text-base font-medium">
                         {t('patientForm.personal.phone')} <span className="text-red-500">*</span>
                       </Label>
@@ -1296,7 +1320,7 @@ export const PatientForm: React.FC<PatientFormProps> = ({
                         id="phone"
                         value={formData.phone}
                         onChange={handlePhoneChange}
-                        placeholder={t('patientForm.personal.phonePlaceholder')}
+                        placeholder={t('patientForm.personal.phonePlaceholderShort')}
                         className={`h-10 text-sm md:text-base mt-1.5 ${reqClass(formData.phone, !!errors.phone)}`}
                       />
                       {errors.phone && (
@@ -1304,7 +1328,7 @@ export const PatientForm: React.FC<PatientFormProps> = ({
                       )}
                     </div>
 
-                    <div className={doctorDateTile ? 'flex-[1_1_200px] min-w-0' : 'flex-[1.2]'}>
+                    <div className="flex-[1_1_200px] min-w-0">
                       <Label htmlFor="age" className="text-sm md:text-base font-medium">
                         {t('patientForm.personal.age')} <span className="text-red-500">*</span>
                       </Label>
@@ -1344,7 +1368,7 @@ export const PatientForm: React.FC<PatientFormProps> = ({
                       )}
                     </div>
 
-                    <div className={doctorDateTile ? 'basis-full' : 'flex-1'}>
+                    <div className="basis-full">
                       <Label className="text-sm md:text-base font-medium">
                         {t('patientForm.personal.gender')} <span className="text-red-500">*</span>
                       </Label>
@@ -1369,28 +1393,11 @@ export const PatientForm: React.FC<PatientFormProps> = ({
                   </div>
                 </div>
 
-                {/* Additional details (optional) */}
-                {!doctorDateTile && (
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-3 md:gap-4 mt-3">
-                  <div>
-                    <Label className="text-sm md:text-base font-medium">Blood Group</Label>
-                    <Select value={formData.bloodGroup} onValueChange={(v) => setFormData(prev => ({ ...prev, bloodGroup: v }))}>
-                      <SelectTrigger className="h-10 text-sm md:text-base mt-1.5"><SelectValue placeholder="Select blood group" /></SelectTrigger>
-                      <SelectContent>
-                        {BLOOD_GROUPS.map(g => <SelectItem key={g} value={g}>{g}</SelectItem>)}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div>
-                    <Label htmlFor="altMobile" className="text-sm md:text-base font-medium">Alternate Mobile</Label>
-                    <Input id="altMobile" value={formData.alternateMobile} onChange={(e) => setFormData(prev => ({ ...prev, alternateMobile: e.target.value.replace(/\D/g, '').slice(0, 10) }))} placeholder="Optional" className="h-10 text-sm md:text-base mt-1.5" />
-                  </div>
-                  <div>
-                    <Label htmlFor="email" className="text-sm md:text-base font-medium">Email</Label>
-                    <Input id="email" type="email" value={formData.email} onChange={(e) => setFormData(prev => ({ ...prev, email: e.target.value }))} placeholder="Optional" className="h-10 text-sm md:text-base mt-1.5" />
-                  </div>
-                </div>
-                )}
+                {/* More details (optional): the same block, in the same place, on all three screens */}
+                <PatientMoreDetails
+                  values={formData}
+                  onChange={(patch) => setFormData(prev => ({ ...prev, ...patch }))}
+                />
               </Card>
 
               {/* Right column in the pop-up: Address, then Consultation & Payment under it */}
@@ -1422,38 +1429,29 @@ export const PatientForm: React.FC<PatientFormProps> = ({
                       <Label htmlFor="block" className="text-sm md:text-base font-medium">
                         Block / Locality <span className="text-xs text-muted-foreground font-normal">(Optional)</span>
                       </Label>
-                      {doctorDateTile ? (
-                        <LocationTypeahead
-                          id="block"
-                          kind="block"
-                          value={formData.block}
-                          onChange={(v) => {
-                            // Hint belongs to the picked block: drop it once the block text is edited or cleared.
-                            setCityHint(h => (h && h.block === v ? h : null));
-                            setFormData(prev => ({ ...prev, block: v }));
-                          }}
-                          onPickBlock={(p) => {
-                            // Auto mode: City follows the block while it is empty or was filled by a block pick.
-                            const follow = !formData.city || cityFromBlockRef.current;
-                            if (follow && p.city) cityFromBlockRef.current = true;
-                            // Existing patient with a different saved City: keep it, but offer a one-click update.
-                            const differs = !!formData.patientId && !follow && !!p.city
-                              && p.city.trim().toLowerCase() !== (formData.city || '').trim().toLowerCase();
-                            setCityHint(differs ? { current: formData.city, suggest: p.city, block: p.block } : null);
-                            setFormData(prev => ({ ...prev, block: p.block, city: follow && p.city ? p.city : prev.city }));
-                          }}
-                          placeholder="Type 2 letters, e.g. Bha"
-                          className="h-10 text-sm md:text-base mt-1.5"
-                        />
-                      ) : (
-                      <Input
+                      {/* Same typeahead on the pop-up, Edit and the ABHA-initiated page */}
+                      <LocationTypeahead
                         id="block"
+                        kind="block"
                         value={formData.block}
-                        onChange={(e) => setFormData(prev => ({ ...prev, block: e.target.value }))}
-                        placeholder="Block, street or landmark"
+                        onChange={(v) => {
+                          // Hint belongs to the picked block: drop it once the block text is edited or cleared.
+                          setCityHint(h => (h && h.block === v ? h : null));
+                          setFormData(prev => ({ ...prev, block: v }));
+                        }}
+                        onPickBlock={(p) => {
+                          // Auto mode: City follows the block while it is empty or was filled by a block pick.
+                          const follow = !formData.city || cityFromBlockRef.current;
+                          if (follow && p.city) cityFromBlockRef.current = true;
+                          // Existing patient with a different saved City: keep it, but offer a one-click update.
+                          const differs = !!formData.patientId && !follow && !!p.city
+                            && p.city.trim().toLowerCase() !== (formData.city || '').trim().toLowerCase();
+                          setCityHint(differs ? { current: formData.city, suggest: p.city, block: p.block } : null);
+                          setFormData(prev => ({ ...prev, block: p.block, city: follow && p.city ? p.city : prev.city }));
+                        }}
+                        placeholder="Type 2 letters, e.g. Bha"
                         className="h-10 text-sm md:text-base mt-1.5"
                       />
-                      )}
                     </div>
 
                     <div className="grid grid-cols-2 gap-3 md:gap-4">
@@ -1461,24 +1459,14 @@ export const PatientForm: React.FC<PatientFormProps> = ({
                         <Label htmlFor="city" className="text-sm md:text-base font-medium">
                           {t('patientForm.address.city')}
                         </Label>
-                        {doctorDateTile ? (
                         <LocationTypeahead
                           id="city"
                           kind="city"
                           value={formData.city}
                           onChange={(v) => { cityFromBlockRef.current = false; setCityHint(null); setFormData(prev => ({ ...prev, city: v })); }}
-                          placeholder={t('patientForm.address.cityPlaceholder')}
+                          placeholder={t('patientForm.address.cityPlaceholderShort')}
                           className={`h-10 text-sm md:text-base mt-1.5 ${errors.city ? "border-red-500" : ""} ${formData.patientId ? "bg-brand-50" : ""}`}
                         />
-                        ) : (
-                        <Input
-                          id="city"
-                          value={formData.city}
-                          onChange={(e) => setFormData(prev => ({ ...prev, city: e.target.value }))}
-                          placeholder={t('patientForm.address.cityPlaceholder')}
-                          className={`h-10 text-sm md:text-base mt-1.5 ${errors.city ? "border-red-500" : ""} ${formData.patientId ? "bg-brand-50" : ""}`}
-                        />
-                        )}
                         {errors.city && (
                           <p className="text-red-500 text-xs md:text-sm mt-1">{t(errors.city)}</p>
                         )}
@@ -1532,39 +1520,8 @@ export const PatientForm: React.FC<PatientFormProps> = ({
                   </div>
                 </Card>
 
-              {/* Emergency Contact + Consultation & Payment column */}
+              {/* Consultation & Payment column (Emergency Contact now lives in "More details") */}
               <div className={doctorDateTile ? 'w-full grid grid-cols-1 gap-4 items-start empty:hidden' : 'xl:col-span-3 flex flex-col gap-4 md:gap-5'}>
-                {/* Emergency Contact (optional) */}
-                {!doctorDateTile && (
-                <Card className="p-4 md:p-5 rounded-2xl border border-border/60 shadow-sm hover:shadow-md transition-shadow">
-                  <h3 className="font-bold text-base md:text-lg text-foreground mb-3 md:mb-4 flex items-center gap-2">
-                    <Phone className="h-4 w-4 md:h-5 md:w-5 text-rose-500" />
-                    Emergency Contact <span className="text-xs font-normal text-muted-foreground">(Optional)</span>
-                  </h3>
-                  <div className="space-y-3 md:space-y-4">
-                    <div>
-                      <Label htmlFor="ecName" className="text-sm md:text-base font-medium">Contact Name</Label>
-                      <Input id="ecName" value={formData.emergencyContactName} onChange={(e) => setFormData(prev => ({ ...prev, emergencyContactName: e.target.value }))} placeholder="e.g. spouse / parent name" className="h-10 text-sm md:text-base mt-1.5" />
-                    </div>
-                    <div className="grid grid-cols-2 gap-3 md:gap-4">
-                      <div>
-                        <Label className="text-sm md:text-base font-medium">Relation</Label>
-                        <Select value={formData.emergencyContactRelation} onValueChange={(v) => setFormData(prev => ({ ...prev, emergencyContactRelation: v }))}>
-                          <SelectTrigger className="h-10 text-sm md:text-base mt-1.5"><SelectValue placeholder="Select" /></SelectTrigger>
-                          <SelectContent>
-                            {EMERGENCY_RELATIONS.map(r => <SelectItem key={r} value={r}>{r}</SelectItem>)}
-                          </SelectContent>
-                        </Select>
-                      </div>
-                      <div>
-                        <Label htmlFor="ecPhone" className="text-sm md:text-base font-medium">Phone</Label>
-                        <Input id="ecPhone" value={formData.emergencyContactPhone} onChange={(e) => setFormData(prev => ({ ...prev, emergencyContactPhone: e.target.value.replace(/\D/g, '').slice(0, 10) }))} placeholder="Optional" className="h-10 text-sm md:text-base mt-1.5" />
-                      </div>
-                    </div>
-                  </div>
-                </Card>
-                )}
-
                 {/* Consultation & Payment — shown when there is consult history or a fee to collect */}
                 {(timeline || showConsult) && (
                 <Card className="p-4 md:p-5 rounded-2xl border border-border/60 shadow-sm hover:shadow-md transition-shadow">
@@ -1589,7 +1546,7 @@ export const PatientForm: React.FC<PatientFormProps> = ({
                                 </span>
                               ) : t('patientForm.timeline.never', { defaultValue: 'Never' })}
                             </span>
-                            <span className="text-muted-foreground">{doctorDateTile ? t('patientForm.timeline.freeSinceShort', { defaultValue: 'Free follow-ups' }) : t('patientForm.timeline.freeSince', { defaultValue: 'Free follow-ups since' })}</span>
+                            <span className="text-muted-foreground">{t('patientForm.timeline.freeSinceShort', { defaultValue: 'Free follow-ups' })}</span>
                             <span className="text-right font-medium">{timeline.freeFollowUpCount}</span>
                             {!timeline.neverExpires && timeline.validUptoDate && (
                               <>

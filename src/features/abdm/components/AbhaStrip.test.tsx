@@ -82,3 +82,48 @@ describe('AbhaStrip', () => {
     await waitFor(() => expect(screen.getByText(/from the patient record/)).toBeInTheDocument());
   });
 });
+
+// The Book Appointment pop-up passes its patient search in, which turns the banner into one strip.
+describe('AbhaStrip with patient search', () => {
+  beforeEach(() => { getProfileShares.mockReset(); getProfileShares.mockResolvedValue({ items: [scan] }); });
+
+  const search = <input aria-label="patient search" />;
+
+  it('shows the search beside the three ABHA actions', async () => {
+    render(<AbhaStrip hospitalId="h1" abhaId="" search={search} onVerified={vi.fn()} onClear={vi.fn()} />);
+    expect(screen.getByText('Patient Search & ABHA (Health ID)')).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'patient search' })).toBeInTheDocument();
+    expect(screen.getByText('OR')).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /Scan ABHA QR \(1\)/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Verify ABHA/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Create ABHA/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Counter scans/ })).toBeNull();
+  });
+
+  it('the new button names open the same scan list, verify and create flows', async () => {
+    const onVerified = vi.fn();
+    render(<AbhaStrip hospitalId="h1" abhaId="" search={search} onVerified={onVerified} onClear={vi.fn()} />);
+    fireEvent.click(await screen.findByRole('button', { name: /Scan ABHA QR \(1\)/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Asha Rao/ }));
+    expect(onVerified).toHaveBeenLastCalledWith(expect.objectContaining({ abhaNumber: '91-1111-2222-3333' }), 'scan');
+    fireEvent.click(screen.getByRole('button', { name: /Verify ABHA/ }));
+    fireEvent.click(screen.getByText('finish link'));
+    expect(onVerified).toHaveBeenLastCalledWith(expect.objectContaining({ abhaNumber: '91-0000-0000-0001' }), 'otp');
+    fireEvent.click(screen.getByRole('button', { name: /Create ABHA/ }));
+    fireEvent.click(screen.getByTestId('create-wizard'));
+    expect(onVerified).toHaveBeenLastCalledWith(expect.objectContaining({ abhaNumber: '91-0000-0000-0002' }), 'created');
+  });
+
+  it('keeps the same search input when an ABHA gets verified, and Change clears it', () => {
+    const onClear = vi.fn();
+    const { rerender } = render(<AbhaStrip hospitalId="h1" abhaId="" search={search} onVerified={vi.fn()} onClear={onClear} />);
+    const input = screen.getByRole('textbox', { name: 'patient search' });
+    rerender(<AbhaStrip hospitalId="h1" abhaId="91-1111-2222-3333" verified={{ abhaNumber: '91-1111-2222-3333', source: 'scan' }} search={search} onVerified={vi.fn()} onClear={onClear} />);
+    expect(screen.getByRole('textbox', { name: 'patient search' })).toBe(input);
+    expect(screen.getByText('ABHA verified')).toBeInTheDocument();
+    expect(screen.getByText(/shared by counter scan/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Verify ABHA/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Change' }));
+    expect(onClear).toHaveBeenCalled();
+  });
+});
