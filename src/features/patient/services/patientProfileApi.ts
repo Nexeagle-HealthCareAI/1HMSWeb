@@ -29,6 +29,7 @@ export interface PatientProfileData {
   alternateMobile?: string | null;
   guardianName?: string | null;
   guardianRelation?: string | null;
+  abhaId?: string | null;
 }
 
 export interface UpdatePatientProfileData {

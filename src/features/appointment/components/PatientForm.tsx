@@ -414,9 +414,20 @@ export const PatientForm: React.FC<PatientFormProps> = ({
           pincode: profile.pincode || prev.pincode,
           country: profile.country || prev.country,
           bloodGroup: profile.bloodGroup || prev.bloodGroup,
-          email: profile.email || prev.email,
           emergencyContactName: profile.emergencyContactName || prev.emergencyContactName,
           emergencyContactPhone: profile.emergencyContactPhone || prev.emergencyContactPhone,
+          emergencyContactRelation: profile.emergencyContactRelation || prev.emergencyContactRelation,
+          block: profile.block || prev.block,
+          alternateMobile: profile.alternateMobile || prev.alternateMobile,
+          abhaId: profile.abhaId || prev.abhaId,
+          // Appointment-level values win; the profile fills the gaps.
+          email: editAppointment.patientEmail || profile.email || prev.email,
+          guardianName: editAppointment.guardianName || profile.guardianName || prev.guardianName,
+          guardianRelation: editAppointment.guardianName
+            ? (editAppointment.guardianRelation || 'C/O')
+            : (profile.guardianName ? (profile.guardianRelation || 'C/O') : prev.guardianRelation),
+          insuranceId: editAppointment.insuranceId || profile.insuranceId || prev.insuranceId,
+          hasInsurance: !!(editAppointment.insuranceId || profile.insuranceId) || prev.hasInsurance,
         }));
       })
       .catch(() => { /* non-fatal — core fields already seeded from editAppointment */ });
