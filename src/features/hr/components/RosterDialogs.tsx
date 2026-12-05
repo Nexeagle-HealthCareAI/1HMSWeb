@@ -3,6 +3,7 @@
 // (z-[60]) never covers their buttons.
 
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { toast } from 'sonner';
 import { addDays, format, startOfWeek } from 'date-fns';
 import { X, AlertTriangle, Trash2, Plus, Pencil } from 'lucide-react';
@@ -14,7 +15,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useAssignRoster, useRemoveRoster, useSaveShift, useHospitalShifts } from '../hrApi';
 import type { HrDutyRoster, HrEmployee, HrHospitalShift } from '../types';
 
-export const Overlay: React.FC<{ title: string; onClose: () => void; children: React.ReactNode; footer?: React.ReactNode; wide?: boolean }> = ({ title, onClose, children, footer, wide }) => (
+// Portalled to <body>: inside the page it shares the page's stacking layer, and the mobile bottom
+// bar (z-[60], outside that layer) is drawn over it whatever its own z-index.
+export const Overlay: React.FC<{ title: string; onClose: () => void; children: React.ReactNode; footer?: React.ReactNode; wide?: boolean }> = ({ title, onClose, children, footer, wide }) => createPortal(
   <div className="fixed inset-0 z-[70] bg-black/40 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4" onClick={onClose}>
     <div
       className={`relative z-[71] w-full ${wide ? 'sm:max-w-2xl' : 'sm:max-w-md'} max-h-[92vh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-white dark:bg-gray-950 shadow-2xl border border-gray-200 dark:border-gray-800`}
@@ -29,7 +32,8 @@ export const Overlay: React.FC<{ title: string; onClose: () => void; children: R
       <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">{children}</div>
       {footer && <div className="px-5 py-3 border-t border-gray-100 dark:border-gray-800 flex gap-2">{footer}</div>}
     </div>
-  </div>
+  </div>,
+  document.body
 );
 
 const fmtTime = (s: HrHospitalShift) => `${s.startTime}–${s.endTime}${s.endTime <= s.startTime ? ' (overnight)' : ''}`;
