@@ -29,6 +29,7 @@ import { EmploymentTypeBadge, TrackBadge, SeverityBadge } from './ShiftBadge';
 import { ConsultantFeeConfigForm } from './ConsultantFeeConfigForm';
 import { useConsultantFeeConfig, useHrEmployee } from '../hrApi';
 import { EditProfileForm, SalaryForm, CredentialForm, VaccinationForm, NeedleStickForm } from './StaffRecordForms';
+import { StaffPhoto, StaffDocuments } from './StaffFiles';
 import type { HrEmployee, HrEmployeeCredential } from '../types';
 import { format, differenceInDays, parseISO } from 'date-fns';
 
@@ -39,7 +40,7 @@ interface EmployeeDrawerProps {
   onClose: () => void;
 }
 
-type Tab = 'profile' | 'credentials' | 'payroll' | 'health';
+type Tab = 'profile' | 'credentials' | 'payroll' | 'health' | 'documents';
 
 const AVATAR_COLORS = [
   'from-emerald-400 to-teal-500',
@@ -113,6 +114,8 @@ export const EmployeeDrawer: React.FC<EmployeeDrawerProps> = ({ employee: listEm
     { id: 'credentials', label: 'Credentials', icon: <Shield className="h-3.5 w-3.5" /> },
     { id: 'payroll', label: 'Payroll', icon: <IndianRupee className="h-3.5 w-3.5" /> },
     { id: 'health', label: 'Health', icon: <Activity className="h-3.5 w-3.5" /> },
+    // Documents are only sent to people who manage staff records.
+    ...(employee.documentsShown ? [{ id: 'documents' as Tab, label: 'Documents', icon: <FileText className="h-3.5 w-3.5" /> }] : []),
   ];
 
   return (
@@ -148,9 +151,7 @@ export const EmployeeDrawer: React.FC<EmployeeDrawerProps> = ({ employee: listEm
               </button>
 
               <div className="flex items-center gap-4 relative z-10">
-                <div className="w-16 h-16 rounded-2xl bg-white/20 backdrop-blur-sm flex items-center justify-center text-white font-bold text-2xl shadow-lg border border-white/30">
-                  {initials}
-                </div>
+                <StaffPhoto employee={employee} hospitalId={hospitalId} initials={initials} canManage={!!employee.documentsShown} />
                 <div>
                   <h2 className="text-xl font-bold text-white">{employee.firstName} {employee.lastName}</h2>
                   <p className="text-white/80 text-sm mt-0.5">{employee.designation}</p>
@@ -164,12 +165,12 @@ export const EmployeeDrawer: React.FC<EmployeeDrawerProps> = ({ employee: listEm
             </div>
 
             {/* Tab navigation */}
-            <div className="flex border-b border-gray-200 dark:border-gray-800 px-4 bg-gray-50 dark:bg-gray-900/50">
+            <div className="flex overflow-x-auto border-b border-gray-200 dark:border-gray-800 px-4 bg-gray-50 dark:bg-gray-900/50">
               {tabs.map(tab => (
                 <button
                   key={tab.id}
                   onClick={() => { setActiveTab(tab.id); setEditing(null); }}
-                  className={`flex items-center gap-1.5 text-xs font-semibold px-3 py-3 border-b-2 transition-colors ${
+                  className={`flex shrink-0 items-center gap-1.5 text-xs font-semibold px-3 py-3 border-b-2 transition-colors ${
                     activeTab === tab.id
                       ? 'border-brand-500 text-brand-600 dark:text-brand-400'
                       : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300'
@@ -192,6 +193,8 @@ export const EmployeeDrawer: React.FC<EmployeeDrawerProps> = ({ employee: listEm
                   transition={{ duration: 0.2 }}
                   className="p-4 space-y-4"
                 >
+                  {activeTab === 'documents' && <StaffDocuments employee={employee} hospitalId={hospitalId} />}
+
                   {/* ── PROFILE TAB ── */}
                   {activeTab === 'profile' && editing?.kind === 'profile' && (
                     <EditProfileForm employee={employee} hospitalId={hospitalId} onDone={stopEditing} />

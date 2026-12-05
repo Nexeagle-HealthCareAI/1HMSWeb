@@ -38,7 +38,8 @@ export interface HrEmployee {
   firstName: string;
   lastName: string;
   gender: 'Male' | 'Female' | 'Other';
-  dob: string; // ISO date
+  /** ISO date, or '' when not given (optional). */
+  dob: string;
   bloodGroup?: string;
   contactNumber: string;
   email?: string;
@@ -66,6 +67,9 @@ export interface HrEmployee {
   credentials?: HrEmployeeCredential[];
   vaccinationRecords?: HrVaccinationRecord[];
   needleStickLogs?: HrNeedleStickLog[];
+  /** Only filled for people who manage staff records. */
+  documents?: HrEmployeeDocument[];
+  documentsShown?: boolean;
   salaryStructure?: HrSalaryStructure;
   /** A salary revision dated after today. */
   upcomingSalaryStructure?: HrSalaryStructure;
@@ -247,12 +251,27 @@ export interface HrSalaryStructure {
 
 // ─── Staff record writes (edit, salary, credentials, health) ─────────────────
 
+export type HrDocumentType =
+  | 'AADHAAR' | 'PAN_CARD' | 'APPOINTMENT_LETTER' | 'DEGREE' | 'REGISTRATION' | 'EXPERIENCE' | 'ID_PROOF' | 'OTHER';
+
+export interface HrEmployeeDocument {
+  id: string;
+  documentType: HrDocumentType;
+  title?: string;
+  fileName: string;
+  contentType?: string;
+  sizeBytes: number;
+  uploadedAt: string;
+  url?: string;
+}
+
 export interface UpdateHrEmployeeRequest {
   hospitalId: string;
   firstName: string;
   lastName: string;
   gender: string;
-  dateOfBirth: string;
+  /** Optional; null clears it. */
+  dateOfBirth?: string | null;
   bloodGroup?: string;
   contactNumber: string;
   email?: string;
@@ -486,14 +505,16 @@ export interface CreateHrEmployeeRequest {
   firstName: string;
   lastName: string;
   gender: string;
-  dateOfBirth: string; // 'yyyy-MM-dd'
+  /** 'yyyy-MM-dd'; optional. */
+  dateOfBirth?: string;
   contactNumber: string;
   email?: string;
   employmentType: EmploymentType;
   departmentId: string;
   designation: string;
   dateOfJoining: string; // 'yyyy-MM-dd'
-  panNumber: string;
+  /** Optional. */
+  panNumber?: string;
   payrollTrack: PayrollTrack;
   bankName?: string;
   bankAccountNumber?: string;
