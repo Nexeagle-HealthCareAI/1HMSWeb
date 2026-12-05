@@ -141,7 +141,8 @@ export const EmployeeDrawer: React.FC<EmployeeDrawerProps> = ({ employee: listEm
               <div className="absolute inset-0 opacity-20 bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-white via-transparent to-transparent" />
               <button
                 onClick={closeDrawer}
-                className="absolute top-3 right-3 p-2 rounded-xl bg-white/20 hover:bg-white/30 text-white transition-colors"
+                aria-label="Close"
+                className="absolute top-3 right-3 z-20 p-2 rounded-xl bg-white/20 hover:bg-white/30 text-white transition-colors"
               >
                 <X className="h-4 w-4" />
               </button>
