@@ -71,15 +71,42 @@ export default defineConfig(({ mode }) => {
         },
         workbox: {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
-          navigateFallback: '/index.html',
-          // Never serve the SPA shell for API/health calls.
-          navigateFallbackDenylist: [/^\/api/, /^\/health/, /^\/auth/, /^\/doctors/, /^\/prescription/, /^\/admin/],
+          // The page shell (index.html) is NOT precached. A precached shell kept serving the
+          // previous build until the new worker had downloaded every file, so staff saw the old
+          // version after a deploy. Navigations now go network-first (see runtimeCaching), which
+          // always loads the newest shell when online and falls back to the last one offline.
+          globIgnores: ['**/index.html'],
+          navigateFallback: null,
           cleanupOutdatedCaches: true,
           clientsClaim: true,
           skipWaiting: true,
           // Deliberately NOT caching API responses in the SW — PHI offline reads are served from the
           // encrypted IndexedDB Query cache, so plaintext PHI never lands in Cache Storage.
           runtimeCaching: [
+            {
+              // Page loads: newest shell when online, last good shell when offline.
+              // API, health and auth paths are never answered with the shell.
+              urlPattern: ({ request, url }) =>
+                request.mode === 'navigate' &&
+                !/^\/(api|health|auth|doctors|prescription|admin)(\/|$)/.test(url.pathname),
+              handler: 'NetworkFirst',
+              options: {
+                cacheName: 'app-shell',
+                networkTimeoutSeconds: 4,
+                cacheableResponse: { statuses: [200] },
+                expiration: { maxEntries: 10 },
+                plugins: [
+                  {
+                    // Any cached shell works for any route (single-page app).
+                    handlerDidError: async () => {
+                      const cache = await caches.open('app-shell');
+                      const keys = await cache.keys();
+                      return (keys.length && (await cache.match(keys[0]))) || Response.error();
+                    },
+                  },
+                ],
+              },
+            },
             {
               urlPattern: ({ request }) => request.destination === 'font',
               handler: 'CacheFirst',
