@@ -265,7 +265,44 @@ export function useDecideLeave() {
       unwrapMutationError(() => apiClient.put(`/api/v1/hr/leave-requests/${leaveId}/status`, { status, reason })),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['hr', 'leave-requests'] });
+      qc.invalidateQueries({ queryKey: ['hr', 'leave-balance'] });
+      qc.invalidateQueries({ queryKey: ['hr', 'kpi'] });
+      qc.invalidateQueries({ queryKey: ['hr', 'attendance'] });
     },
+  });
+}
+
+export interface ApplyLeaveRequest {
+  hospitalId: string;
+  hrEmployeeId: string;
+  leaveType: 'CASUAL' | 'SICK' | 'EARNED' | 'COMP_OFF' | 'MATERNITY' | 'CME';
+  startDate: string;
+  endDate: string;
+  isHalfDay: boolean;
+  reason: string;
+}
+
+export function useApplyLeave() {
+  const qc = useQueryClient();
+  return useMutation<{ success: boolean; message?: string; totalDays: number; balanceAfter?: number }, Error, ApplyLeaveRequest>({
+    mutationFn: body => unwrapMutationError(() => apiClient.post('/api/v1/hr/leave-requests', body)),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['hr', 'leave-requests'] });
+      qc.invalidateQueries({ queryKey: ['hr', 'kpi'] });
+    },
+  });
+}
+
+/** One staff member's leave balance for a year (the opening entitlement until a leave is approved). */
+export function useStaffLeaveBalance(employeeId: string, hospitalId: string, year: number) {
+  return useQuery<HrLeaveBalance | undefined>({
+    queryKey: [...HR_QUERY_KEYS.leaveBalance(employeeId), year],
+    queryFn: async () => {
+      const data = await apiClient.get<{ leaveBalance: HrLeaveBalance | null }>(
+        `/api/v1/hr/leave-balances?employeeId=${employeeId}&year=${year}&hospitalId=${hospitalId}`);
+      return data.leaveBalance || undefined;
+    },
+    enabled: !!employeeId && !!hospitalId,
   });
 }
 
@@ -316,8 +353,16 @@ export function useHospitalShifts(hospitalId: string) {
   return useQuery<HrHospitalShift[]>({
     queryKey: HR_QUERY_KEYS.shifts(hospitalId),
     queryFn: async () => {
-      const data = await apiClient.get<{ shifts: HrHospitalShift[] }>(`/api/v1/hr/shifts?hospitalId=${hospitalId}`);
-      return data.shifts || [];
+      // The API sends hrHospitalShiftId and times as "HH:mm:ss".
+      const data = await apiClient.get<{ shifts: Raw[] }>(`/api/v1/hr/shifts?hospitalId=${hospitalId}`);
+      return (data.shifts || []).map((s): HrHospitalShift => ({
+        ...(s as HrHospitalShift),
+        id: String(s.hrHospitalShiftId ?? s.id),
+        startTime: String(s.startTime ?? '').slice(0, 5),
+        endTime: String(s.endTime ?? '').slice(0, 5),
+        applicableRoles: [],
+        color: '',
+      }));
     },
     staleTime: 300_000,
   });
@@ -331,12 +376,51 @@ export function useDutyRoster(hospitalId: string, startDate: Date, endDate: Date
     queryFn: async () => {
       const start = format(startDate, 'yyyy-MM-dd');
       const end = format(endDate, 'yyyy-MM-dd');
-      const data = await apiClient.get<{ rosters: HrDutyRoster[] }>(`/api/v1/hr/rosters?hospitalId=${hospitalId}&startDate=${start}&endDate=${end}`);
-      return data.rosters || [];
+      const data = await apiClient.get<{ rosters: Raw[] }>(`/api/v1/hr/rosters?hospitalId=${hospitalId}&startDate=${start}&endDate=${end}`);
+      return (data.rosters || []).map((r): HrDutyRoster => ({ ...(r as HrDutyRoster), id: String(r.hrDutyRosterId ?? r.id) }));
     },
     staleTime: 60_000,
   });
 }
+
+export interface SaveShiftRequest {
+  hospitalId: string;
+  shiftCode: string;
+  shiftName: string;
+  startTime: string;
+  endTime: string;
+  gracePeriodMinutes: number;
+  handoverBufferMinutes: number;
+  nightAllowanceAmount: number;
+  calloutFeeAmount: number;
+  isActive: boolean;
+}
+
+export interface RosterResult { success: boolean; message?: string; id?: string; count: number; warnings: string[] }
+
+function useRosterMutation<TVars>(request: (vars: TVars) => Promise<RosterResult>) {
+  const qc = useQueryClient();
+  return useMutation<RosterResult, Error, TVars>({
+    mutationFn: vars => unwrapMutationError(() => request(vars)),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['hr', 'roster'] });
+      qc.invalidateQueries({ queryKey: ['hr', 'shifts'] });
+      qc.invalidateQueries({ queryKey: ['hr', 'kpi'] });
+    },
+  });
+}
+
+export const useSaveShift = () =>
+  useRosterMutation<SaveShiftRequest & { shiftId?: string }>(({ shiftId, ...body }) =>
+    shiftId ? apiClient.put(`/api/v1/hr/shifts/${shiftId}`, body) : apiClient.post('/api/v1/hr/shifts', body));
+
+export const useAssignRoster = () =>
+  useRosterMutation<{ hospitalId: string; hrEmployeeId: string; hrHospitalShiftId: string; dates: string[]; isOnCall: boolean }>(body =>
+    apiClient.post('/api/v1/hr/rosters', body));
+
+export const useRemoveRoster = () =>
+  useRosterMutation<{ hospitalId: string; rosterId: string }>(({ hospitalId, rosterId }) =>
+    apiClient.delete(`/api/v1/hr/rosters/${rosterId}?hospitalId=${hospitalId}`));
 
 // ─── Create / Update Employee ─────────────────────────────────────────────────
 
