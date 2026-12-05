@@ -151,6 +151,9 @@ export function toHrEmployee(r: Raw): HrEmployee {
     nextLicenceExpiry: r.nextLicenceExpiry ?? undefined,
     sensitiveShown: r.sensitiveShown ?? false,
     salaryStructure: salary,
+    upcomingSalaryStructure: r.upcomingSalaryStructure
+      ? { ...r.upcomingSalaryStructure, employeeId: id, isActive: false }
+      : undefined,
     credentials: Array.isArray(r.credentials)
       ? r.credentials.map((c: Raw): HrEmployeeCredential => ({ ...c, id: String(c.id), employeeId: id } as HrEmployeeCredential))
       : undefined,

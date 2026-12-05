@@ -1,5 +1,6 @@
 import React from 'react';
 import { motion } from 'framer-motion';
+import { format } from 'date-fns';
 import {
   Users,
   Moon,
@@ -156,9 +157,14 @@ export const HrKpiMatrix: React.FC<HrKpiMatrixProps> = ({ kpi, onLicenseAlertCli
         />
         <KpiCard
           icon={<IndianRupee className="h-4 w-4 text-white" />}
-          label="Aug Payroll"
+          label={`${format(new Date(), 'MMM')} Payroll`}
           value={payrollFormatted}
-          subtext={kpi.payrollStatus === 'DRAFT' ? '● Draft — pending approval' : kpi.payrollStatus === 'APPROVED' ? '✓ Approved' : '✓ Disbursed'}
+          subtext={
+            kpi.payrollStatus === 'DRAFT' ? '● Draft — pending approval'
+              : kpi.payrollStatus === 'APPROVED' ? '✓ Approved'
+              : kpi.payrollStatus === 'DISBURSED' ? '✓ Disbursed'
+              : 'Not run yet'
+          }
           gradient="bg-gradient-to-br from-sky-500 to-blue-600"
           glow="bg-sky-400"
           onClick={onPayrollClick}

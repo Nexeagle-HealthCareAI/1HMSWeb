@@ -331,8 +331,15 @@ export const EmployeeDrawer: React.FC<EmployeeDrawerProps> = ({ employee: listEm
                               className="ml-auto text-xs font-semibold text-emerald-700 dark:text-emerald-300 hover:underline">Revise</button>
                           </div>
                           <div className="text-xs text-gray-500 dark:text-gray-400 mb-2">
-                            Effective from {fmtDate(employee.salaryStructure.effectiveFrom)} · {employee.salaryStructure.taxRegime === 'OLD' ? 'Old' : 'New'} tax regime
+                            In force since {fmtDate(employee.salaryStructure.effectiveFrom)} · {employee.salaryStructure.taxRegime === 'OLD' ? 'Old' : 'New'} tax regime
                           </div>
+                          {employee.upcomingSalaryStructure && (
+                            <div className="mb-3 rounded-xl border border-sky-200 dark:border-sky-800/60 bg-sky-50 dark:bg-sky-950/30 px-3 py-2 text-xs text-sky-800 dark:text-sky-200">
+                              Revision from <span className="font-semibold">{fmtDate(employee.upcomingSalaryStructure.effectiveFrom)}</span>:{' '}
+                              <span className="font-semibold">{formatINR(employee.upcomingSalaryStructure.monthlyGrossCtc)}</span> a month
+                              (basic {formatINR(employee.upcomingSalaryStructure.basicSalary)}).
+                            </div>
+                          )}
 
                           <div className="space-y-2">
                             <div className="flex justify-between text-sm">
