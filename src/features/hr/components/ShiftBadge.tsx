@@ -54,7 +54,14 @@ const SIZE_CLASSES = {
 };
 
 export const ShiftBadge: React.FC<ShiftBadgeProps> = ({ shiftCode, shiftName, size = 'md', showIcon = true }) => {
-  const config = SHIFT_CONFIG[shiftCode];
+  // Hospitals name their own shifts (e.g. "NIGHT", "OT_EVE"); those get a neutral badge.
+  const config = SHIFT_CONFIG[shiftCode] ?? {
+    label: shiftName ?? shiftCode,
+    bg: 'bg-slate-100 dark:bg-slate-800/60',
+    text: 'text-slate-700 dark:text-slate-300',
+    border: 'border-slate-200 dark:border-slate-700',
+    icon: '🕘',
+  };
   return (
     <span
       className={cn(

@@ -8,9 +8,13 @@ import {
   AlertCircle,
   FileText,
   Search,
-  Filter
+  Filter,
+  Plus
 } from 'lucide-react';
 import { format } from 'date-fns';
+import { toast } from 'sonner';
+import { EnterLeaveDialog } from './EnterLeaveDialog';
+import { Overlay } from './RosterDialogs';
 import { useLeaveRequests, useLeaveBalance, useDecideLeave, useHrEmployees } from '../hrApi';
 import type { HrLeaveRequest, LeaveStatus } from '../types';
 
@@ -21,6 +25,21 @@ export const LeaveConsole: React.FC<{ hospitalId: string }> = ({ hospitalId }) =
 
   const [filterStatus, setFilterStatus] = useState<LeaveStatus | 'ALL'>('PENDING');
   const [search, setSearch] = useState('');
+  const [entering, setEntering] = useState(false);
+  const [rejecting, setRejecting] = useState<string | null>(null);
+  const [rejectReason, setRejectReason] = useState('');
+
+  // Live figures from the requests themselves (the old cards showed fixed sample numbers).
+  const todayStr = format(new Date(), 'yyyy-MM-dd');
+  const monthStr = todayStr.slice(0, 7);
+  const approved = leaves?.filter(l => l.status === 'APPROVED') ?? [];
+  const onLeaveToday = new Set(approved
+    .filter(l => String(l.startDate).slice(0, 10) <= todayStr && String(l.endDate).slice(0, 10) >= todayStr)
+    .map(l => l.employeeId)).size;
+  const daysThisMonth = approved
+    .filter(l => String(l.startDate).slice(0, 7) === monthStr)
+    .reduce((t, l) => t + Number(l.totalDays || 0), 0);
+  const upcoming = approved.filter(l => String(l.startDate).slice(0, 10) > todayStr).length;
 
   const filteredLeaves = leaves?.filter(l => {
     if (filterStatus !== 'ALL' && l.status !== filterStatus) return false;
@@ -31,8 +50,13 @@ export const LeaveConsole: React.FC<{ hospitalId: string }> = ({ hospitalId }) =
     return true;
   });
 
-  const handleDecide = (leaveId: string, status: LeaveStatus) => {
-    decideLeave.mutate({ leaveId, status });
+  const handleDecide = (leaveId: string, status: LeaveStatus, reason?: string) => {
+    // A rejection asks for the reason first; it is kept on the request.
+    if (status === 'REJECTED' && reason === undefined) { setRejectReason(''); setRejecting(leaveId); return; }
+    decideLeave.mutate({ leaveId, status, reason }, {
+      onSuccess: (r: { message?: string }) => { toast.success(r?.message || (status === 'APPROVED' ? 'Leave approved' : 'Leave rejected')); setRejecting(null); },
+      onError: e => toast.error(e instanceof Error ? e.message : 'Could not update the leave'),
+    });
   };
 
   return (
@@ -54,35 +78,20 @@ export const LeaveConsole: React.FC<{ hospitalId: string }> = ({ hospitalId }) =
           </div>
         </div>
 
-        {/* Quota Summary Widget (Mocked for global view) */}
+        {/* Live summary */}
         <div className="md:col-span-3 grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div className="p-5 rounded-3xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 shadow-sm flex flex-col justify-center">
-            <div className="text-sm font-semibold text-gray-500 dark:text-gray-400 mb-2 flex items-center gap-2">
-              <span className="w-3 h-3 rounded-full bg-blue-500"></span> Casual Leave (CL)
+          {[
+            { dot: 'bg-blue-500', label: 'On leave today', value: onLeaveToday, unit: onLeaveToday === 1 ? 'staff member' : 'staff' },
+            { dot: 'bg-emerald-500', label: `Approved in ${format(new Date(), 'MMMM')}`, value: daysThisMonth, unit: daysThisMonth === 1 ? 'day' : 'days' },
+            { dot: 'bg-purple-500', label: 'Upcoming approved', value: upcoming, unit: upcoming === 1 ? 'leave' : 'leaves' },
+          ].map(c => (
+            <div key={c.label} className="p-5 rounded-3xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 shadow-sm flex flex-col justify-center">
+              <div className="text-sm font-semibold text-gray-500 dark:text-gray-400 mb-2 flex items-center gap-2">
+                <span className={`w-3 h-3 rounded-full ${c.dot}`}></span> {c.label}
+              </div>
+              <div className="text-2xl font-bold text-gray-900 dark:text-white">{c.value} <span className="text-sm font-normal text-gray-500">{c.unit}</span></div>
             </div>
-            <div className="text-2xl font-bold text-gray-900 dark:text-white">14.5 <span className="text-sm font-normal text-gray-500">avg balance</span></div>
-            <div className="mt-4 w-full bg-gray-100 dark:bg-gray-800 rounded-full h-1.5 overflow-hidden">
-              <div className="bg-blue-500 h-full w-[65%] rounded-full"></div>
-            </div>
-          </div>
-          <div className="p-5 rounded-3xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 shadow-sm flex flex-col justify-center">
-            <div className="text-sm font-semibold text-gray-500 dark:text-gray-400 mb-2 flex items-center gap-2">
-              <span className="w-3 h-3 rounded-full bg-emerald-500"></span> Sick Leave (SL)
-            </div>
-            <div className="text-2xl font-bold text-gray-900 dark:text-white">8.0 <span className="text-sm font-normal text-gray-500">avg balance</span></div>
-            <div className="mt-4 w-full bg-gray-100 dark:bg-gray-800 rounded-full h-1.5 overflow-hidden">
-              <div className="bg-emerald-500 h-full w-[80%] rounded-full"></div>
-            </div>
-          </div>
-          <div className="p-5 rounded-3xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 shadow-sm flex flex-col justify-center">
-            <div className="text-sm font-semibold text-gray-500 dark:text-gray-400 mb-2 flex items-center gap-2">
-              <span className="w-3 h-3 rounded-full bg-purple-500"></span> Comp-Off Pool
-            </div>
-            <div className="text-2xl font-bold text-gray-900 dark:text-white">42 <span className="text-sm font-normal text-gray-500">unclaimed days</span></div>
-            <div className="mt-4 w-full bg-gray-100 dark:bg-gray-800 rounded-full h-1.5 overflow-hidden">
-              <div className="bg-purple-500 h-full w-[30%] rounded-full"></div>
-            </div>
-          </div>
+          ))}
         </div>
       </div>
 
@@ -105,6 +114,11 @@ export const LeaveConsole: React.FC<{ hospitalId: string }> = ({ hospitalId }) =
             ))}
           </div>
 
+          <div className="flex items-center gap-2">
+          <button onClick={() => setEntering(true)}
+            className="px-3 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold flex items-center gap-1.5 shadow-sm">
+            <Plus className="h-4 w-4" /> Enter leave
+          </button>
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
             <input
@@ -114,6 +128,7 @@ export const LeaveConsole: React.FC<{ hospitalId: string }> = ({ hospitalId }) =
               onChange={e => setSearch(e.target.value)}
               className="pl-9 pr-4 py-2 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/50"
             />
+          </div>
           </div>
         </div>
 
@@ -155,10 +170,13 @@ export const LeaveConsole: React.FC<{ hospitalId: string }> = ({ hospitalId }) =
                         {req.leaveType}
                       </div>
                       <div className="text-sm text-gray-600 dark:text-gray-400 line-clamp-1">{req.reason}</div>
+                      {req.status === 'REJECTED' && req.rejectionReason && (
+                        <div className="text-xs text-red-500 line-clamp-1">Rejected: {req.rejectionReason}</div>
+                      )}
                     </td>
                     <td className="p-4">
                       <div className="font-semibold text-gray-900 dark:text-white">
-                        {format(new Date(req.startDate), 'MMM d, yyyy')} - {format(new Date(req.endDate), 'MMM d, yyyy')}
+                        {format(new Date(`${String(req.startDate).slice(0, 10)}T00:00:00`), 'MMM d, yyyy')} - {format(new Date(`${String(req.endDate).slice(0, 10)}T00:00:00`), 'MMM d, yyyy')}
                       </div>
                       <div className="text-xs text-brand-600 dark:text-brand-400 font-bold mt-0.5">
                         {req.totalDays} Day(s)
@@ -199,11 +217,7 @@ export const LeaveConsole: React.FC<{ hospitalId: string }> = ({ hospitalId }) =
                             <CheckCircle2 className="h-5 w-5" />
                           </button>
                         </div>
-                      ) : (
-                        <button className="p-2 text-gray-400 hover:text-brand-600 transition-colors">
-                          <FileText className="h-5 w-5" />
-                        </button>
-                      )}
+                      ) : null}
                     </td>
                   </motion.tr>
                 ))}
@@ -221,6 +235,21 @@ export const LeaveConsole: React.FC<{ hospitalId: string }> = ({ hospitalId }) =
           </table>
         </div>
       </div>
+      {entering && <EnterLeaveDialog hospitalId={hospitalId} onClose={() => setEntering(false)} />}
+      {rejecting && (
+        <Overlay title="Reject leave" onClose={() => setRejecting(null)}
+          footer={<>
+            <button className="flex-1 px-4 py-2 rounded-xl border border-gray-200 dark:border-gray-700 text-sm font-semibold" onClick={() => setRejecting(null)}>Cancel</button>
+            <button className="flex-1 px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-sm font-semibold disabled:opacity-50"
+              disabled={!rejectReason.trim() || decideLeave.isPending}
+              onClick={() => handleDecide(rejecting, 'REJECTED', rejectReason.trim())}>Reject</button>
+          </>}>
+          <label className="text-xs font-semibold text-gray-600">Reason (kept on the request)</label>
+          <textarea rows={3} value={rejectReason} onChange={e => setRejectReason(e.target.value)}
+            className="w-full rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 p-2 text-sm"
+            placeholder="e.g. Ward short-staffed that week; please choose other dates" />
+        </Overlay>
+      )}
     </div>
   );
 };

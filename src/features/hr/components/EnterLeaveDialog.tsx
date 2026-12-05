@@ -1,0 +1,96 @@
+// ─── Enter a leave application for a staff member ──────────────────────────
+// For the request a nurse hands in on paper or sends on WhatsApp. It is saved
+// as pending and approved or rejected from the Leave Console like any other.
+
+import React, { useState } from 'react';
+import { toast } from 'sonner';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Switch } from '@/components/ui/switch';
+import { Textarea } from '@/components/ui/textarea';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Overlay } from './RosterDialogs';
+import { useApplyLeave, useHrEmployees, useStaffLeaveBalance, type ApplyLeaveRequest } from '../hrApi';
+
+const TYPES: { value: ApplyLeaveRequest['leaveType']; label: string; key?: 'casualLeaveBalance' | 'sickLeaveBalance' | 'earnedLeaveBalance' | 'compOffBalance' | 'cmeLeaveBalance' }[] = [
+  { value: 'CASUAL', label: 'Casual', key: 'casualLeaveBalance' },
+  { value: 'SICK', label: 'Sick', key: 'sickLeaveBalance' },
+  { value: 'EARNED', label: 'Earned', key: 'earnedLeaveBalance' },
+  { value: 'COMP_OFF', label: 'Comp-off', key: 'compOffBalance' },
+  { value: 'CME', label: 'CME', key: 'cmeLeaveBalance' },
+  { value: 'MATERNITY', label: 'Maternity' },
+];
+
+export const EnterLeaveDialog: React.FC<{ hospitalId: string; onClose: () => void }> = ({ hospitalId, onClose }) => {
+  const { data: staff = [] } = useHrEmployees({ hospitalId, isActive: true });
+  const apply = useApplyLeave();
+  const today = new Date().toISOString().slice(0, 10);
+  const [employeeId, setEmployeeId] = useState('');
+  const [type, setType] = useState<ApplyLeaveRequest['leaveType']>('CASUAL');
+  const [from, setFrom] = useState(today);
+  const [to, setTo] = useState(today);
+  const [half, setHalf] = useState(false);
+  const [reason, setReason] = useState('');
+  const year = Number((from || today).slice(0, 4));
+  const { data: balance } = useStaffLeaveBalance(employeeId, hospitalId, year);
+
+  const save = async () => {
+    if (!employeeId) { toast.error('Pick the staff member.'); return; }
+    try {
+      const res = await apply.mutateAsync({ hospitalId, hrEmployeeId: employeeId, leaveType: type, startDate: from, endDate: half ? from : to, isHalfDay: half, reason });
+      toast.success(res.message || 'Leave entered');
+      onClose();
+    } catch (e) { toast.error(e instanceof Error ? e.message : 'Could not enter the leave'); }
+  };
+
+  return (
+    <Overlay title="Enter leave" onClose={onClose}
+      footer={<Button className="flex-1 rounded-xl" onClick={save} disabled={apply.isPending}>{apply.isPending ? 'Saving…' : 'Save for approval'}</Button>}>
+      <div className="space-y-1.5">
+        <Label className="text-xs font-semibold text-gray-600">Staff member *</Label>
+        <Select value={employeeId} onValueChange={setEmployeeId}>
+          <SelectTrigger className="rounded-xl"><SelectValue placeholder="Pick staff" /></SelectTrigger>
+          <SelectContent>
+            {staff.map(s => <SelectItem key={s.id} value={s.id}>{s.firstName} {s.lastName} · {s.designation}</SelectItem>)}
+          </SelectContent>
+        </Select>
+      </div>
+
+      {employeeId && balance && (
+        <div className="grid grid-cols-5 gap-1.5 text-center">
+          {TYPES.filter(t => t.key).map(t => (
+            <div key={t.value} className={`rounded-xl px-1 py-2 border text-xs ${type === t.value ? 'border-brand-400 bg-brand-50 dark:bg-brand-900/30' : 'border-gray-200 dark:border-gray-800'}`}>
+              <div className="font-bold text-gray-900 dark:text-white">{balance[t.key!]}</div>
+              <div className="text-[10px] text-gray-500">{t.label}</div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <div className="space-y-1.5">
+        <Label className="text-xs font-semibold text-gray-600">Leave type *</Label>
+        <Select value={type} onValueChange={v => setType(v as ApplyLeaveRequest['leaveType'])}>
+          <SelectTrigger className="rounded-xl"><SelectValue /></SelectTrigger>
+          <SelectContent>{TYPES.map(t => <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>)}</SelectContent>
+        </Select>
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <div className="space-y-1.5">
+          <Label className="text-xs font-semibold text-gray-600">From *</Label>
+          <Input type="date" value={from} onChange={e => { setFrom(e.target.value); if (e.target.value > to) setTo(e.target.value); }} className="rounded-xl" />
+        </div>
+        <div className="space-y-1.5">
+          <Label className="text-xs font-semibold text-gray-600">To *</Label>
+          <Input type="date" value={half ? from : to} min={from} disabled={half} onChange={e => setTo(e.target.value)} className="rounded-xl" />
+        </div>
+      </div>
+      <div className="flex items-center justify-between text-sm"><span>Half day</span><Switch checked={half} onCheckedChange={setHalf} /></div>
+      <div className="space-y-1.5">
+        <Label className="text-xs font-semibold text-gray-600">Reason *</Label>
+        <Textarea rows={2} value={reason} onChange={e => setReason(e.target.value)} placeholder="e.g. Family function" />
+      </div>
+      <p className="text-[11px] text-gray-400">Weekly offs and declared holidays in the range are not counted. The leave waits for approval below.</p>
+    </Overlay>
+  );
+};

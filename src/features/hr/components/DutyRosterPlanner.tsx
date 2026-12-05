@@ -8,11 +8,13 @@ import {
   AlertTriangle,
   Clock,
   MapPin,
-  Plus
+  Plus,
+  Settings2
 } from 'lucide-react';
 import { format, addDays, startOfWeek, isSameDay } from 'date-fns';
 import { useHrEmployees, useHospitalShifts, useDutyRoster, useLeaveRequests } from '../hrApi';
 import { ShiftBadge } from './ShiftBadge';
+import { AssignDutyDialog, ShiftManagerDialog } from './RosterDialogs';
 import type { HrDutyRoster, HrHospitalShift, HrEmployee } from '../types';
 
 export const DutyRosterPlanner: React.FC<{ hospitalId: string }> = ({ hospitalId }) => {
@@ -25,6 +27,10 @@ export const DutyRosterPlanner: React.FC<{ hospitalId: string }> = ({ hospitalId
   const endDate = addDays(startDate, 6);
   const { data: roster } = useDutyRoster(hospitalId, startDate, endDate);
   const { data: leaves } = useLeaveRequests(hospitalId);
+  const [cell, setCell] = useState<{ employee: HrEmployee; date: Date; existing?: HrDutyRoster } | null>(null);
+  const [shiftsOpen, setShiftsOpen] = useState(false);
+  const dutyCount = roster?.length ?? 0;
+  const violations = roster?.filter(r => r.restPeriodViolation).length ?? 0;
 
   // Group employees by department for the view
   const departments = Array.from(new Set(employees?.map(e => e.departmentName) || []));
@@ -33,13 +39,16 @@ export const DutyRosterPlanner: React.FC<{ hospitalId: string }> = ({ hospitalId
     return roster?.find(r => r.employeeId === empId && r.rosterDate === format(date, 'yyyy-MM-dd'));
   };
 
+  // Compare calendar dates as text: new Date('2026-12-10') is midnight UTC, which is not the
+  // same instant as the planner's local-midnight day and dropped the first leave day in some zones.
   const getLeaveForCell = (empId: string, date: Date) => {
+    const d = format(date, 'yyyy-MM-dd');
     return leaves?.find(
       l =>
         l.employeeId === empId &&
         l.status === 'APPROVED' &&
-        new Date(l.startDate) <= date &&
-        new Date(l.endDate) >= date
+        String(l.startDate).slice(0, 10) <= d &&
+        String(l.endDate).slice(0, 10) >= d
     );
   };
 
@@ -54,7 +63,9 @@ export const DutyRosterPlanner: React.FC<{ hospitalId: string }> = ({ hospitalId
           </div>
           <div>
             <h2 className="text-lg font-bold text-gray-900 dark:text-white">Duty Roster</h2>
-            <p className="text-xs text-gray-500">Weekly Shift Planner</p>
+            <p className="text-xs text-gray-500">
+              {dutyCount} dut{dutyCount === 1 ? 'y' : 'ies'} this week{violations > 0 ? ` · ${violations} short rest` : ''} · tap a cell to roster
+            </p>
           </div>
         </div>
 
@@ -76,8 +87,10 @@ export const DutyRosterPlanner: React.FC<{ hospitalId: string }> = ({ hospitalId
               <ChevronRight className="h-4 w-4" />
             </button>
           </div>
-          <button className="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold rounded-xl shadow-md transition-all flex items-center gap-2">
-            <span>Publish Roster</span>
+          <button onClick={() => setShiftsOpen(true)}
+            className="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold rounded-xl shadow-md transition-all flex items-center gap-2">
+            <Settings2 className="h-4 w-4" />
+            <span>Shifts</span>
           </button>
         </div>
       </div>
@@ -138,7 +151,10 @@ export const DutyRosterPlanner: React.FC<{ hospitalId: string }> = ({ hospitalId
                         const isConflict = shiftAssignment && leave;
 
                         return (
-                          <td key={day.toISOString()} className="p-2 border-r border-gray-100 dark:border-gray-800/50 text-center relative hover:bg-gray-100/50 dark:hover:bg-gray-800/50 cursor-pointer transition-colors">
+                          <td key={day.toISOString()}
+                            onClick={() => setCell({ employee: emp, date: day, existing: shiftAssignment })}
+                            title={shiftAssignment?.violationMessage || (shiftAssignment ? `${shiftAssignment.shiftName} — tap to change` : 'Tap to roster')}
+                            className="p-2 border-r border-gray-100 dark:border-gray-800/50 text-center relative hover:bg-gray-100/50 dark:hover:bg-gray-800/50 cursor-pointer transition-colors">
                             {leave && !shiftAssignment && (
                               <div className="h-full w-full rounded-lg bg-orange-50 dark:bg-orange-900/20 border border-orange-200 dark:border-orange-800/50 flex flex-col items-center justify-center py-2 px-1 text-orange-600 dark:text-orange-400">
                                 <span className="text-xs font-bold">{leave.leaveType} LEAVE</span>
@@ -154,7 +170,8 @@ export const DutyRosterPlanner: React.FC<{ hospitalId: string }> = ({ hospitalId
 
                             {shiftAssignment && !isConflict && (
                               <div className={`h-full w-full rounded-lg p-2 flex flex-col gap-1 items-start justify-center border transition-all ${shiftAssignment.restPeriodViolation ? 'bg-amber-50 dark:bg-amber-900/20 border-amber-300 dark:border-amber-700' : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 shadow-sm'}`}>
-                                <ShiftBadge shiftCode={shiftAssignment.shiftCode} />
+                                <ShiftBadge shiftCode={shiftAssignment.shiftCode} shiftName={shiftAssignment.shiftName} />
+                                {shiftAssignment.isOnCall && <span className="text-[10px] font-semibold text-rose-600">On call</span>}
                                 {shiftAssignment.wardName && (
                                   <div className="flex items-center gap-1 text-[10px] text-gray-500">
                                     <MapPin className="h-3 w-3" />
@@ -187,7 +204,22 @@ export const DutyRosterPlanner: React.FC<{ hospitalId: string }> = ({ hospitalId
             })}
           </tbody>
         </table>
+        {(!employees || employees.length === 0) && (
+          <div className="p-10 text-center text-sm text-gray-400">No active staff yet. Add staff in the Staff Directory to roster them.</div>
+        )}
       </div>
+
+      {cell && (
+        <AssignDutyDialog
+          hospitalId={hospitalId}
+          employee={cell.employee}
+          date={cell.date}
+          existing={cell.existing}
+          onClose={() => setCell(null)}
+          onManageShifts={() => { setCell(null); setShiftsOpen(true); }}
+        />
+      )}
+      {shiftsOpen && <ShiftManagerDialog hospitalId={hospitalId} onClose={() => setShiftsOpen(false)} />}
     </div>
   );
 };
