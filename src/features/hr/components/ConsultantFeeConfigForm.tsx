@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, IndianRupee } from 'lucide-react';
@@ -52,7 +53,7 @@ export const ConsultantFeeConfigForm: React.FC<ConsultantFeeConfigFormProps> = (
   };
 
   return (
-    <AnimatePresence>
+    createPortal(<AnimatePresence>
       <motion.div
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
@@ -146,6 +147,6 @@ export const ConsultantFeeConfigForm: React.FC<ConsultantFeeConfigFormProps> = (
           </div>
         </motion.div>
       </motion.div>
-    </AnimatePresence>
+    </AnimatePresence>, document.body)
   );
 };

@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -115,7 +116,7 @@ export const EmployeeDrawer: React.FC<EmployeeDrawerProps> = ({ employee: listEm
   ];
 
   return (
-    <AnimatePresence>
+    createPortal(<AnimatePresence>
       {isOpen && (
         <>
           {/* Backdrop */}
@@ -545,6 +546,6 @@ export const EmployeeDrawer: React.FC<EmployeeDrawerProps> = ({ employee: listEm
           </motion.div>
         </>
       )}
-    </AnimatePresence>
+    </AnimatePresence>, document.body)
   );
 };

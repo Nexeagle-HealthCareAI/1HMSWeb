@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, ChevronRight, ChevronLeft, User, Building2, CreditCard, Stethoscope, Check, IndianRupee } from 'lucide-react';
@@ -181,7 +182,7 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({ hospitalId, 
   if (!isOpen) return null;
 
   return (
-    <AnimatePresence>
+    createPortal(<AnimatePresence>
       {isOpen && (
         <>
           <motion.div
@@ -564,6 +565,6 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({ hospitalId, 
           </motion.div>
         </>
       )}
-    </AnimatePresence>
+    </AnimatePresence>, document.body)
   );
 };
