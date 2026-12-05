@@ -142,9 +142,9 @@ export const EmployeeDrawer: React.FC<EmployeeDrawerProps> = ({ employee: listEm
               <button
                 onClick={closeDrawer}
                 aria-label="Close"
-                className="absolute top-3 right-3 z-20 p-2 rounded-xl bg-white/20 hover:bg-white/30 text-white transition-colors"
+                className="absolute top-2 right-2 z-20 h-11 w-11 flex items-center justify-center rounded-xl bg-white/20 hover:bg-white/30 text-white transition-colors"
               >
-                <X className="h-4 w-4" />
+                <X className="h-5 w-5" />
               </button>
 
               <div className="flex items-center gap-4 relative z-10">
