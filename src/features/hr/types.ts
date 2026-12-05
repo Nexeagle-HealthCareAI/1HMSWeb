@@ -67,6 +67,8 @@ export interface HrEmployee {
   vaccinationRecords?: HrVaccinationRecord[];
   needleStickLogs?: HrNeedleStickLog[];
   salaryStructure?: HrSalaryStructure;
+  /** A salary revision dated after today. */
+  upcomingSalaryStructure?: HrSalaryStructure;
   consultantFeeConfig?: HrConsultantFeeConfig;
   // From the list row: enough to badge a card without loading the detail.
   hasSalaryStructure?: boolean;
@@ -457,7 +459,7 @@ export interface HrKpiSummary {
   onCallDoctors: number;
   pendingLeaveApprovals: number;
   currentMonthPayrollTotal: number;
-  payrollStatus: 'DRAFT' | 'APPROVED' | 'DISBURSED';
+  payrollStatus: 'NOT_RUN' | 'DRAFT' | 'APPROVED' | 'DISBURSED';
   licenseExpiringSoon: HrLicenseAlert[];
 }
 
