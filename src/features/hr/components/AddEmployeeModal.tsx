@@ -188,7 +188,7 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({ hospitalId, 
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50"
+            className="fixed inset-0 bg-black/50 backdrop-blur-sm z-[70]"
             onClick={onClose}
           />
           <motion.div
@@ -196,7 +196,7 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({ hospitalId, 
             animate={{ x: 0 }}
             exit={{ x: '100%' }}
             transition={{ type: 'spring', damping: 25, stiffness: 200 }}
-            className="fixed top-0 right-0 h-full w-full sm:max-w-xl z-50 bg-white dark:bg-gray-950 shadow-2xl border-l border-gray-200 dark:border-gray-800 flex flex-col"
+            className="fixed top-0 right-0 h-full w-full sm:max-w-xl z-[71] bg-white dark:bg-gray-950 shadow-2xl border-l border-gray-200 dark:border-gray-800 flex flex-col"
           >
             <div className="flex flex-col h-full overflow-hidden">
               {/* Header */}

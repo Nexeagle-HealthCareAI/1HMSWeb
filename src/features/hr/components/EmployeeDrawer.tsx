@@ -123,7 +123,7 @@ export const EmployeeDrawer: React.FC<EmployeeDrawerProps> = ({ employee: listEm
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-black/40 backdrop-blur-sm z-40"
+            className="fixed inset-0 bg-black/40 backdrop-blur-sm z-[70]"
             onClick={closeDrawer}
           />
 
@@ -133,7 +133,7 @@ export const EmployeeDrawer: React.FC<EmployeeDrawerProps> = ({ employee: listEm
             animate={{ x: 0 }}
             exit={{ x: '100%' }}
             transition={{ type: 'spring', damping: 30, stiffness: 300 }}
-            className="fixed right-0 top-0 h-full w-full sm:w-[480px] z-50 flex flex-col bg-white dark:bg-gray-950 shadow-2xl"
+            className="fixed right-0 top-0 h-full w-full sm:w-[480px] z-[71] flex flex-col bg-white dark:bg-gray-950 shadow-2xl"
           >
             {/* Header */}
             <div className={`bg-gradient-to-r ${avatarGradient} p-5 relative overflow-hidden`}>
