@@ -25,8 +25,8 @@ export const Overlay: React.FC<{ title: string; onClose: () => void; children: R
     >
       <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100 dark:border-gray-800">
         <h3 className="text-base font-bold text-gray-900 dark:text-white">{title}</h3>
-        <button onClick={onClose} className="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-100 dark:hover:bg-gray-800" aria-label="Close">
-          <X className="h-4 w-4" />
+        <button onClick={onClose} className="h-11 w-11 -mr-2 flex items-center justify-center rounded-lg text-gray-500 hover:text-gray-700 hover:bg-gray-100 dark:hover:bg-gray-800" aria-label="Close">
+          <X className="h-5 w-5" />
         </button>
       </div>
       <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">{children}</div>

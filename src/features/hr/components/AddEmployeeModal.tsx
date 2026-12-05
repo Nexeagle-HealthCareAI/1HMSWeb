@@ -207,8 +207,8 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({ hospitalId, 
                     <h2 className="text-lg font-bold text-white">Add New Staff Member</h2>
                     <p className="text-white/70 text-xs mt-0.5">Step {stepIndex + 1} of {STEPS.length} — {STEPS[stepIndex].label}</p>
                   </div>
-                  <button onClick={onClose} className="p-2 rounded-xl bg-white/20 hover:bg-white/30 text-white transition-colors">
-                    <X className="h-4 w-4" />
+                  <button onClick={onClose} aria-label="Close" className="h-11 w-11 flex items-center justify-center rounded-xl bg-white/20 hover:bg-white/30 text-white transition-colors">
+                    <X className="h-5 w-5" />
                   </button>
                 </div>
 

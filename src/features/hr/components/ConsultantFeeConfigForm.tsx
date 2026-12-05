@@ -75,8 +75,8 @@ export const ConsultantFeeConfigForm: React.FC<ConsultantFeeConfigFormProps> = (
               </div>
               <h3 className="text-sm font-bold text-gray-900 dark:text-white">Consultant Fee Config</h3>
             </div>
-            <button onClick={onClose} className="p-1 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800">
-              <X className="h-4 w-4 text-gray-400" />
+            <button onClick={onClose} aria-label="Close" className="h-11 w-11 flex items-center justify-center rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800">
+              <X className="h-5 w-5 text-gray-500" />
             </button>
           </div>
 
