@@ -31,4 +31,16 @@ describe('toHrEmployee', () => {
     expect(e.needleStickLogs?.[0].incidentDate).toBe('2026-11-20T10:30:00');
     expect(e.sensitiveShown).toBe(true);
   });
+
+  it('carries the photo link and the documents, and treats a missing date of birth as empty', () => {
+    const e = toHrEmployee({
+      hrEmployeeId: 'abc', firstName: 'Md Fahim', lastName: 'Reza', dateOfBirth: null,
+      photoUrl: 'https://files.test/hrphotos/abc', documentsShown: true,
+      documents: [{ id: 'd1', documentType: 'AADHAAR', fileName: 'aadhaar.pdf', sizeBytes: 2048, uploadedAt: '2026-12-05T10:00:00' }],
+    });
+    expect(e.dob).toBe('');
+    expect(e.photoUrl).toBe('https://files.test/hrphotos/abc');
+    expect(e.documentsShown).toBe(true);
+    expect(e.documents?.[0]).toMatchObject({ id: 'd1', documentType: 'AADHAAR', fileName: 'aadhaar.pdf' });
+  });
 });

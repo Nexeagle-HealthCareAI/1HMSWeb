@@ -45,6 +45,8 @@ import type {
   HrEmployeeCredential,
   HrVaccinationRecord,
   HrNeedleStickLog,
+  HrEmployeeDocument,
+  HrDocumentType,
 } from './types';
 
 // The old fetch()-based implementation threw new Error(body.message) on failure, so components
@@ -128,6 +130,7 @@ export function toHrEmployee(r: Raw): HrEmployee {
     bloodGroup: r.bloodGroup ?? undefined,
     contactNumber: r.contactNumber ?? '',
     email: r.email ?? undefined,
+    photoUrl: r.photoUrl ?? undefined,
     employmentType: r.employmentType,
     departmentId: r.departmentId,
     departmentName: r.departmentName ?? '',
@@ -150,6 +153,10 @@ export function toHrEmployee(r: Raw): HrEmployee {
     monthlyGross: r.monthlyGross ?? salary?.monthlyGrossCtc,
     nextLicenceExpiry: r.nextLicenceExpiry ?? undefined,
     sensitiveShown: r.sensitiveShown ?? false,
+    documentsShown: r.documentsShown ?? false,
+    documents: Array.isArray(r.documents)
+      ? r.documents.map((d: Raw): HrEmployeeDocument => ({ ...d, id: String(d.id) } as HrEmployeeDocument))
+      : undefined,
     salaryStructure: salary,
     upcomingSalaryStructure: r.upcomingSalaryStructure
       ? { ...r.upcomingSalaryStructure, employeeId: id, isActive: false }
@@ -426,14 +433,66 @@ export const useRemoveRoster = () =>
 
 export function useCreateEmployee() {
   const qc = useQueryClient();
-  return useMutation({
+  return useMutation<{ hrEmployeeId?: string; success?: boolean; message?: string }, Error, CreateHrEmployeeRequest>({
     mutationFn: (data: CreateHrEmployeeRequest) => unwrapMutationError(() => apiClient.post('/api/v1/hr/employees', data)),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['hr', 'employees'] });
       qc.invalidateQueries({ queryKey: ['hr', 'kpi'] });
+      // The header count is read once more shortly after, in case the first read raced the save.
+      setTimeout(() => qc.invalidateQueries({ queryKey: ['hr', 'kpi'] }), 1500);
     },
   });
 }
+
+// ─── Staff photo and documents ───────────────────────────────────────────────
+
+const multipart = { headers: { 'Content-Type': 'multipart/form-data' } };
+
+function useStaffFileMutation<V>(employeeId: string, fn: (v: V) => Promise<unknown>) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: V) => unwrapMutationError(() => fn(v)),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['hr', 'employee', employeeId] });
+      qc.invalidateQueries({ queryKey: ['hr', 'employees'] });
+    },
+  });
+}
+
+export function useUploadEmployeePhoto(employeeId: string, hospitalId: string) {
+  return useStaffFileMutation<File>(employeeId, file => {
+    const form = new FormData();
+    form.append('file', file);
+    return apiClient.post(`/api/v1/hr/employees/${employeeId}/photo?hospitalId=${hospitalId}`, form, multipart);
+  });
+}
+
+export function useRemoveEmployeePhoto(employeeId: string, hospitalId: string) {
+  return useStaffFileMutation<void>(employeeId, () =>
+    apiClient.delete(`/api/v1/hr/employees/${employeeId}/photo?hospitalId=${hospitalId}`));
+}
+
+export function useAddEmployeeDocument(employeeId: string, hospitalId: string) {
+  return useStaffFileMutation<{ file: File; documentType: HrDocumentType; title?: string }>(employeeId, ({ file, documentType, title }) => {
+    const form = new FormData();
+    form.append('file', file);
+    form.append('documentType', documentType);
+    if (title) form.append('title', title);
+    return apiClient.post(`/api/v1/hr/employees/${employeeId}/documents?hospitalId=${hospitalId}`, form, multipart);
+  });
+}
+
+export function useRemoveEmployeeDocument(employeeId: string, hospitalId: string) {
+  return useStaffFileMutation<string>(employeeId, documentId =>
+    apiClient.delete(`/api/v1/hr/employees/${employeeId}/documents/${documentId}?hospitalId=${hospitalId}`));
+}
+
+/** Upload a photo for a staff member just created (the Add Staff form has no id until it is saved). */
+export const uploadEmployeePhoto = (employeeId: string, hospitalId: string, file: File) => {
+  const form = new FormData();
+  form.append('file', file);
+  return unwrapMutationError(() => apiClient.post(`/api/v1/hr/employees/${employeeId}/photo?hospitalId=${hospitalId}`, form, multipart));
+};
 
 // ─── Module 4: Payroll ────────────────────────────────────────────────────────
 

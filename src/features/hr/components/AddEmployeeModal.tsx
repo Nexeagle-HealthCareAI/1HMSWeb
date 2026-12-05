@@ -1,7 +1,7 @@
 import { createPortal } from 'react-dom';
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, ChevronRight, ChevronLeft, User, Building2, CreditCard, Stethoscope, Check, IndianRupee } from 'lucide-react';
+import { X, ChevronRight, ChevronLeft, User, Building2, CreditCard, Stethoscope, Check, IndianRupee, Camera } from 'lucide-react';
 import { Switch } from '@/components/ui/switch';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -13,7 +13,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { useCreateEmployee } from '../hrApi';
+import { useCreateEmployee, useHrEmployees, uploadEmployeePhoto } from '../hrApi';
+import { DesignationPicker } from './DesignationPicker';
 import { useDepartments } from '@/features/appointment/hooks/useDepartments';
 import type { EmploymentType, PayrollTrack } from '../types';
 
@@ -49,21 +50,6 @@ const PAYROLL_TRACK_FOR: Record<EmploymentType, PayrollTrack> = {
   INTERN: 'TRACK_A_SALARIED',
 };
 
-const DESIGNATIONS: Record<EmploymentType, string[]> = {
-  FULL_TIME_SALARIED: [
-    'GDMO', 'Senior RMO', 'Night RMO', 'Staff Nurse', 'Staff Nurse — ICU',
-    'Nursing Superintendent', 'Lab Technician', 'Radiographer', 'Pharmacist',
-    'Billing Cashier', 'Front Desk Executive', 'Ward Boy', 'Ayah',
-    'Housekeeping Staff', 'Security Guard', 'Ambulance Driver', 'Maintenance',
-  ],
-  VISITING_CONSULTANT: [
-    'Visiting Consultant', 'Senior Surgeon', 'Laparoscopic Surgeon',
-    'Visiting Anesthetist', 'Visiting Radiologist', 'Interventional Cardiologist',
-    'Senior Gynecologist',
-  ],
-  CONTRACTUAL: ['Contract Nurse', 'Contract Lab Tech', 'Contract Security'],
-  INTERN: ['Medical Intern', 'Nursing Intern', 'Pharmacy Intern'],
-};
 
 export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({ hospitalId, isOpen, onClose }) => {
   const [currentStep, setCurrentStep] = useState<Step>('personal');
@@ -72,6 +58,8 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({ hospitalId, 
     employmentType: 'FULL_TIME_SALARIED',
   });
   const [success, setSuccess] = useState(false);
+  const [photo, setPhoto] = useState<{ file: File; preview: string } | null>(null);
+  const { data: staff = [] } = useHrEmployees({ hospitalId });
   const [error, setError] = useState<string | null>(null);
   const [pfEligible, setPfEligible] = useState(true);
   const [esiEligible, setEsiEligible] = useState(false);
@@ -87,9 +75,9 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({ hospitalId, 
   const update = (key: string, value: string) => setFormData(prev => ({ ...prev, [key]: value }));
 
   const required: Record<Step, [string, string][]> = {
-    personal: [['firstName', 'first name'], ['lastName', 'last name'], ['dob', 'date of birth'], ['contactNumber', 'mobile number']],
+    personal: [['firstName', 'first name'], ['lastName', 'last name'], ['contactNumber', 'mobile number']],
     employment: [['departmentId', 'department'], ['designation', 'designation'], ['dateOfJoining', 'date of joining']],
-    statutory: [['panNumber', 'PAN']],
+    statutory: [],
     salary: [],
     clinical: [],
   };
@@ -116,19 +104,19 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({ hospitalId, 
     const credentialGiven = !!formData.registrationNumber?.trim();
     setError(null);
     try {
-      await createEmployee({
+      const created = await createEmployee({
         hospitalId,
         firstName: formData.firstName || '',
         lastName: formData.lastName || '',
         gender: formData.gender || 'Male',
-        dateOfBirth: formData.dob || '',
+        dateOfBirth: formData.dob || undefined,
         contactNumber: formData.contactNumber || '',
         email: formData.email || undefined,
         employmentType,
         departmentId: formData.departmentId || '',
         designation: formData.designation || '',
         dateOfJoining: formData.dateOfJoining || '',
-        panNumber: formData.panNumber || '',
+        panNumber: formData.panNumber || undefined,
         payrollTrack: PAYROLL_TRACK_FOR[employmentType],
         bankName: formData.bankName || undefined,
         bankAccountNumber: formData.bankAccountNumber || undefined,
@@ -162,8 +150,16 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({ hospitalId, 
           isVerified: false,
         } : undefined,
       });
+      if (photo && created?.hrEmployeeId) {
+        try {
+          await uploadEmployeePhoto(created.hrEmployeeId, hospitalId, photo.file);
+        } catch (e) {
+          setError(`Staff member saved, but the photo was not: ${e instanceof Error ? e.message : 'try again from their record.'}`);
+        }
+      }
       setSuccess(true);
       setTimeout(() => {
+        setPhoto(null);
         setSuccess(false);
         setFormData({ gender: 'Male', employmentType: 'FULL_TIME_SALARIED' });
         setPfEligible(true);
@@ -177,7 +173,15 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({ hospitalId, 
   };
 
   const isLastStep = stepIndex === STEPS.length - 1;
-  const availableDesignations = DESIGNATIONS[(formData.employmentType as EmploymentType) || 'FULL_TIME_SALARIED'];
+  const usedRoles = staff.map(s => s.designation);
+
+  const pickPhoto = (file?: File) => {
+    if (!file) return;
+    if (!/^image\/(jpeg|png|webp)$/.test(file.type)) { setError('Choose a JPEG, PNG or WebP picture for the photo.'); return; }
+    if (file.size > 5 * 1024 * 1024) { setError('The photo is larger than 5 MB.'); return; }
+    setError(null);
+    setPhoto({ file, preview: URL.createObjectURL(file) });
+  };
 
   if (!isOpen) return null;
 
@@ -274,6 +278,25 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({ hospitalId, 
                       {/* STEP 1: Personal Info */}
                       {currentStep === 'personal' && (
                         <>
+                          <div className="flex items-center gap-4">
+                            <div className="h-16 w-16 shrink-0 rounded-2xl bg-gray-100 dark:bg-gray-800 overflow-hidden flex items-center justify-center">
+                              {photo
+                                ? <img src={photo.preview} alt="Staff photo" className="h-full w-full object-cover" />
+                                : <User className="h-7 w-7 text-gray-400" aria-hidden="true" />}
+                            </div>
+                            <div className="space-y-1">
+                              <label className="inline-flex items-center gap-1.5 h-10 px-3 rounded-xl border border-gray-200 dark:border-gray-700 text-sm font-semibold cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800">
+                                <Camera className="h-4 w-4" aria-hidden="true" />
+                                {photo ? 'Change photo' : 'Add photo'}
+                                <input type="file" accept="image/jpeg,image/png,image/webp" capture="user" className="sr-only"
+                                  onChange={e => { pickPhoto(e.target.files?.[0]); e.target.value = ''; }} />
+                              </label>
+                              {photo && (
+                                <button type="button" className="block text-xs text-gray-500 hover:text-gray-700" onClick={() => setPhoto(null)}>Remove</button>
+                              )}
+                              <p className="text-xs text-gray-400">Optional. JPEG, PNG or WebP, up to 5 MB.</p>
+                            </div>
+                          </div>
                           <div className="grid grid-cols-2 gap-3">
                             <div className="space-y-1.5">
                               <Label className="text-xs font-semibold text-gray-600 dark:text-gray-400">First Name *</Label>
@@ -297,7 +320,7 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({ hospitalId, 
                               </Select>
                             </div>
                             <div className="space-y-1.5">
-                              <Label className="text-xs font-semibold text-gray-600 dark:text-gray-400">Date of Birth *</Label>
+                              <Label className="text-xs font-semibold text-gray-600 dark:text-gray-400">Date of Birth</Label>
                               <Input type="date" value={formData.dob || ''} onChange={e => update('dob', e.target.value)} className="rounded-xl" />
                             </div>
                           </div>
@@ -365,12 +388,7 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({ hospitalId, 
                             </div>
                             <div className="space-y-1.5">
                               <Label className="text-xs font-semibold text-gray-600 dark:text-gray-400">Designation *</Label>
-                              <Select value={formData.designation || ''} onValueChange={v => update('designation', v)}>
-                                <SelectTrigger className="rounded-xl"><SelectValue placeholder="Select role" /></SelectTrigger>
-                                <SelectContent>
-                                  {availableDesignations.map(d => <SelectItem key={d} value={d}>{d}</SelectItem>)}
-                                </SelectContent>
-                              </Select>
+                              <DesignationPicker value={formData.designation || ''} onChange={v => update('designation', v)} usedRoles={usedRoles} className="rounded-xl" />
                             </div>
                           </div>
                           <div className="grid grid-cols-2 gap-3">
@@ -391,7 +409,7 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({ hospitalId, 
                         <>
                           <div className="grid grid-cols-2 gap-3">
                             <div className="space-y-1.5">
-                              <Label className="text-xs font-semibold text-gray-600 dark:text-gray-400">PAN Number *</Label>
+                              <Label className="text-xs font-semibold text-gray-600 dark:text-gray-400">PAN Number</Label>
                               <Input placeholder="ABCDE1234F" value={formData.panNumber || ''} onChange={e => update('panNumber', e.target.value.toUpperCase())} maxLength={10} className="rounded-xl font-mono" />
                             </div>
                             <div className="space-y-1.5">

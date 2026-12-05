@@ -229,8 +229,10 @@ export const EmployeeVault: React.FC<EmployeeVaultProps> = ({ hospitalId, onEmpl
 
                   {/* Avatar */}
                   <div className="flex flex-col items-center text-center mb-3 pt-2">
-                    <div className={`w-14 h-14 rounded-2xl bg-gradient-to-br ${avatarGradient} flex items-center justify-center text-white font-bold text-lg shadow-lg mb-2.5`}>
-                      {initials}
+                    <div className={`w-14 h-14 rounded-2xl bg-gradient-to-br ${avatarGradient} flex items-center justify-center text-white font-bold text-lg shadow-lg mb-2.5 overflow-hidden`}>
+                      {employee.photoUrl
+                        ? <img src={employee.photoUrl} alt="" className="h-full w-full object-cover" loading="lazy" />
+                        : initials}
                     </div>
                     <div className="font-semibold text-gray-900 dark:text-white text-sm leading-tight">
                       {employee.firstName} {employee.lastName}
