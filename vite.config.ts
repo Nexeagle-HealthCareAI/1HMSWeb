@@ -17,6 +17,7 @@ export default defineConfig(({ mode }) => {
     target: apiBaseUrl,
     changeOrigin: true,
     secure: false,
+    ws: true, // Team chat live updates go over a WebSocket
     ...(pathRewrite && { rewrite: pathRewrite }),
     configure: (proxy: any, _options: any) => {
       proxy.on('error', (err: any, _req: any, _res: any) => {

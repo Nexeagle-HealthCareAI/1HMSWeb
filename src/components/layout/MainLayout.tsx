@@ -91,7 +91,8 @@ import {
   ClipboardList,
   Pill,
   Users2,
-  CalendarCheck2
+  CalendarCheck2,
+  MessageSquare,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
@@ -109,6 +110,7 @@ import { PWAInstallBanner } from './PWAInstallBanner';
 import { DemoWelcomeBanner } from './DemoWelcomeBanner';
 import { HeaderLanguageSelector } from '@/components/shared/HeaderLanguageSelector';
 import { AlertBell } from '@/features/alerts/components/AlertBell';
+import { ChatBell } from '@/features/chat/components/ChatBell';
 import { cn } from '@/lib/utils';
 import { motion, AnimatePresence } from 'framer-motion';
 import { BOARD_ACCESS } from '@/config/boardAccess';
@@ -284,6 +286,7 @@ export const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
     { id: 'health-wiki', name: 'Health Wiki', icon: BookOpen, path: '/health-wiki', badge: healthWikiPending },
     { id: 'hr', name: t('mainNav.hr'), icon: Users2, path: '/hr' },
     { id: 'my-hr', name: t('mainNav.myHr'), icon: CalendarCheck2, path: '/my-hr' },
+    { id: 'chat', name: t('mainNav.chat'), icon: MessageSquare, path: '/chat' },
   ];
 
   // Filter navigation items by real backend-granted PermissionKeys (boardAccess.ts is the
@@ -460,6 +463,9 @@ export const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
 
               {/* Vita assistant: opens the side drawer (also Ctrl+K) */}
               {VITA_API_URL && <VitaNavButton />}
+
+              {/* Team chat: shown on phones too */}
+              <ChatBell />
 
               {/* Alerts */}
               <div className="hidden md:block">

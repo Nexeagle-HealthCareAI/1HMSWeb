@@ -79,6 +79,7 @@ const PathologyDashboard = lazy(() => import('@/features/pathology/components/Pa
 const PathologyOrderDetailPage = lazy(() => import('@/features/pathology/pages/PathologyOrderDetailPage').then(module => ({ default: module.default })));
 const PharmacyRetailDashboard = lazy(() => import('@/features/pharmacy/components/PharmacyRetailDashboard').then(module => ({ default: module.PharmacyRetailDashboard })));
 const HrDashboardPage = lazy(() => import('@/features/hr/pages/HrDashboardPage').then(module => ({ default: module.HrDashboardPage })));
+const ChatPage = lazy(() => import('@/features/chat/pages/ChatPage').then(module => ({ default: module.ChatPage })));
 const MyHrPage = lazy(() => import('@/features/hr/pages/MyHrPage').then(module => ({ default: module.MyHrPage })));
 
 
@@ -681,6 +682,18 @@ export const AppRoutes: React.FC = () => {
                 <RouteGuard requiredPermissions={getRequiredPermissions('/hr')}>
                   <MainLayout>
                     <HrDashboardPage />
+                  </MainLayout>
+                </RouteGuard>
+              }
+            />
+
+            {/* Team chat: everyone who signs in */}
+            <Route
+              path="/chat"
+              element={
+                <RouteGuard>
+                  <MainLayout>
+                    <ChatPage />
                   </MainLayout>
                 </RouteGuard>
               }
