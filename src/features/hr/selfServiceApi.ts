@@ -103,7 +103,9 @@ export function useMyHr(hospitalId: string, year: number, month: number) {
     queryKey: MY_HR_KEY(hospitalId, year, month),
     queryFn: () => apiClient.get<MyHr>(`/api/v1/hr/me?hospitalId=${encodeURIComponent(hospitalId)}&year=${year}&month=${month}`),
     enabled: !!hospitalId,
-    staleTime: 30_000,
+    // The app keeps query results across reloads; always ask the server again when the page opens.
+    staleTime: 0,
+    refetchOnMount: 'always',
   });
 }
 
@@ -153,6 +155,9 @@ export function useHrAccess(hospitalId: string, enabled = true) {
     queryFn: () => apiClient.get<HrAccess>(`/api/v1/hr/access?hospitalId=${encodeURIComponent(hospitalId)}`),
     enabled: !!hospitalId && enabled,
     retry: false,
+    // Who holds which switch must never be shown from an old saved copy.
+    staleTime: 0,
+    refetchOnMount: 'always',
   });
 }
 
