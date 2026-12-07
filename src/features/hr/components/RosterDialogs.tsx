@@ -18,9 +18,9 @@ import type { HrDutyRoster, HrEmployee, HrHospitalShift } from '../types';
 // Portalled to <body>: inside the page it shares the page's stacking layer, and the mobile bottom
 // bar (z-[60], outside that layer) is drawn over it whatever its own z-index.
 export const Overlay: React.FC<{ title: string; onClose: () => void; children: React.ReactNode; footer?: React.ReactNode; wide?: boolean }> = ({ title, onClose, children, footer, wide }) => createPortal(
-  <div className="fixed inset-0 z-[70] bg-black/40 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4" onClick={onClose}>
+  <div className="fixed inset-0 z-[70] bg-black/40 flex items-end sm:items-center justify-center sm:p-4" onClick={onClose}>
     <div
-      className={`relative z-[71] w-full ${wide ? 'sm:max-w-2xl' : 'sm:max-w-md'} max-h-[92vh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-white dark:bg-gray-950 shadow-2xl border border-gray-200 dark:border-gray-800`}
+      className={`relative z-[71] w-full ${wide ? 'sm:max-w-2xl' : 'sm:max-w-md'} max-h-[92vh] flex flex-col rounded-t-3xl sm:rounded-xl bg-white dark:bg-gray-950 border border-gray-200 dark:border-gray-800`}
       onClick={e => e.stopPropagation()}
     >
       <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100 dark:border-gray-800">
@@ -127,7 +127,7 @@ export const AssignDutyDialog: React.FC<{
             <div className="grid grid-cols-3 gap-2">
               {([['day', 'This day'], ['weekdays', 'Mon–Sat'], ['week', 'Whole week']] as const).map(([v, l]) => (
                 <button key={v} onClick={() => setRepeat(v)}
-                  className={`px-2 py-2 rounded-xl text-xs font-semibold border ${repeat === v ? 'border-brand-500 bg-brand-50 text-brand-700 dark:bg-brand-900/30 dark:text-brand-300' : 'border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300'}`}>
+                  className={`px-2 py-2 rounded-xl text-xs font-semibold border ${repeat === v ? 'border-blue-500 bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300' : 'border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300'}`}>
                   {l}
                 </button>
               ))}
@@ -140,7 +140,7 @@ export const AssignDutyDialog: React.FC<{
             <span>On call</span>
             <Switch checked={onCall} onCheckedChange={setOnCall} />
           </div>
-          <button className="text-xs font-semibold text-brand-600 hover:underline" onClick={onManageShifts}>Manage shifts</button>
+          <button className="text-xs font-semibold text-blue-600 hover:underline" onClick={onManageShifts}>Manage shifts</button>
         </>
       )}
     </Overlay>
@@ -219,7 +219,7 @@ export const ShiftManagerDialog: React.FC<{ hospitalId: string; onClose: () => v
                 <div className="text-sm font-semibold text-gray-900 dark:text-white">{s.shiftName} <span className="font-mono text-xs text-gray-400">{s.shiftCode}</span></div>
                 <div className="text-xs text-gray-500">{fmtTime(s)} · grace {s.gracePeriodMinutes} min{s.nightAllowanceAmount > 0 ? ` · night ₹${s.nightAllowanceAmount}` : ''}{s.isActive ? '' : ' · not in use'}</div>
               </div>
-              <button className="p-2 rounded-lg text-gray-400 hover:text-brand-600 hover:bg-brand-50 dark:hover:bg-brand-900/30" onClick={() => startEdit(s)} aria-label={`Edit ${s.shiftName}`}>
+              <button className="p-2 rounded-lg text-gray-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/30" onClick={() => startEdit(s)} aria-label={`Edit ${s.shiftName}`}>
                 <Pencil className="h-4 w-4" />
               </button>
             </div>

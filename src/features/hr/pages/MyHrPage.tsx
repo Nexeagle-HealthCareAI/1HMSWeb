@@ -118,7 +118,7 @@ export const MyHrPage: React.FC = () => {
         {isError && <p className="text-red-600">Your HR page could not be loaded. Check the connection and try again.</p>}
 
         {data && !data.linked && (
-          <div className="rounded-2xl border border-amber-200 bg-amber-50 dark:bg-amber-900/20 dark:border-amber-800 p-5 text-amber-900 dark:text-amber-200">
+          <div className="rounded-xl border border-amber-200 bg-amber-50 dark:bg-amber-900/20 dark:border-amber-800 p-5 text-amber-900 dark:text-amber-200">
             <p className="font-semibold">Your login is not linked to a staff record yet</p>
             <p className="text-sm mt-1">{data.message}</p>
           </div>
@@ -131,7 +131,7 @@ export const MyHrPage: React.FC = () => {
               <h2 id="left-h" className="text-lg font-semibold text-gray-900 dark:text-white">Leave left in {data.year}</h2>
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
                 {data.balances.map(b => (
-                  <div key={b.leaveType} className="rounded-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-4">
+                  <div key={b.leaveType} className="rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-4">
                     <div className="text-sm text-gray-600 dark:text-gray-400">{LEAVE_LABEL[b.leaveType] || b.leaveType}</div>
                     <div className="text-3xl font-bold tabular-nums text-gray-900 dark:text-white">{Number(b.left - b.pending).toLocaleString('en-IN')}</div>
                     <div className="text-xs text-gray-500 dark:text-gray-400">
@@ -144,7 +144,7 @@ export const MyHrPage: React.FC = () => {
 
             <div className="grid lg:grid-cols-5 gap-6 items-start">
               {/* Attendance calendar */}
-              <section aria-labelledby="cal-h" className="lg:col-span-3 rounded-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-4 sm:p-5 space-y-4">
+              <section aria-labelledby="cal-h" className="lg:col-span-3 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-4 sm:p-5 space-y-4">
                 <div className="flex items-center justify-between gap-2">
                   <h2 id="cal-h" className="text-lg font-semibold text-gray-900 dark:text-white">Attendance, {format(month, 'MMMM yyyy')}</h2>
                   <div className="flex gap-1">
@@ -168,7 +168,7 @@ export const MyHrPage: React.FC = () => {
                     const isToday = d.date === today;
                     return (
                       <div key={d.date} title={dayTitle(d)}
-                        className={`min-h-[56px] rounded-xl border p-1.5 flex flex-col ${s.cls} ${isToday ? 'ring-2 ring-brand-500' : ''}`}>
+                        className={`min-h-[56px] rounded-xl border p-1.5 flex flex-col ${s.cls} ${isToday ? 'ring-2 ring-[#0f5fb8]' : ''}`}>
                         <span className="text-sm font-bold tabular-nums">{parseISO(d.date).getDate()}</span>
                         <span className="text-[11px] leading-tight">{s.label}</span>
                         {d.punchIn && <span className="text-[11px] leading-tight tabular-nums">{time(d.punchIn)}{d.punchOut ? `–${time(d.punchOut)}` : ''}</span>}
@@ -189,7 +189,7 @@ export const MyHrPage: React.FC = () => {
               </section>
 
               {/* Apply */}
-              <section aria-labelledby="apply-h" className="lg:col-span-2 rounded-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-4 sm:p-5">
+              <section aria-labelledby="apply-h" className="lg:col-span-2 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-4 sm:p-5">
                 <h2 id="apply-h" className="text-lg font-semibold text-gray-900 dark:text-white">Apply for leave</h2>
                 <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">{data.approverText}</p>
                 <form onSubmit={submit} className="mt-4 space-y-3">
@@ -223,7 +223,7 @@ export const MyHrPage: React.FC = () => {
                       className="mt-1 w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2" />
                   </label>
                   <button type="submit" disabled={apply.isPending}
-                    className="w-full h-11 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold flex items-center justify-center gap-2 disabled:opacity-60">
+                    className="w-full h-11 rounded-xl bg-[#0f5fb8] hover:bg-[#0c4f99] text-white font-semibold flex items-center justify-center gap-2 disabled:opacity-60">
                     {apply.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
                     {data.isHead ? 'Record leave' : 'Send request'}
                   </button>
@@ -233,7 +233,7 @@ export const MyHrPage: React.FC = () => {
 
             <div className="grid lg:grid-cols-5 gap-6 items-start">
               {/* My requests */}
-              <section aria-labelledby="req-h" className="lg:col-span-3 rounded-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-4 sm:p-5 space-y-3">
+              <section aria-labelledby="req-h" className="lg:col-span-3 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-4 sm:p-5 space-y-3">
                 <h2 id="req-h" className="text-lg font-semibold text-gray-900 dark:text-white">My requests</h2>
                 {data.requests.length === 0 && (
                   <p className="text-sm text-gray-500 dark:text-gray-400 flex items-center gap-2"><UmbrellaOff className="h-4 w-4" /> No leave requests yet.</p>
@@ -270,7 +270,7 @@ export const MyHrPage: React.FC = () => {
               </section>
 
               {/* Duties */}
-              <section aria-labelledby="duty-h" className="lg:col-span-2 rounded-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-4 sm:p-5 space-y-3">
+              <section aria-labelledby="duty-h" className="lg:col-span-2 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-4 sm:p-5 space-y-3">
                 <h2 id="duty-h" className="text-lg font-semibold text-gray-900 dark:text-white flex items-center gap-2"><CalendarCheck2 className="h-5 w-5" /> My duties this week</h2>
                 {data.duties.length === 0 && <p className="text-sm text-gray-500 dark:text-gray-400">No duties planned for the next seven days.</p>}
                 <ul className="space-y-2">

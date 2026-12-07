@@ -48,7 +48,7 @@ export const HrTodayPanel: React.FC<Props> = ({ hospitalId, canLeave, canAttenda
 
   return (
     <div className="grid lg:grid-cols-3 gap-6 items-start">
-      <section aria-labelledby="needs-h" className="lg:col-span-2 rounded-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-4 sm:p-5 space-y-4">
+      <section aria-labelledby="needs-h" className="lg:col-span-2 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-4 sm:p-5 space-y-4">
         <h2 id="needs-h" className="text-lg font-semibold text-gray-900 dark:text-white">Needs you today</h2>
         {leavesLoading && <div className="flex items-center gap-2 text-gray-500"><Loader2 className="h-4 w-4 animate-spin" /> Loading…</div>}
         {!leavesLoading && nothing && (
@@ -80,11 +80,11 @@ export const HrTodayPanel: React.FC<Props> = ({ hospitalId, canLeave, canAttenda
                   ) : (
                     <div className="flex gap-2">
                       <button type="button" onClick={() => { setRejecting(l.id); setReason(''); }}
-                        className="h-11 px-4 rounded-xl border border-gray-300 dark:border-gray-700 text-sm font-semibold flex items-center gap-1.5 hover:bg-gray-50 dark:hover:bg-gray-800">
+                        className="h-11 px-4 rounded-xl border border-gray-300 dark:border-gray-700 text-sm font-semibold flex items-center gap-1.5 whitespace-nowrap hover:bg-gray-50 dark:hover:bg-gray-800">
                         <XCircle className="h-4 w-4" /> Not approve
                       </button>
                       <button type="button" disabled={decide.isPending} onClick={() => act(l.id, 'APPROVED')}
-                        className="h-11 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold flex items-center gap-1.5">
+                        className="h-11 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold flex items-center gap-1.5 whitespace-nowrap">
                         <CheckCircle2 className="h-4 w-4" /> Approve
                       </button>
                     </div>
@@ -111,7 +111,7 @@ export const HrTodayPanel: React.FC<Props> = ({ hospitalId, canLeave, canAttenda
 
         {unmapped.length > 0 && (
           <div className="rounded-xl border border-gray-200 dark:border-gray-800 p-3 flex flex-wrap items-center gap-3">
-            <Fingerprint className="h-5 w-5 text-brand-600" aria-hidden="true" />
+            <Fingerprint className="h-5 w-5 text-blue-600" aria-hidden="true" />
             <div className="flex-1 min-w-[220px]">
               <div className="font-semibold text-gray-900 dark:text-white">{unmapped.length} reader ID{unmapped.length === 1 ? '' : 's'} not linked to anyone</div>
               <div className="text-sm text-gray-600 dark:text-gray-400">Their punches are held until each ID is linked to a staff member.</div>
@@ -137,17 +137,17 @@ export const HrTodayPanel: React.FC<Props> = ({ hospitalId, canLeave, canAttenda
 
       <aside className="space-y-4">
         {withHead.length > 0 && (
-          <section className="rounded-2xl bg-violet-50 dark:bg-violet-900/20 border border-violet-200 dark:border-violet-800 p-4">
+          <section className="rounded-xl bg-violet-50 dark:bg-violet-900/20 border border-violet-200 dark:border-violet-800 p-4">
             <h2 className="font-semibold text-violet-900 dark:text-violet-200">With the Admin doctor</h2>
             <p className="text-sm text-violet-800 dark:text-violet-300 mt-1">
               {withHead.map(l => `${l.employeeName}, ${format(parseISO(l.startDate), 'd MMM')}`).join(' · ')}
             </p>
           </section>
         )}
-        <section className="rounded-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-4 space-y-2">
+        <section className="rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-4 space-y-2">
           <h2 className="font-semibold text-gray-900 dark:text-white flex items-center gap-2"><UserRound className="h-4 w-4" /> Your own leave</h2>
           <p className="text-sm text-gray-600 dark:text-gray-400">Apply and see your own attendance on your page. Nobody approves their own request.</p>
-          <Link to="/my-hr" className="inline-flex h-11 items-center px-4 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold">My leave and attendance</Link>
+          <Link to="/my-hr" className="inline-flex h-11 items-center px-4 rounded-xl bg-[#0f5fb8] hover:bg-[#0c4f99] text-white text-sm font-semibold">My leave and attendance</Link>
         </section>
       </aside>
     </div>

@@ -60,7 +60,7 @@ export const EnterLeaveDialog: React.FC<{ hospitalId: string; onClose: () => voi
       {employeeId && balance && (
         <div className="grid grid-cols-5 gap-1.5 text-center">
           {TYPES.filter(t => t.key).map(t => (
-            <div key={t.value} className={`rounded-xl px-1 py-2 border text-xs ${type === t.value ? 'border-brand-400 bg-brand-50 dark:bg-brand-900/30' : 'border-gray-200 dark:border-gray-800'}`}>
+            <div key={t.value} className={`rounded-xl px-1 py-2 border text-xs ${type === t.value ? 'border-blue-400 bg-blue-50 dark:bg-blue-900/30' : 'border-gray-200 dark:border-gray-800'}`}>
               <div className="font-bold text-gray-900 dark:text-white">{balance[t.key!]}</div>
               <div className="text-[10px] text-gray-500">{t.label}</div>
             </div>

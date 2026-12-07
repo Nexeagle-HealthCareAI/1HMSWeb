@@ -42,7 +42,7 @@ const FormShell: React.FC<{
   saveLabel?: string;
   children: React.ReactNode;
 }> = ({ title, onCancel, onSave, saving, saveLabel = 'Save', children }) => (
-  <div className="rounded-2xl border border-brand-200 dark:border-brand-800/50 bg-white dark:bg-gray-900 p-4 space-y-3">
+  <div className="rounded-xl border border-blue-200 dark:border-blue-800/50 bg-white dark:bg-gray-900 p-4 space-y-3">
     <h3 className="text-sm font-bold text-gray-900 dark:text-white">{title}</h3>
     {children}
     <div className="flex gap-2 pt-1">

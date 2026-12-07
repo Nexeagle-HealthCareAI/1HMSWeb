@@ -66,9 +66,9 @@ export const PayrollSettingsCard: React.FC<{ hospitalId: string }> = ({ hospital
     setForm(f => ({ ...f, weeklyOffDays: f.weeklyOffDays.includes(code) ? f.weeklyOffDays.filter(d => d !== code) : [...f.weeklyOffDays, code] }));
 
   return (
-    <section className="rounded-3xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-5 space-y-5">
+    <section className="rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-5 space-y-5">
       <header className="flex items-center gap-3">
-        <div className="p-2.5 rounded-xl bg-brand-50 dark:bg-brand-900/30"><CalendarOff className="h-5 w-5 text-brand-600" /></div>
+        <div className="p-2.5 rounded-xl bg-blue-50 dark:bg-blue-900/30"><CalendarOff className="h-5 w-5 text-blue-600" /></div>
         <div>
           <h3 className="text-base font-bold text-gray-900 dark:text-white">Weekly offs &amp; holidays</h3>
           <p className="text-xs text-gray-500">Controls which non-working days are paid in payroll. Default: paid.</p>
@@ -86,7 +86,7 @@ export const PayrollSettingsCard: React.FC<{ hospitalId: string }> = ({ hospital
                 type="button"
                 aria-pressed={on}
                 onClick={() => toggleDay(d.code)}
-                className={`h-11 min-w-[3.25rem] rounded-xl border text-sm font-semibold transition-colors ${on ? 'bg-brand-600 text-white border-brand-600' : 'bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-300 border-gray-300 dark:border-gray-700'}`}
+                className={`h-11 min-w-[3.25rem] rounded-xl border text-sm font-semibold transition-colors ${on ? 'bg-blue-600 text-white border-blue-600' : 'bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-300 border-gray-300 dark:border-gray-700'}`}
               >
                 {d.label}
               </button>

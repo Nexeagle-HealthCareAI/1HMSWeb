@@ -193,7 +193,7 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({ hospitalId, 
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-black/50 backdrop-blur-sm z-[70]"
+            className="fixed inset-0 bg-black/50 z-[70]"
             onClick={onClose}
           />
           <motion.div
@@ -201,17 +201,17 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({ hospitalId, 
             animate={{ x: 0 }}
             exit={{ x: '100%' }}
             transition={{ type: 'spring', damping: 25, stiffness: 200 }}
-            className="fixed top-0 right-0 h-full w-full sm:max-w-xl z-[71] bg-white dark:bg-gray-950 shadow-2xl border-l border-gray-200 dark:border-gray-800 flex flex-col"
+            className="fixed top-0 right-0 h-full w-full sm:max-w-xl z-[71] bg-white dark:bg-gray-950 border-l border-gray-200 dark:border-gray-800 flex flex-col"
           >
             <div className="flex flex-col h-full overflow-hidden">
               {/* Header */}
-              <div className="bg-gradient-to-r from-brand-500 to-purple-600 p-5 flex-shrink-0">
+              <div className="p-5 flex-shrink-0 border-b border-gray-200 dark:border-gray-800">
                 <div className="flex items-center justify-between">
                   <div>
-                    <h2 className="text-lg font-bold text-white">Add New Staff Member</h2>
-                    <p className="text-white/70 text-xs mt-0.5">Step {stepIndex + 1} of {STEPS.length} — {STEPS[stepIndex].label}</p>
+                    <h2 className="text-lg font-semibold text-gray-900 dark:text-white">Add staff</h2>
+                    <p className="text-gray-600 dark:text-gray-400 text-sm mt-0.5">Step {stepIndex + 1} of {STEPS.length} — {STEPS[stepIndex].label}</p>
                   </div>
-                  <button onClick={onClose} aria-label="Close" className="h-11 w-11 flex items-center justify-center rounded-xl bg-white/20 hover:bg-white/30 text-white transition-colors">
+                  <button onClick={onClose} aria-label="Close" className="h-11 w-11 flex items-center justify-center rounded-lg text-gray-500 hover:text-gray-900 hover:bg-gray-100 dark:hover:bg-gray-800">
                     <X className="h-5 w-5" />
                   </button>
                 </div>
@@ -222,7 +222,7 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({ hospitalId, 
                     <div
                       key={step.id}
                       className={`flex-1 h-1.5 rounded-full transition-all duration-300 ${
-                        idx <= stepIndex ? 'bg-white' : 'bg-white/30'
+                        idx <= stepIndex ? 'bg-[#0f5fb8]' : 'bg-gray-200 dark:bg-gray-700'
                       }`}
                     />
                   ))}
@@ -230,14 +230,14 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({ hospitalId, 
               </div>
 
               {/* Step indicators */}
-              <div className="flex border-b border-gray-100 dark:border-gray-800 px-4 bg-gray-50 dark:bg-gray-900/50 flex-shrink-0 overflow-x-auto">
+              <div className="flex border-b border-gray-100 dark:border-gray-800 px-4 bg-gray-50 dark:bg-gray-900 flex-shrink-0 overflow-x-auto">
                 {STEPS.map((step, idx) => (
                   <button
                     key={step.id}
                     onClick={() => idx <= stepIndex && setCurrentStep(step.id)}
                     className={`flex items-center gap-1 text-xs px-2 py-2.5 border-b-2 transition-colors ${
                       step.id === currentStep
-                        ? 'border-brand-500 text-brand-600 dark:text-brand-400 font-semibold'
+                        ? 'border-blue-500 text-blue-600 dark:text-blue-400 font-semibold'
                         : idx < stepIndex
                         ? 'border-transparent text-emerald-600 dark:text-emerald-400 cursor-pointer'
                         : 'border-transparent text-gray-400 cursor-default'
@@ -279,7 +279,7 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({ hospitalId, 
                       {currentStep === 'personal' && (
                         <>
                           <div className="flex items-center gap-4">
-                            <div className="h-16 w-16 shrink-0 rounded-2xl bg-gray-100 dark:bg-gray-800 overflow-hidden flex items-center justify-center">
+                            <div className="h-16 w-16 shrink-0 rounded-xl bg-gray-100 dark:bg-gray-800 overflow-hidden flex items-center justify-center">
                               {photo
                                 ? <img src={photo.preview} alt="Staff photo" className="h-full w-full object-cover" />
                                 : <User className="h-7 w-7 text-gray-400" aria-hidden="true" />}
@@ -313,9 +313,9 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({ hospitalId, 
                               <Select value={formData.gender} onValueChange={v => update('gender', v)}>
                                 <SelectTrigger className="rounded-xl"><SelectValue /></SelectTrigger>
                                 <SelectContent>
-                                  <SelectItem value="Male">👨 Male</SelectItem>
-                                  <SelectItem value="Female">👩 Female</SelectItem>
-                                  <SelectItem value="Other">⚧ Other</SelectItem>
+                                  <SelectItem value="Male">Male</SelectItem>
+                                  <SelectItem value="Female">Female</SelectItem>
+                                  <SelectItem value="Other">Other</SelectItem>
                                 </SelectContent>
                               </Select>
                             </div>
@@ -335,7 +335,7 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({ hospitalId, 
                                 <SelectTrigger className="rounded-xl"><SelectValue placeholder="Select" /></SelectTrigger>
                                 <SelectContent>
                                   {['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'].map(bg => (
-                                    <SelectItem key={bg} value={bg}>🩸 {bg}</SelectItem>
+                                    <SelectItem key={bg} value={bg}>{bg}</SelectItem>
                                   ))}
                                 </SelectContent>
                               </Select>
@@ -355,10 +355,10 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({ hospitalId, 
                             <Label className="text-xs font-semibold text-gray-600 dark:text-gray-400">Employment Type *</Label>
                             <div className="grid grid-cols-2 gap-2">
                               {([
-                                { value: 'FULL_TIME_SALARIED', label: '💰 Salaried Staff', sub: 'TDS Sec 192 · PF · ESI' },
-                                { value: 'VISITING_CONSULTANT', label: '🩺 Visiting Consultant', sub: 'TDS Sec 194J' },
-                                { value: 'CONTRACTUAL', label: '📋 Contractual', sub: 'Fixed-term contract' },
-                                { value: 'INTERN', label: '🎓 Intern', sub: 'Training / Probation' },
+                                { value: 'FULL_TIME_SALARIED', label: 'Salaried staff', sub: 'TDS Sec 192 · PF · ESI' },
+                                { value: 'VISITING_CONSULTANT', label: 'Visiting consultant', sub: 'TDS Sec 194J' },
+                                { value: 'CONTRACTUAL', label: 'Contract', sub: 'Fixed-term contract' },
+                                { value: 'INTERN', label: 'Intern', sub: 'Training / Probation' },
                               ] as const).map(opt => (
                                 <button
                                   key={opt.value}
@@ -366,7 +366,7 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({ hospitalId, 
                                   onClick={() => update('employmentType', opt.value)}
                                   className={`text-left p-3 rounded-xl border-2 transition-all text-xs ${
                                     formData.employmentType === opt.value
-                                      ? 'border-brand-500 bg-brand-50 dark:bg-brand-900/20'
+                                      ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20'
                                       : 'border-gray-200 dark:border-gray-700 hover:border-gray-300'
                                   }`}
                                 >
@@ -435,7 +435,7 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({ hospitalId, 
                               <SelectTrigger className="rounded-xl"><SelectValue placeholder="Select bank" /></SelectTrigger>
                               <SelectContent>
                                 {['HDFC Bank', 'SBI', 'ICICI Bank', 'Axis Bank', 'Kotak Mahindra Bank', 'Bank of India', 'Punjab National Bank', 'Union Bank of India', 'Bank of Baroda', 'Canara Bank'].map(b => (
-                                  <SelectItem key={b} value={b}>🏦 {b}</SelectItem>
+                                  <SelectItem key={b} value={b}>{b}</SelectItem>
                                 ))}
                               </SelectContent>
                             </Select>
@@ -550,7 +550,7 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({ hospitalId, 
 
               {/* Footer actions */}
               {!success && (
-                <div className="border-t border-gray-100 dark:border-gray-800 p-4 flex items-center justify-between bg-gray-50 dark:bg-gray-900/50 flex-shrink-0 mt-auto">
+                <div className="border-t border-gray-100 dark:border-gray-800 p-4 flex items-center justify-between bg-gray-50 dark:bg-gray-900 flex-shrink-0 mt-auto">
                   <Button
                     variant="ghost"
                     size="sm"
@@ -567,9 +567,9 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({ hospitalId, 
                       size="sm"
                       onClick={handleSubmit}
                       disabled={isPending}
-                      className="gap-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white border-0 shadow-lg"
+                      className="gap-1.5 rounded-xl bg-[#0f5fb8] hover:bg-[#0c4f99] text-white border-0"
                     >
-                      {isPending ? 'Saving...' : '✓ Save Staff Member'}
+                      {isPending ? 'Saving…' : 'Save'}
                     </Button>
                   ) : (
                     <Button size="sm" onClick={handleNext} className="gap-1.5 rounded-xl">

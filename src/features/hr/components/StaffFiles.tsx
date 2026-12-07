@@ -45,19 +45,19 @@ export const StaffPhoto: React.FC<{ employee: HrEmployee; hospitalId: string; in
 
   return (
     <div className="relative shrink-0">
-      <div className="w-16 h-16 rounded-2xl bg-white/20 backdrop-blur-sm flex items-center justify-center text-white font-bold text-2xl shadow-lg border border-white/30 overflow-hidden">
+      <div className="w-16 h-16 rounded-xl bg-gray-100 dark:bg-gray-800 flex items-center justify-center text-gray-600 dark:text-gray-300 font-semibold text-xl border border-gray-200 dark:border-gray-700 overflow-hidden">
         {employee.photoUrl
           ? <img src={employee.photoUrl} alt={`${employee.firstName} ${employee.lastName}`} className="h-full w-full object-cover" />
           : initials}
         {busy && (
-          <div className="absolute inset-0 flex items-center justify-center bg-black/30 rounded-2xl">
+          <div className="absolute inset-0 flex items-center justify-center bg-black/30 rounded-xl">
             <Loader2 className="h-5 w-5 animate-spin text-white" aria-label="Saving photo" />
           </div>
         )}
       </div>
       {canManage && (
         <div className="mt-1.5 flex items-center gap-1">
-          <label className="inline-flex h-7 items-center gap-1 rounded-lg bg-white/25 px-2 text-[11px] font-semibold text-white cursor-pointer hover:bg-white/35">
+          <label className="inline-flex h-8 items-center gap-1 rounded-md border border-gray-300 dark:border-gray-700 px-2 text-xs font-medium text-gray-700 dark:text-gray-300 cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800">
             <Camera className="h-3 w-3" aria-hidden="true" />
             {employee.photoUrl ? 'Change' : 'Photo'}
             <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={busy}
@@ -65,7 +65,7 @@ export const StaffPhoto: React.FC<{ employee: HrEmployee; hospitalId: string; in
           </label>
           {employee.photoUrl && (
             <button type="button" aria-label="Remove photo" disabled={busy}
-              className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-white/25 text-white hover:bg-white/35"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-gray-300 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800"
               onClick={async () => { try { await remove.mutateAsync(); toast.success('Photo removed'); } catch (e) { failure(e); } }}>
               <Trash2 className="h-3 w-3" />
             </button>

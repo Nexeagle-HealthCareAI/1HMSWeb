@@ -42,21 +42,6 @@ interface EmployeeDrawerProps {
 
 type Tab = 'profile' | 'credentials' | 'payroll' | 'health' | 'documents';
 
-const AVATAR_COLORS = [
-  'from-emerald-400 to-teal-500',
-  'from-violet-400 to-purple-500',
-  'from-rose-400 to-pink-500',
-  'from-sky-400 to-blue-500',
-  'from-amber-400 to-orange-500',
-  'from-indigo-400 to-violet-500',
-];
-
-function getAvatarColor(id: string) {
-  if (!id) return AVATAR_COLORS[0];
-  const idx = id.charCodeAt(id.length - 1) % AVATAR_COLORS.length;
-  return AVATAR_COLORS[idx];
-}
-
 /** Formats an ISO date, showing a dash for an empty or unreadable one instead of throwing. */
 function fmtDate(value: string | undefined | null, pattern = 'dd MMM yyyy') {
   if (!value) return '—';
@@ -83,7 +68,7 @@ function formatINR(n: number) {
 }
 
 const InfoRow: React.FC<{ icon: React.ReactNode; label: string; value: React.ReactNode }> = ({ icon, label, value }) => (
-  <div className="flex items-start gap-3 py-2.5 border-b border-gray-100 dark:border-gray-800/60 last:border-0">
+  <div className="flex items-start gap-3 py-2.5 border-b border-gray-100 dark:border-gray-800 last:border-0">
     <div className="mt-0.5 p-1.5 rounded-lg bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400">
       {icon}
     </div>
@@ -104,7 +89,6 @@ export const EmployeeDrawer: React.FC<EmployeeDrawerProps> = ({ employee: listEm
   const { data: liveFeeConfig } = useConsultantFeeConfig(employee?.payrollTrack === 'TRACK_B_CONSULTANT' ? employee.id : '');
 
   if (!employee) return null;
-  const avatarGradient = getAvatarColor(employee.id);
   const initials = `${employee.firstName?.[0] ?? ''}${employee.lastName?.[0] ?? ''}`.toUpperCase();
   const stopEditing = () => setEditing(null);
   const closeDrawer = () => { setEditing(null); onClose(); };
@@ -127,7 +111,7 @@ export const EmployeeDrawer: React.FC<EmployeeDrawerProps> = ({ employee: listEm
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-black/40 backdrop-blur-sm z-[70]"
+            className="fixed inset-0 bg-black/40 z-[70]"
             onClick={closeDrawer}
           />
 
@@ -137,26 +121,25 @@ export const EmployeeDrawer: React.FC<EmployeeDrawerProps> = ({ employee: listEm
             animate={{ x: 0 }}
             exit={{ x: '100%' }}
             transition={{ type: 'spring', damping: 30, stiffness: 300 }}
-            className="fixed right-0 top-0 h-full w-full sm:w-[480px] z-[71] flex flex-col bg-white dark:bg-gray-950 shadow-2xl"
+            className="fixed right-0 top-0 h-full w-full sm:w-[480px] z-[71] flex flex-col bg-white dark:bg-gray-950"
           >
             {/* Header */}
-            <div className={`bg-gradient-to-r ${avatarGradient} p-5 relative overflow-hidden`}>
-              <div className="absolute inset-0 opacity-20 bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-white via-transparent to-transparent" />
+            <div className="p-5 relative border-b border-gray-200 dark:border-gray-800">
               <button
                 onClick={closeDrawer}
                 aria-label="Close"
-                className="absolute top-2 right-2 z-20 h-11 w-11 flex items-center justify-center rounded-xl bg-white/20 hover:bg-white/30 text-white transition-colors"
+                className="absolute top-2 right-2 z-20 h-11 w-11 flex items-center justify-center rounded-lg text-gray-500 hover:text-gray-900 hover:bg-gray-100 dark:hover:bg-gray-800 dark:hover:text-white"
               >
                 <X className="h-5 w-5" />
               </button>
 
-              <div className="flex items-center gap-4 relative z-10">
+              <div className="flex items-start gap-4 pr-10">
                 <StaffPhoto employee={employee} hospitalId={hospitalId} initials={initials} canManage={!!employee.documentsShown} />
                 <div>
-                  <h2 className="text-xl font-bold text-white">{employee.firstName} {employee.lastName}</h2>
-                  <p className="text-white/80 text-sm mt-0.5">{employee.designation}</p>
-                  <div className="flex items-center gap-2 mt-2">
-                    <span className="text-xs font-mono bg-white/20 text-white px-2 py-0.5 rounded-lg">{employee.employeeCode}</span>
+                  <h2 className="text-xl font-semibold text-gray-900 dark:text-white">{employee.firstName} {employee.lastName}</h2>
+                  <p className="text-gray-600 dark:text-gray-400 text-sm mt-0.5">{employee.designation}</p>
+                  <div className="flex flex-wrap items-center gap-2 mt-2">
+                    <span className="text-xs font-mono bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 px-2 py-0.5 rounded-md">{employee.employeeCode}</span>
                     <EmploymentTypeBadge type={employee.employmentType} />
                     <TrackBadge track={employee.payrollTrack} />
                   </div>
@@ -165,14 +148,14 @@ export const EmployeeDrawer: React.FC<EmployeeDrawerProps> = ({ employee: listEm
             </div>
 
             {/* Tab navigation */}
-            <div className="flex overflow-x-auto border-b border-gray-200 dark:border-gray-800 px-4 bg-gray-50 dark:bg-gray-900/50">
+            <div className="flex overflow-x-auto border-b border-gray-200 dark:border-gray-800 px-4 bg-gray-50 dark:bg-gray-900">
               {tabs.map(tab => (
                 <button
                   key={tab.id}
                   onClick={() => { setActiveTab(tab.id); setEditing(null); }}
                   className={`flex shrink-0 items-center gap-1.5 text-xs font-semibold px-3 py-3 border-b-2 transition-colors ${
                     activeTab === tab.id
-                      ? 'border-brand-500 text-brand-600 dark:text-brand-400'
+                      ? 'border-blue-500 text-blue-600 dark:text-blue-400'
                       : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300'
                   }`}
                 >
@@ -201,8 +184,8 @@ export const EmployeeDrawer: React.FC<EmployeeDrawerProps> = ({ employee: listEm
                   )}
                   {activeTab === 'profile' && editing?.kind !== 'profile' && (
                     <div className="space-y-4">
-                      <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-900/30 p-4">
-                        <h3 className="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-3">Personal Info</h3>
+                      <div className="rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-900/30 p-4">
+                        <h3 className="text-sm font-semibold text-gray-900 dark:text-white mb-3">Personal details</h3>
                         <InfoRow icon={<Calendar className="h-3.5 w-3.5" />} label="Date of Birth" value={fmtDate(employee.dob)} />
                         <InfoRow icon={<User className="h-3.5 w-3.5" />} label="Gender" value={employee.gender} />
                         <InfoRow icon={<Activity className="h-3.5 w-3.5" />} label="Blood Group" value={employee.bloodGroup} />
@@ -210,8 +193,8 @@ export const EmployeeDrawer: React.FC<EmployeeDrawerProps> = ({ employee: listEm
                         <InfoRow icon={<Mail className="h-3.5 w-3.5" />} label="Email" value={employee.email} />
                       </div>
 
-                      <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-900/30 p-4">
-                        <h3 className="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-3">Employment Details</h3>
+                      <div className="rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-900/30 p-4">
+                        <h3 className="text-sm font-semibold text-gray-900 dark:text-white mb-3">Job</h3>
                         <InfoRow icon={<Building2 className="h-3.5 w-3.5" />} label="Department" value={employee.departmentName} />
                         <InfoRow icon={<Award className="h-3.5 w-3.5" />} label="Designation" value={employee.designation} />
                         <InfoRow icon={<Calendar className="h-3.5 w-3.5" />} label="Date of Joining" value={fmtDate(employee.dateOfJoining)} />
@@ -224,8 +207,8 @@ export const EmployeeDrawer: React.FC<EmployeeDrawerProps> = ({ employee: listEm
                         )}
                       </div>
 
-                      <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-900/30 p-4">
-                        <h3 className="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-3">Statutory & Banking</h3>
+                      <div className="rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-900/30 p-4">
+                        <h3 className="text-sm font-semibold text-gray-900 dark:text-white mb-3">Statutory & Banking</h3>
                         <InfoRow icon={<CreditCard className="h-3.5 w-3.5" />} label="PAN Number" value={employee.panNumber} />
                         <InfoRow icon={<Shield className="h-3.5 w-3.5" />} label="UAN (PF)" value={employee.uanNumber} />
                         <InfoRow icon={<Shield className="h-3.5 w-3.5" />} label="ESI IP Number" value={employee.esiNumber} />
@@ -246,7 +229,7 @@ export const EmployeeDrawer: React.FC<EmployeeDrawerProps> = ({ employee: listEm
                         + Add Credential
                       </Button>
                       {detailLoading && !detail ? (
-                        <div className="h-24 rounded-2xl bg-gray-100 dark:bg-gray-800 animate-pulse" />
+                        <div className="h-24 rounded-xl bg-gray-100 dark:bg-gray-800 animate-pulse" />
                       ) : (!employee.credentials || employee.credentials.length === 0) ? (
                         <div className="text-center py-10 text-gray-400">
                           <Shield className="h-8 w-8 mx-auto mb-2 opacity-30" />
@@ -258,7 +241,7 @@ export const EmployeeDrawer: React.FC<EmployeeDrawerProps> = ({ employee: listEm
                         const isCritical = daysLeft >= 0 && daysLeft <= 30;
 
                         return (
-                          <div key={cred.id} className={`rounded-2xl border p-4 ${
+                          <div key={cred.id} className={`rounded-xl border p-4 ${
                             isExpired ? 'border-red-200 dark:border-red-800/50 bg-red-50/50 dark:bg-red-950/20'
                             : isCritical ? 'border-amber-200 dark:border-amber-800/50 bg-amber-50/50 dark:bg-amber-950/20'
                             : 'border-gray-200 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-900/30'
@@ -269,7 +252,7 @@ export const EmployeeDrawer: React.FC<EmployeeDrawerProps> = ({ employee: listEm
                                 <div className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">{cred.qualificationDegree} — {cred.degreeCompletionYear}</div>
                               </div>
                               <div className="flex items-center gap-2">
-                                <button className="text-xs font-semibold text-brand-600 dark:text-brand-400 hover:underline"
+                                <button className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline"
                                   onClick={() => setEditing({ kind: 'credential', credential: cred })}>Edit</button>
                                 {cred.isVerified ? (
                                   <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" aria-label="Verified" />
@@ -295,7 +278,7 @@ export const EmployeeDrawer: React.FC<EmployeeDrawerProps> = ({ employee: listEm
                                     <span className="text-gray-600 dark:text-gray-400">BLS</span>
                                     <span className={`font-medium ${daysUntil(cred.blsExpiryDate) < 0 ? 'text-red-600 dark:text-red-400' : 'text-gray-700 dark:text-gray-300'}`}>
                                       {fmtDate(cred.blsExpiryDate, 'MMM yyyy')}
-                                      {daysUntil(cred.blsExpiryDate) < 0 && ' ⚠️ EXPIRED'}
+                                      {daysUntil(cred.blsExpiryDate) < 0 && ' (expired)'}
                                     </span>
                                   </div>
                                 )}
@@ -326,7 +309,7 @@ export const EmployeeDrawer: React.FC<EmployeeDrawerProps> = ({ employee: listEm
                   {activeTab === 'payroll' && editing?.kind !== 'salary' && (
                     <div className="space-y-3">
                       {employee.payrollTrack === 'TRACK_A_SALARIED' && employee.salaryStructure ? (
-                        <div className="rounded-2xl border border-emerald-200 dark:border-emerald-800/50 bg-emerald-50/50 dark:bg-emerald-950/20 p-4">
+                        <div className="rounded-xl border border-emerald-200 dark:border-emerald-800/50 bg-emerald-50/50 dark:bg-emerald-950/20 p-4">
                           <div className="flex items-center gap-2 mb-3">
                             <div className="p-1.5 rounded-lg bg-emerald-100 dark:bg-emerald-900/50">
                               <IndianRupee className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
@@ -391,7 +374,7 @@ export const EmployeeDrawer: React.FC<EmployeeDrawerProps> = ({ employee: listEm
                           </div>
                         </div>
                       ) : employee.payrollTrack === 'TRACK_B_CONSULTANT' && liveFeeConfig ? (
-                        <div className="rounded-2xl border border-purple-200 dark:border-purple-800/50 bg-purple-50/50 dark:bg-purple-950/20 p-4">
+                        <div className="rounded-xl border border-purple-200 dark:border-purple-800/50 bg-purple-50/50 dark:bg-purple-950/20 p-4">
                           <div className="flex items-center justify-between mb-3">
                             <div className="flex items-center gap-2">
                               <div className="p-1.5 rounded-lg bg-purple-100 dark:bg-purple-900/50">
@@ -437,7 +420,7 @@ export const EmployeeDrawer: React.FC<EmployeeDrawerProps> = ({ employee: listEm
                           <Button size="sm" onClick={() => setIsFeeConfigOpen(true)}>Configure Fee Structure</Button>
                         </div>
                       ) : detailLoading && !detail ? (
-                        <div className="h-32 rounded-2xl bg-gray-100 dark:bg-gray-800 animate-pulse" />
+                        <div className="h-32 rounded-xl bg-gray-100 dark:bg-gray-800 animate-pulse" />
                       ) : (
                         <div className="text-center py-10 space-y-3">
                           <p className="text-gray-400 text-sm">No salary set — payroll skips this staff member until one is.</p>
@@ -465,14 +448,14 @@ export const EmployeeDrawer: React.FC<EmployeeDrawerProps> = ({ employee: listEm
                   {activeTab === 'health' && editing?.kind !== 'vaccination' && editing?.kind !== 'needleStick' && (
                     <div className="space-y-3">
                       {employee.vaccinationRecords && employee.vaccinationRecords.length > 0 ? (
-                        <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-900/30 p-4">
-                          <h3 className="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-3 flex items-center gap-2">
+                        <div className="rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-900/30 p-4">
+                          <h3 className="text-sm font-semibold text-gray-900 dark:text-white mb-3 flex items-center gap-2">
                             <Syringe className="h-3.5 w-3.5" />
                             Vaccination Record
                           </h3>
                           <div className="space-y-2">
                             {employee.vaccinationRecords.map(vac => (
-                              <div key={vac.id} className="flex items-center justify-between py-1.5 border-b border-gray-100 dark:border-gray-800/60 last:border-0">
+                              <div key={vac.id} className="flex items-center justify-between py-1.5 border-b border-gray-100 dark:border-gray-800 last:border-0">
                                 <div>
                                   <div className="text-sm font-medium text-gray-800 dark:text-gray-200">{vac.vaccineName}</div>
                                   <div className="text-xs text-gray-400 dark:text-gray-500">Dose {vac.doseNumber} · {fmtDate(vac.administeredOn)}{vac.batchNumber ? ` · Batch ${vac.batchNumber}` : ''}</div>
@@ -490,8 +473,8 @@ export const EmployeeDrawer: React.FC<EmployeeDrawerProps> = ({ employee: listEm
                           </Button>
                         </div>
                       ) : (
-                        <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-900/30 p-4">
-                          <h3 className="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-3">Vaccination Record</h3>
+                        <div className="rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-900/30 p-4">
+                          <h3 className="text-sm font-semibold text-gray-900 dark:text-white mb-3">Vaccination Record</h3>
                           <p className="text-sm text-gray-400 dark:text-gray-500 text-center py-4">No vaccination records on file</p>
                           <Button variant="outline" size="sm" className="w-full rounded-xl text-xs mt-1" onClick={() => setEditing({ kind: 'vaccination' })}>
                             + Record Dose
@@ -499,15 +482,15 @@ export const EmployeeDrawer: React.FC<EmployeeDrawerProps> = ({ employee: listEm
                         </div>
                       )}
 
-                      <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-900/30 p-4">
-                        <h3 className="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-3 flex items-center gap-2">
+                      <div className="rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-900/30 p-4">
+                        <h3 className="text-sm font-semibold text-gray-900 dark:text-white mb-3 flex items-center gap-2">
                           <AlertTriangle className="h-3.5 w-3.5" />
                           Needle-Stick / Exposure Log
                         </h3>
                         {employee.needleStickLogs && employee.needleStickLogs.length > 0 ? (
                           <div className="space-y-2">
                             {employee.needleStickLogs.map(n => (
-                              <div key={n.id} className="py-1.5 border-b border-gray-100 dark:border-gray-800/60 last:border-0 text-xs">
+                              <div key={n.id} className="py-1.5 border-b border-gray-100 dark:border-gray-800 last:border-0 text-xs">
                                 <div className="flex justify-between">
                                   <span className="font-medium text-gray-800 dark:text-gray-200">{fmtDate(n.incidentDate, 'dd MMM yyyy, HH:mm')}</span>
                                   <span className={n.pepStarted ? 'text-emerald-600 dark:text-emerald-400 font-medium' : 'text-gray-500'}>
@@ -533,7 +516,7 @@ export const EmployeeDrawer: React.FC<EmployeeDrawerProps> = ({ employee: listEm
             </div>
 
             {/* Footer */}
-            <div className="border-t border-gray-200 dark:border-gray-800 p-4 flex gap-2 bg-gray-50 dark:bg-gray-900/50">
+            <div className="border-t border-gray-200 dark:border-gray-800 p-4 flex gap-2 bg-gray-50 dark:bg-gray-900">
               <Button variant="outline" size="sm" className="flex-1 gap-1.5 rounded-xl text-xs"
                 onClick={() => { setActiveTab('profile'); setEditing({ kind: 'profile' }); }}>
                 <Edit className="h-3.5 w-3.5" />
