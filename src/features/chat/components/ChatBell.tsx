@@ -4,6 +4,7 @@ import { MessageSquare } from 'lucide-react';
 import { useAuthStore } from '@/store';
 import { useChatBell, useChatLive } from '../chatApi';
 import { plainPreview, when } from '../pages/ChatPage';
+import { NotifyHere } from './NotifyHere';
 
 /** Header button for Team chat: count of unread messages, "@" when someone tagged you. */
 export function ChatBell() {
@@ -50,6 +51,7 @@ export function ChatBell() {
             <span className="text-sm font-semibold text-gray-900">Team chat</span>
             <button className="text-xs text-[#0f5fb8] underline" onClick={() => { setOpen(false); navigate('/chat'); }}>Open chats</button>
           </div>
+          <NotifyHere compact />
           <div className="max-h-96 overflow-y-auto">
             {items.length === 0 && <p className="px-3 py-4 text-sm text-gray-500">Nothing new in the last two weeks.</p>}
             {items.map(n => (

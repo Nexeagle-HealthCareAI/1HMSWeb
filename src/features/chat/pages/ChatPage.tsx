@@ -9,6 +9,7 @@ import {
   useAddMembers, useChatDetails, useChatLive, useConversations, useCreateGroup, useDeleteMessage,
   useMarkRead, useMessages, useOpenDirect, usePatientSearch, usePeople, useRemoveMember, useSendMessage, useSetMuted,
 } from '../chatApi';
+import { NotifyHere } from '../components/NotifyHere';
 
 const BLUE = '#0f5fb8';
 
@@ -82,7 +83,8 @@ export function ChatPage() {
             <Plus className="h-4 w-4" /> New
           </button>
         </div>
-        <div className="px-4 pb-3">
+        <NotifyHere />
+        <div className="px-4 py-3">
           <div className="flex items-center gap-2 rounded-md border border-gray-300 px-2">
             <Search className="h-4 w-4 text-gray-400" />
             <input value={filter} onChange={e => setFilter(e.target.value)} placeholder="Find a chat" className="w-full py-1.5 text-sm outline-none" />

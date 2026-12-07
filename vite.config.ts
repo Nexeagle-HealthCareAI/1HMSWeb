@@ -71,6 +71,8 @@ export default defineConfig(({ mode }) => {
           navigateFallback: 'index.html',
         },
         workbox: {
+          // Team chat notifications. Production only: the dev worker is a module, which cannot load scripts this way.
+          importScripts: mode === 'production' ? ['chat-push-sw.js'] : [],
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
           // The page shell (index.html) is NOT precached. A precached shell kept serving the
           // previous build until the new worker had downloaded every file, so staff saw the old

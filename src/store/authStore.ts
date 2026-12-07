@@ -345,6 +345,10 @@ export const useAuthStore = create<AuthStore>()(
         },
 
         logout: () => {
+          // Stop team chat notifications on this device, so a shared phone does not keep getting
+          // the last person's alerts. Uses the token before it is cleared below.
+          const signedOutToken = get().token;
+          if (signedOutToken) void import('@/features/chat/chatPush').then(m => m.forgetThisDevice(signedOutToken)).catch(() => { /* best-effort */ });
           // Wipe all device-side PHI: encrypted Query cache, encryption key, conflict log and any
           // queued writes (their bodies contain PHI). Dynamic import avoids a module cycle.
           void import('@/offline').then(m => m.wipeAll()).catch(() => { /* best-effort */ });
