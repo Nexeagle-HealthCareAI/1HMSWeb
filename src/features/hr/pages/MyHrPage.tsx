@@ -7,6 +7,7 @@ import { useAuthStore } from '@/store';
 import { fetchAndStoreUserPermissions } from '@/features/auth/services/authApi';
 import type { LeaveType } from '../types';
 import { useApplyMyLeave, useCancelMyLeave, useMyHr, type MyAttendanceDay } from '../selfServiceApi';
+import { useHrLook } from '../useHrLook';
 
 const LEAVE_LABEL: Record<string, string> = {
   CASUAL: 'Casual',
@@ -26,7 +27,7 @@ const DAY_STYLE: Record<string, { label: string; cls: string }> = {
   ABSENT: { label: 'Absent', cls: 'bg-red-50 text-red-800 border-red-200 dark:bg-red-900/20 dark:text-red-300 dark:border-red-800' },
   ON_LEAVE: { label: 'Leave', cls: 'bg-sky-50 text-sky-800 border-sky-200 dark:bg-sky-900/20 dark:text-sky-300 dark:border-sky-800' },
   WEEKLY_OFF: { label: 'Off', cls: 'bg-gray-50 text-gray-500 border-gray-200 dark:bg-gray-800/60 dark:text-gray-400 dark:border-gray-700' },
-  HOLIDAY: { label: 'Holiday', cls: 'bg-violet-50 text-violet-800 border-violet-200 dark:bg-violet-900/20 dark:text-violet-300 dark:border-violet-800' },
+  HOLIDAY: { label: 'Holiday', cls: 'bg-sky-50 text-sky-800 border-sky-200 dark:bg-sky-900/20 dark:text-sky-300 dark:border-sky-800' },
   NONE: { label: '', cls: 'bg-white text-gray-400 border-gray-100 dark:bg-gray-900 dark:text-gray-500 dark:border-gray-800' },
 };
 
@@ -48,6 +49,7 @@ function dayTitle(d: MyAttendanceDay) {
 }
 
 export const MyHrPage: React.FC = () => {
+  useHrLook();
   const hospitalId = useAuthStore(s => s.hospitalId) || '';
   const [month, setMonth] = useState(() => new Date());
   const { data, isLoading, isError } = useMyHr(hospitalId, month.getFullYear(), month.getMonth() + 1);
@@ -106,7 +108,7 @@ export const MyHrPage: React.FC = () => {
           )}
           </div>
           {(data?.isHead || data?.isManager) && (
-            <Link to="/hr" className="h-11 inline-flex items-center px-4 rounded-xl border border-gray-300 dark:border-gray-700 text-sm font-semibold hover:bg-white dark:hover:bg-gray-900">
+            <Link to="/hr" className="h-11 inline-flex items-center px-4 rounded-md border border-gray-300 dark:border-gray-700 text-sm font-semibold hover:bg-white dark:hover:bg-gray-900">
               Open 1HR Suite
             </Link>
           )}
@@ -118,7 +120,7 @@ export const MyHrPage: React.FC = () => {
         {isError && <p className="text-red-600">Your HR page could not be loaded. Check the connection and try again.</p>}
 
         {data && !data.linked && (
-          <div className="rounded-xl border border-amber-200 bg-amber-50 dark:bg-amber-900/20 dark:border-amber-800 p-5 text-amber-900 dark:text-amber-200">
+          <div className="rounded-md border border-amber-200 bg-amber-50 dark:bg-amber-900/20 dark:border-amber-800 p-5 text-amber-900 dark:text-amber-200">
             <p className="font-semibold">Your login is not linked to a staff record yet</p>
             <p className="text-sm mt-1">{data.message}</p>
           </div>
@@ -129,14 +131,14 @@ export const MyHrPage: React.FC = () => {
             {/* Leave left */}
             <section aria-labelledby="left-h" className="space-y-3">
               <h2 id="left-h" className="text-lg font-semibold text-gray-900 dark:text-white">Leave left in {data.year}</h2>
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+              <div className="overflow-hidden rounded-md border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900">
                 {data.balances.map(b => (
-                  <div key={b.leaveType} className="rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-4">
-                    <div className="text-sm text-gray-600 dark:text-gray-400">{LEAVE_LABEL[b.leaveType] || b.leaveType}</div>
-                    <div className="text-3xl font-bold tabular-nums text-gray-900 dark:text-white">{Number(b.left - b.pending).toLocaleString('en-IN')}</div>
-                    <div className="text-xs text-gray-500 dark:text-gray-400">
-                      {b.used > 0 ? `${b.used} used` : 'none used'}{b.pending > 0 ? ` · ${b.pending} waiting` : ''}
-                    </div>
+                  <div key={b.leaveType} className="flex items-baseline justify-between gap-3 border-b border-gray-100 px-4 py-2 text-sm last:border-0 dark:border-gray-800">
+                    <span className="text-gray-700 dark:text-gray-300">{LEAVE_LABEL[b.leaveType] || b.leaveType}</span>
+                    <span className="text-gray-500 dark:text-gray-400">
+                      <span className="font-medium tabular-nums text-gray-900 dark:text-white">{Number(b.left - b.pending).toLocaleString('en-IN')} left</span>
+                      {b.used > 0 ? ` · ${b.used} used` : ''}{b.pending > 0 ? ` · ${b.pending} waiting` : ''}
+                    </span>
                   </div>
                 ))}
               </div>
@@ -144,16 +146,16 @@ export const MyHrPage: React.FC = () => {
 
             <div className="grid lg:grid-cols-5 gap-6 items-start">
               {/* Attendance calendar */}
-              <section aria-labelledby="cal-h" className="lg:col-span-3 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-4 sm:p-5 space-y-4">
+              <section aria-labelledby="cal-h" className="lg:col-span-3 rounded-md bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-4 sm:p-5 space-y-4">
                 <div className="flex items-center justify-between gap-2">
                   <h2 id="cal-h" className="text-lg font-semibold text-gray-900 dark:text-white">Attendance, {format(month, 'MMMM yyyy')}</h2>
                   <div className="flex gap-1">
                     <button type="button" aria-label="Previous month" onClick={() => setMonth(m => subMonths(m, 1))}
-                      className="h-11 w-11 rounded-xl border border-gray-200 dark:border-gray-700 flex items-center justify-center hover:bg-gray-50 dark:hover:bg-gray-800">
+                      className="h-11 w-11 rounded-md border border-gray-200 dark:border-gray-700 flex items-center justify-center hover:bg-gray-50 dark:hover:bg-gray-800">
                       <ChevronLeft className="h-5 w-5" />
                     </button>
                     <button type="button" aria-label="Next month" onClick={() => setMonth(m => addMonths(m, 1))}
-                      className="h-11 w-11 rounded-xl border border-gray-200 dark:border-gray-700 flex items-center justify-center hover:bg-gray-50 dark:hover:bg-gray-800">
+                      className="h-11 w-11 rounded-md border border-gray-200 dark:border-gray-700 flex items-center justify-center hover:bg-gray-50 dark:hover:bg-gray-800">
                       <ChevronRight className="h-5 w-5" />
                     </button>
                   </div>
@@ -168,7 +170,7 @@ export const MyHrPage: React.FC = () => {
                     const isToday = d.date === today;
                     return (
                       <div key={d.date} title={dayTitle(d)}
-                        className={`min-h-[56px] rounded-xl border p-1.5 flex flex-col ${s.cls} ${isToday ? 'ring-2 ring-[#0f5fb8]' : ''}`}>
+                        className={`min-h-[56px] rounded-md border p-1.5 flex flex-col ${s.cls} ${isToday ? 'ring-2 ring-[#0f5fb8]' : ''}`}>
                         <span className="text-sm font-bold tabular-nums">{parseISO(d.date).getDate()}</span>
                         <span className="text-[11px] leading-tight">{s.label}</span>
                         {d.punchIn && <span className="text-[11px] leading-tight tabular-nums">{time(d.punchIn)}{d.punchOut ? `–${time(d.punchOut)}` : ''}</span>}
@@ -189,14 +191,14 @@ export const MyHrPage: React.FC = () => {
               </section>
 
               {/* Apply */}
-              <section aria-labelledby="apply-h" className="lg:col-span-2 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-4 sm:p-5">
+              <section aria-labelledby="apply-h" className="lg:col-span-2 rounded-md bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-4 sm:p-5">
                 <h2 id="apply-h" className="text-lg font-semibold text-gray-900 dark:text-white">Apply for leave</h2>
                 <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">{data.approverText}</p>
                 <form onSubmit={submit} className="mt-4 space-y-3">
                   <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
                     Kind of leave
                     <select value={form.leaveType} onChange={e => setForm(f => ({ ...f, leaveType: e.target.value as LeaveType }))}
-                      className="mt-1 w-full h-11 rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3">
+                      className="mt-1 w-full h-11 rounded-md border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3">
                       {data.balances.map(b => <option key={b.leaveType} value={b.leaveType}>{LEAVE_LABEL[b.leaveType] || b.leaveType} ({b.left - b.pending} left)</option>)}
                     </select>
                   </label>
@@ -204,13 +206,13 @@ export const MyHrPage: React.FC = () => {
                     <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
                       From
                       <input type="date" required value={form.startDate} onChange={e => setForm(f => ({ ...f, startDate: e.target.value, endDate: f.endDate < e.target.value ? e.target.value : f.endDate }))}
-                        className="mt-1 w-full h-11 rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3" />
+                        className="mt-1 w-full h-11 rounded-md border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3" />
                     </label>
                     <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
                       To
                       <input type="date" required disabled={form.isHalfDay} min={form.startDate} value={form.isHalfDay ? form.startDate : form.endDate}
                         onChange={e => setForm(f => ({ ...f, endDate: e.target.value }))}
-                        className="mt-1 w-full h-11 rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 disabled:opacity-60" />
+                        className="mt-1 w-full h-11 rounded-md border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 disabled:opacity-60" />
                     </label>
                   </div>
                   <label className="flex items-center gap-3 min-h-[44px] text-sm text-gray-700 dark:text-gray-300">
@@ -220,10 +222,10 @@ export const MyHrPage: React.FC = () => {
                   <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
                     Reason
                     <textarea rows={2} required maxLength={500} value={form.reason} onChange={e => setForm(f => ({ ...f, reason: e.target.value }))}
-                      className="mt-1 w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2" />
+                      className="mt-1 w-full rounded-md border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2" />
                   </label>
                   <button type="submit" disabled={apply.isPending}
-                    className="w-full h-11 rounded-xl bg-[#0f5fb8] hover:bg-[#0c4f99] text-white font-semibold flex items-center justify-center gap-2 disabled:opacity-60">
+                    className="w-full h-11 rounded-md bg-[#0f5fb8] hover:bg-[#0c4f99] text-white font-semibold flex items-center justify-center gap-2 disabled:opacity-60">
                     {apply.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
                     {data.isHead ? 'Record leave' : 'Send request'}
                   </button>
@@ -233,7 +235,7 @@ export const MyHrPage: React.FC = () => {
 
             <div className="grid lg:grid-cols-5 gap-6 items-start">
               {/* My requests */}
-              <section aria-labelledby="req-h" className="lg:col-span-3 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-4 sm:p-5 space-y-3">
+              <section aria-labelledby="req-h" className="lg:col-span-3 rounded-md bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-4 sm:p-5 space-y-3">
                 <h2 id="req-h" className="text-lg font-semibold text-gray-900 dark:text-white">My requests</h2>
                 {data.requests.length === 0 && (
                   <p className="text-sm text-gray-500 dark:text-gray-400 flex items-center gap-2"><UmbrellaOff className="h-4 w-4" /> No leave requests yet.</p>
@@ -259,7 +261,7 @@ export const MyHrPage: React.FC = () => {
                         {r.status === 'PENDING' && (
                           <button type="button" disabled={cancel.isPending}
                             onClick={() => cancel.mutate(r.id, { onSuccess: () => toast.success('Request withdrawn.'), onError: e => toast.error(e.message) })}
-                            className="h-11 px-4 rounded-xl border border-gray-300 dark:border-gray-700 text-sm font-semibold hover:bg-gray-50 dark:hover:bg-gray-800">
+                            className="h-11 px-4 rounded-md border border-gray-300 dark:border-gray-700 text-sm font-semibold hover:bg-gray-50 dark:hover:bg-gray-800">
                             Withdraw
                           </button>
                         )}
@@ -270,12 +272,12 @@ export const MyHrPage: React.FC = () => {
               </section>
 
               {/* Duties */}
-              <section aria-labelledby="duty-h" className="lg:col-span-2 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-4 sm:p-5 space-y-3">
+              <section aria-labelledby="duty-h" className="lg:col-span-2 rounded-md bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-4 sm:p-5 space-y-3">
                 <h2 id="duty-h" className="text-lg font-semibold text-gray-900 dark:text-white flex items-center gap-2"><CalendarCheck2 className="h-5 w-5" /> My duties this week</h2>
                 {data.duties.length === 0 && <p className="text-sm text-gray-500 dark:text-gray-400">No duties planned for the next seven days.</p>}
                 <ul className="space-y-2">
                   {data.duties.map(d => (
-                    <li key={`${d.date}-${d.shiftName}`} className="flex items-center justify-between gap-3 rounded-xl border border-gray-100 dark:border-gray-800 px-3 py-2">
+                    <li key={`${d.date}-${d.shiftName}`} className="flex items-center justify-between gap-3 rounded-md border border-gray-100 dark:border-gray-800 px-3 py-2">
                       <span className="font-medium text-gray-900 dark:text-white">{format(parseISO(d.date), 'EEE d MMM')}</span>
                       <span className="text-sm text-gray-600 dark:text-gray-300 flex items-center gap-1.5">
                         <Clock className="h-4 w-4" /> {d.shiftName} {shortTime(d.start)}–{shortTime(d.end)}{d.isOnCall ? ', on call' : ''}

@@ -20,7 +20,7 @@ import type { HrDutyRoster, HrEmployee, HrHospitalShift } from '../types';
 export const Overlay: React.FC<{ title: string; onClose: () => void; children: React.ReactNode; footer?: React.ReactNode; wide?: boolean }> = ({ title, onClose, children, footer, wide }) => createPortal(
   <div className="fixed inset-0 z-[70] bg-black/40 flex items-end sm:items-center justify-center sm:p-4" onClick={onClose}>
     <div
-      className={`relative z-[71] w-full ${wide ? 'sm:max-w-2xl' : 'sm:max-w-md'} max-h-[92vh] flex flex-col rounded-t-3xl sm:rounded-xl bg-white dark:bg-gray-950 border border-gray-200 dark:border-gray-800`}
+      className={`relative z-[71] w-full ${wide ? 'sm:max-w-2xl' : 'sm:max-w-md'} max-h-[92vh] flex flex-col rounded-t-3xl sm:rounded-md bg-white dark:bg-gray-950 border border-gray-200 dark:border-gray-800`}
       onClick={e => e.stopPropagation()}
     >
       <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100 dark:border-gray-800">
@@ -70,17 +70,19 @@ export const AssignDutyDialog: React.FC<{
         hospitalId, hrEmployeeId: employee.id, hrHospitalShiftId: shiftId,
         dates: dates.map(d => format(d, 'yyyy-MM-dd')), isOnCall: onCall,
       });
-      if (res.warnings?.length) toast.warning(res.message, { description: res.warnings.join('\n') });
-      else toast.success(res.message || 'Rostered');
+      const shiftName = active.find(x => x.id === shiftId)?.shiftName ?? 'the shift';
+      const done = `${employee.firstName} ${employee.lastName} is on ${shiftName} for ${dates.length === 1 ? format(dates[0], 'd MMM') : `${dates.length} days`}.`;
+      if (res.warnings?.length) toast.warning(done, { description: res.warnings.join('\n') });
+      else toast.success(done);
       onClose();
-    } catch (e) { toast.error(e instanceof Error ? e.message : 'Could not roster'); }
+    } catch (e) { toast.error(e instanceof Error ? e.message : 'Could not put on duty'); }
   };
 
   const removeDuty = async () => {
     if (!existing) return;
     try {
-      const res = await remove.mutateAsync({ hospitalId, rosterId: existing.id });
-      toast.success(res.message || 'Duty removed');
+      await remove.mutateAsync({ hospitalId, rosterId: existing.id });
+      toast.success(`${employee.firstName} ${employee.lastName} is off duty on ${format(date, 'd MMM')}.`);
       onClose();
     } catch (e) { toast.error(e instanceof Error ? e.message : 'Could not remove'); }
   };
@@ -92,31 +94,31 @@ export const AssignDutyDialog: React.FC<{
       onClose={onClose}
       footer={<>
         {existing && existing.status === 'SCHEDULED' && (
-          <Button variant="outline" className="rounded-xl text-red-600 border-red-200 hover:bg-red-50" onClick={removeDuty} disabled={busy}>
+          <Button variant="outline" className="rounded-md text-red-600 border-red-200 hover:bg-red-50" onClick={removeDuty} disabled={busy}>
             <Trash2 className="h-4 w-4 mr-1" /> Remove
           </Button>
         )}
-        <Button className="flex-1 rounded-xl" onClick={save} disabled={busy || active.length === 0}>
-          {assign.isPending ? 'Saving…' : `Roster ${dates.length} day${dates.length === 1 ? '' : 's'}`}
+        <Button className="flex-1 rounded-md" onClick={save} disabled={busy || active.length === 0}>
+          {assign.isPending ? 'Saving…' : dates.length === 1 ? 'Put on duty' : `Put on duty for ${dates.length} days`}
         </Button>
       </>}
     >
       {existing?.restPeriodViolation && (
-        <div className="flex gap-2 p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 text-xs text-amber-800 dark:text-amber-200">
+        <div className="flex gap-2 p-3 rounded-md bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 text-xs text-amber-800 dark:text-amber-200">
           <AlertTriangle className="h-4 w-4 shrink-0" /> {existing.violationMessage || 'Less than the minimum rest before this duty.'}
         </div>
       )}
       {active.length === 0 ? (
         <div className="text-sm text-gray-500 space-y-3">
           <p>This hospital has no shifts yet. Set them up once (e.g. Morning 08:00–14:00, Night 20:00–08:00) and then roster staff on them.</p>
-          <Button variant="outline" className="rounded-xl" onClick={onManageShifts}><Plus className="h-4 w-4 mr-1" /> Set up shifts</Button>
+          <Button variant="outline" className="rounded-md" onClick={onManageShifts}><Plus className="h-4 w-4 mr-1" /> Set up shifts</Button>
         </div>
       ) : (
         <>
           <div className="space-y-1.5">
             <Label className="text-xs font-semibold text-gray-600">Shift</Label>
             <Select value={shiftId} onValueChange={setShiftId}>
-              <SelectTrigger className="rounded-xl"><SelectValue placeholder="Pick a shift" /></SelectTrigger>
+              <SelectTrigger className="rounded-md"><SelectValue placeholder="Pick a shift" /></SelectTrigger>
               <SelectContent>
                 {active.map(s => <SelectItem key={s.id} value={s.id}>{s.shiftName} · {fmtTime(s)}</SelectItem>)}
               </SelectContent>
@@ -127,7 +129,7 @@ export const AssignDutyDialog: React.FC<{
             <div className="grid grid-cols-3 gap-2">
               {([['day', 'This day'], ['weekdays', 'Mon–Sat'], ['week', 'Whole week']] as const).map(([v, l]) => (
                 <button key={v} onClick={() => setRepeat(v)}
-                  className={`px-2 py-2 rounded-xl text-xs font-semibold border ${repeat === v ? 'border-blue-500 bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300' : 'border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300'}`}>
+                  className={`px-2 py-2 rounded-md text-xs font-semibold border ${repeat === v ? 'border-blue-500 bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300' : 'border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300'}`}>
                   {l}
                 </button>
               ))}
@@ -185,7 +187,7 @@ export const ShiftManagerDialog: React.FC<{ hospitalId: string; onClose: () => v
   const field = (k: keyof typeof EMPTY, label: string, type = 'text', hint?: string) => (
     <div className="space-y-1">
       <Label className="text-xs font-semibold text-gray-600">{label}</Label>
-      <Input type={type} value={f[k]} onChange={e => set(k, k === 'shiftCode' ? e.target.value.toUpperCase() : e.target.value)} className="rounded-xl" />
+      <Input type={type} value={f[k]} onChange={e => set(k, k === 'shiftCode' ? e.target.value.toUpperCase() : e.target.value)} className="rounded-md" />
       {hint && <p className="text-[11px] text-gray-400">{hint}</p>}
     </div>
   );
@@ -193,13 +195,13 @@ export const ShiftManagerDialog: React.FC<{ hospitalId: string; onClose: () => v
   return (
     <Overlay title="Shifts" onClose={onClose} wide
       footer={editing ? <>
-        <Button variant="outline" className="rounded-xl" onClick={() => setEditing(null)} disabled={save.isPending}>Cancel</Button>
-        <Button className="flex-1 rounded-xl" onClick={submit} disabled={save.isPending}>{save.isPending ? 'Saving…' : 'Save shift'}</Button>
-      </> : <Button className="flex-1 rounded-xl" onClick={() => startEdit()}><Plus className="h-4 w-4 mr-1" /> New shift</Button>}
+        <Button variant="outline" className="rounded-md" onClick={() => setEditing(null)} disabled={save.isPending}>Cancel</Button>
+        <Button className="flex-1 rounded-md" onClick={submit} disabled={save.isPending}>{save.isPending ? 'Saving…' : 'Save shift'}</Button>
+      </> : <Button className="flex-1 rounded-md" onClick={() => startEdit()}><Plus className="h-4 w-4 mr-1" /> New shift</Button>}
     >
       {editing ? (
         <div className="grid grid-cols-2 gap-3">
-          {field('shiftCode', 'Code *', 'text', 'Short, e.g. SFT_M, SFT_N')}
+          {field('shiftCode', 'Code *', 'text', 'A short code for reports, for example MORN')}
           {field('shiftName', 'Name *', 'text', 'e.g. Morning, Night')}
           {field('startTime', 'Starts *', 'time')}
           {field('endTime', 'Ends *', 'time', 'Ending at or before the start means overnight')}
@@ -214,9 +216,9 @@ export const ShiftManagerDialog: React.FC<{ hospitalId: string; onClose: () => v
       ) : (
         <div className="space-y-2">
           {shifts.map(s => (
-            <div key={s.id} className={`flex items-center justify-between p-3 rounded-xl border ${s.isActive ? 'border-gray-200 dark:border-gray-800' : 'border-dashed border-gray-200 dark:border-gray-800 opacity-60'}`}>
+            <div key={s.id} className={`flex items-center justify-between p-3 rounded-md border ${s.isActive ? 'border-gray-200 dark:border-gray-800' : 'border-dashed border-gray-200 dark:border-gray-800 opacity-60'}`}>
               <div>
-                <div className="text-sm font-semibold text-gray-900 dark:text-white">{s.shiftName} <span className="font-mono text-xs text-gray-400">{s.shiftCode}</span></div>
+                <div className="text-sm font-semibold text-gray-900 dark:text-white">{s.shiftName}</div>
                 <div className="text-xs text-gray-500">{fmtTime(s)} · grace {s.gracePeriodMinutes} min{s.nightAllowanceAmount > 0 ? ` · night ₹${s.nightAllowanceAmount}` : ''}{s.isActive ? '' : ' · not in use'}</div>
               </div>
               <button className="p-2 rounded-lg text-gray-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/30" onClick={() => startEdit(s)} aria-label={`Edit ${s.shiftName}`}>

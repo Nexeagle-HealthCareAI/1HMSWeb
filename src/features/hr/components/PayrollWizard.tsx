@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { format, subMonths } from 'date-fns';
-import { useRunPayroll, downloadBankExport, useGetPayslipsByRun, useDispatchPayslips } from '../hrApi';
+import { useRunPayroll, downloadBankExport, useGetPayslipsByRun, useDispatchPayslips, useHrEmployees } from '../hrApi';
 import { usePayslipPdf } from '../hooks/usePayslipPdf';
 import { PayslipDocument } from './PayslipDocument';
 import { HrPayslipDto } from '../types';
@@ -79,6 +79,15 @@ export const PayrollWizard: React.FC<{ hospitalId: string }> = ({ hospitalId }) 
     };
   });
 
+  // Salaried staff with no salary set get no payslip; say who, before and after working it out.
+  const { data: staff = [] } = useHrEmployees({ hospitalId, isActive: true });
+  const noSalary = staff.filter(e => e.payrollTrack === 'TRACK_A_SALARIED' && !e.hasSalaryStructure).map(e => `${e.firstName} ${e.lastName}`);
+  const noSalaryNote = noSalary.length > 0 && (
+    <p className="text-sm text-amber-800">
+      No payslip for {noSalary.join(', ')}: no salary is set. Open their record on the Staff page and press Revise salary.
+    </p>
+  );
+
   const STEPS = ['Work it out', 'Check the total', 'Pay and send payslips'];
   const monthName = format(selectedMonth, 'MMMM yyyy');
 
@@ -115,6 +124,7 @@ export const PayrollWizard: React.FC<{ hospitalId: string }> = ({ hospitalId }) 
               <p className="text-sm text-gray-600 dark:text-gray-400">
                 Pay comes from that month's attendance, leave and duties. Fix missed punches and decide waiting leave first, or the pay will be wrong.
               </p>
+              {noSalaryNote}
               {runError && <p className="text-sm text-red-700">{runError.message}</p>}
               <Button kind="primary" onClick={handleNext} disabled={isRunning}>
                 {isRunning ? 'Working it out…' : `Work out ${monthName}`}
@@ -130,6 +140,7 @@ export const PayrollWizard: React.FC<{ hospitalId: string }> = ({ hospitalId }) 
                 <dt className="text-gray-600 dark:text-gray-400">Total take-home pay</dt>
                 <dd className="font-medium text-gray-900 dark:text-white">₹{(totals?.net ?? 0).toLocaleString('en-IN')}</dd>
               </dl>
+              {noSalaryNote}
               <p className="text-sm text-amber-800">Once you go on to payment, this month's payroll is locked and cannot be worked out again.</p>
               <div className="flex gap-2">
                 <Button onClick={() => setStep(1)}>Back</Button>

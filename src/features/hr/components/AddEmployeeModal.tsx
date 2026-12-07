@@ -27,11 +27,11 @@ interface AddEmployeeModalProps {
 type Step = 'personal' | 'employment' | 'statutory' | 'salary' | 'clinical';
 
 const ALL_STEPS: { id: Step; label: string; icon: React.ReactNode }[] = [
-  { id: 'personal', label: 'Personal Info', icon: <User className="h-4 w-4" /> },
-  { id: 'employment', label: 'Employment', icon: <Building2 className="h-4 w-4" /> },
-  { id: 'statutory', label: 'Statutory & Bank', icon: <CreditCard className="h-4 w-4" /> },
+  { id: 'personal', label: 'Person', icon: <User className="h-4 w-4" /> },
+  { id: 'employment', label: 'Job', icon: <Building2 className="h-4 w-4" /> },
+  { id: 'statutory', label: 'PAN, PF and bank', icon: <CreditCard className="h-4 w-4" /> },
   { id: 'salary', label: 'Salary', icon: <IndianRupee className="h-4 w-4" /> },
-  { id: 'clinical', label: 'Clinical Credentials', icon: <Stethoscope className="h-4 w-4" /> },
+  { id: 'clinical', label: 'Licence', icon: <Stethoscope className="h-4 w-4" /> },
 ];
 
 const SALARY_FIELDS: [string, string][] = [
@@ -200,7 +200,7 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({ hospitalId, 
             initial={{ x: '100%' }}
             animate={{ x: 0 }}
             exit={{ x: '100%' }}
-            transition={{ type: 'spring', damping: 25, stiffness: 200 }}
+            transition={{ duration: 0.15, ease: 'easeOut' }}
             className="fixed top-0 right-0 h-full w-full sm:max-w-xl z-[71] bg-white dark:bg-gray-950 border-l border-gray-200 dark:border-gray-800 flex flex-col"
           >
             <div className="flex flex-col h-full overflow-hidden">
@@ -209,42 +209,28 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({ hospitalId, 
                 <div className="flex items-center justify-between">
                   <div>
                     <h2 className="text-lg font-semibold text-gray-900 dark:text-white">Add staff</h2>
-                    <p className="text-gray-600 dark:text-gray-400 text-sm mt-0.5">Step {stepIndex + 1} of {STEPS.length} — {STEPS[stepIndex].label}</p>
+                    <p className="text-gray-600 dark:text-gray-400 text-sm mt-0.5">{stepIndex === 0 ? 'Name and mobile first. After the job details you can save; the rest can wait.' : `Step ${stepIndex + 1} of ${STEPS.length}: ${STEPS[stepIndex].label}`}</p>
                   </div>
                   <button onClick={onClose} aria-label="Close" className="h-11 w-11 flex items-center justify-center rounded-lg text-gray-500 hover:text-gray-900 hover:bg-gray-100 dark:hover:bg-gray-800">
                     <X className="h-5 w-5" />
                   </button>
                 </div>
 
-                {/* Progress */}
-                <div className="flex gap-1.5 mt-4">
-                  {STEPS.map((step, idx) => (
-                    <div
-                      key={step.id}
-                      className={`flex-1 h-1.5 rounded-full transition-all duration-300 ${
-                        idx <= stepIndex ? 'bg-[#0f5fb8]' : 'bg-gray-200 dark:bg-gray-700'
-                      }`}
-                    />
-                  ))}
-                </div>
               </div>
 
-              {/* Step indicators */}
-              <div className="flex border-b border-gray-100 dark:border-gray-800 px-4 bg-gray-50 dark:bg-gray-900 flex-shrink-0 overflow-x-auto">
+              {/* Steps, in words */}
+              <div className="flex flex-shrink-0 overflow-x-auto border-b border-gray-200 px-4 dark:border-gray-800">
                 {STEPS.map((step, idx) => (
                   <button
                     key={step.id}
                     onClick={() => idx <= stepIndex && setCurrentStep(step.id)}
-                    className={`flex items-center gap-1 text-xs px-2 py-2.5 border-b-2 transition-colors ${
+                    className={`shrink-0 border-b-2 px-2 py-2.5 text-sm ${
                       step.id === currentStep
-                        ? 'border-blue-500 text-blue-600 dark:text-blue-400 font-semibold'
-                        : idx < stepIndex
-                        ? 'border-transparent text-emerald-600 dark:text-emerald-400 cursor-pointer'
-                        : 'border-transparent text-gray-400 cursor-default'
+                        ? 'border-[#0f5fb8] font-medium text-[#0f5fb8]'
+                        : idx < stepIndex ? 'border-transparent text-gray-700 hover:text-gray-900' : 'border-transparent text-gray-400 cursor-default'
                     }`}
                   >
-                    {idx < stepIndex ? <Check className="h-3.5 w-3.5" /> : step.icon}
-                    <span className="hidden sm:inline">{step.label}</span>
+                    {idx + 1}. {step.label}
                   </button>
                 ))}
               </div>
@@ -279,13 +265,13 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({ hospitalId, 
                       {currentStep === 'personal' && (
                         <>
                           <div className="flex items-center gap-4">
-                            <div className="h-16 w-16 shrink-0 rounded-xl bg-gray-100 dark:bg-gray-800 overflow-hidden flex items-center justify-center">
+                            <div className="h-16 w-16 shrink-0 rounded-md bg-gray-100 dark:bg-gray-800 overflow-hidden flex items-center justify-center">
                               {photo
                                 ? <img src={photo.preview} alt="Staff photo" className="h-full w-full object-cover" />
                                 : <User className="h-7 w-7 text-gray-400" aria-hidden="true" />}
                             </div>
                             <div className="space-y-1">
-                              <label className="inline-flex items-center gap-1.5 h-10 px-3 rounded-xl border border-gray-200 dark:border-gray-700 text-sm font-semibold cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800">
+                              <label className="inline-flex items-center gap-1.5 h-10 px-3 rounded-md border border-gray-200 dark:border-gray-700 text-sm font-semibold cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800">
                                 <Camera className="h-4 w-4" aria-hidden="true" />
                                 {photo ? 'Change photo' : 'Add photo'}
                                 <input type="file" accept="image/jpeg,image/png,image/webp" capture="user" className="sr-only"
@@ -300,18 +286,18 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({ hospitalId, 
                           <div className="grid grid-cols-2 gap-3">
                             <div className="space-y-1.5">
                               <Label className="text-xs font-semibold text-gray-600 dark:text-gray-400">First Name *</Label>
-                              <Input placeholder="e.g. Priya" value={formData.firstName || ''} onChange={e => update('firstName', e.target.value)} className="rounded-xl" />
+                              <Input placeholder="e.g. Priya" value={formData.firstName || ''} onChange={e => update('firstName', e.target.value)} className="rounded-md" />
                             </div>
                             <div className="space-y-1.5">
                               <Label className="text-xs font-semibold text-gray-600 dark:text-gray-400">Last Name *</Label>
-                              <Input placeholder="e.g. Sen" value={formData.lastName || ''} onChange={e => update('lastName', e.target.value)} className="rounded-xl" />
+                              <Input placeholder="e.g. Sen" value={formData.lastName || ''} onChange={e => update('lastName', e.target.value)} className="rounded-md" />
                             </div>
                           </div>
                           <div className="grid grid-cols-2 gap-3">
                             <div className="space-y-1.5">
                               <Label className="text-xs font-semibold text-gray-600 dark:text-gray-400">Gender *</Label>
                               <Select value={formData.gender} onValueChange={v => update('gender', v)}>
-                                <SelectTrigger className="rounded-xl"><SelectValue /></SelectTrigger>
+                                <SelectTrigger className="rounded-md"><SelectValue /></SelectTrigger>
                                 <SelectContent>
                                   <SelectItem value="Male">Male</SelectItem>
                                   <SelectItem value="Female">Female</SelectItem>
@@ -321,18 +307,18 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({ hospitalId, 
                             </div>
                             <div className="space-y-1.5">
                               <Label className="text-xs font-semibold text-gray-600 dark:text-gray-400">Date of Birth</Label>
-                              <Input type="date" value={formData.dob || ''} onChange={e => update('dob', e.target.value)} className="rounded-xl" />
+                              <Input type="date" value={formData.dob || ''} onChange={e => update('dob', e.target.value)} className="rounded-md" />
                             </div>
                           </div>
                           <div className="grid grid-cols-2 gap-3">
                             <div className="space-y-1.5">
                               <Label className="text-xs font-semibold text-gray-600 dark:text-gray-400">Mobile Number *</Label>
-                              <Input placeholder="+91-98XXXXXXXX" value={formData.contactNumber || ''} onChange={e => update('contactNumber', e.target.value)} className="rounded-xl" />
+                              <Input placeholder="+91-98XXXXXXXX" value={formData.contactNumber || ''} onChange={e => update('contactNumber', e.target.value)} className="rounded-md" />
                             </div>
                             <div className="space-y-1.5">
                               <Label className="text-xs font-semibold text-gray-600 dark:text-gray-400">Blood Group</Label>
                               <Select value={formData.bloodGroup || ''} onValueChange={v => update('bloodGroup', v)}>
-                                <SelectTrigger className="rounded-xl"><SelectValue placeholder="Select" /></SelectTrigger>
+                                <SelectTrigger className="rounded-md"><SelectValue placeholder="Select" /></SelectTrigger>
                                 <SelectContent>
                                   {['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'].map(bg => (
                                     <SelectItem key={bg} value={bg}>{bg}</SelectItem>
@@ -343,7 +329,7 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({ hospitalId, 
                           </div>
                           <div className="space-y-1.5">
                             <Label className="text-xs font-semibold text-gray-600 dark:text-gray-400">Email Address</Label>
-                            <Input type="email" placeholder="doctor@hospital.in" value={formData.email || ''} onChange={e => update('email', e.target.value)} className="rounded-xl" />
+                            <Input type="email" placeholder="doctor@hospital.in" value={formData.email || ''} onChange={e => update('email', e.target.value)} className="rounded-md" />
                           </div>
                         </>
                       )}
@@ -364,7 +350,7 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({ hospitalId, 
                                   key={opt.value}
                                   type="button"
                                   onClick={() => update('employmentType', opt.value)}
-                                  className={`text-left p-3 rounded-xl border-2 transition-all text-xs ${
+                                  className={`text-left p-3 rounded-md border-2 transition-all text-xs ${
                                     formData.employmentType === opt.value
                                       ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20'
                                       : 'border-gray-200 dark:border-gray-700 hover:border-gray-300'
@@ -380,7 +366,7 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({ hospitalId, 
                             <div className="space-y-1.5">
                               <Label className="text-xs font-semibold text-gray-600 dark:text-gray-400">Department *</Label>
                               <Select value={formData.departmentId || ''} onValueChange={v => update('departmentId', v)}>
-                                <SelectTrigger className="rounded-xl"><SelectValue placeholder="Select dept." /></SelectTrigger>
+                                <SelectTrigger className="rounded-md"><SelectValue placeholder="Select dept." /></SelectTrigger>
                                 <SelectContent>
                                   {departments.map(d => <SelectItem key={d.departmentId} value={d.departmentId}>{d.departmentName}</SelectItem>)}
                                 </SelectContent>
@@ -388,17 +374,17 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({ hospitalId, 
                             </div>
                             <div className="space-y-1.5">
                               <Label className="text-xs font-semibold text-gray-600 dark:text-gray-400">Designation *</Label>
-                              <DesignationPicker value={formData.designation || ''} onChange={v => update('designation', v)} usedRoles={usedRoles} className="rounded-xl" />
+                              <DesignationPicker value={formData.designation || ''} onChange={v => update('designation', v)} usedRoles={usedRoles} className="rounded-md" />
                             </div>
                           </div>
                           <div className="grid grid-cols-2 gap-3">
                             <div className="space-y-1.5">
                               <Label className="text-xs font-semibold text-gray-600 dark:text-gray-400">Date of Joining *</Label>
-                              <Input type="date" value={formData.dateOfJoining || ''} onChange={e => update('dateOfJoining', e.target.value)} className="rounded-xl" />
+                              <Input type="date" value={formData.dateOfJoining || ''} onChange={e => update('dateOfJoining', e.target.value)} className="rounded-md" />
                             </div>
                             <div className="space-y-1.5">
                               <Label className="text-xs font-semibold text-gray-600 dark:text-gray-400">Probation Ends</Label>
-                              <Input type="date" value={formData.probationEndDate || ''} onChange={e => update('probationEndDate', e.target.value)} className="rounded-xl" />
+                              <Input type="date" value={formData.probationEndDate || ''} onChange={e => update('probationEndDate', e.target.value)} className="rounded-md" />
                             </div>
                           </div>
                         </>
@@ -410,29 +396,29 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({ hospitalId, 
                           <div className="grid grid-cols-2 gap-3">
                             <div className="space-y-1.5">
                               <Label className="text-xs font-semibold text-gray-600 dark:text-gray-400">PAN Number</Label>
-                              <Input placeholder="ABCDE1234F" value={formData.panNumber || ''} onChange={e => update('panNumber', e.target.value.toUpperCase())} maxLength={10} className="rounded-xl font-mono" />
+                              <Input placeholder="ABCDE1234F" value={formData.panNumber || ''} onChange={e => update('panNumber', e.target.value.toUpperCase())} maxLength={10} className="rounded-md font-mono" />
                             </div>
                             <div className="space-y-1.5">
                               <Label className="text-xs font-semibold text-gray-600 dark:text-gray-400">Aadhaar (Last 4 digits)</Label>
-                              <Input placeholder="XXXX" maxLength={4} value={formData.aadhaarLast4 || ''} onChange={e => update('aadhaarLast4', e.target.value)} className="rounded-xl font-mono" />
+                              <Input placeholder="XXXX" maxLength={4} value={formData.aadhaarLast4 || ''} onChange={e => update('aadhaarLast4', e.target.value)} className="rounded-md font-mono" />
                             </div>
                           </div>
                           {isSalaried && (
                             <div className="grid grid-cols-2 gap-3">
                               <div className="space-y-1.5">
                                 <Label className="text-xs font-semibold text-gray-600 dark:text-gray-400">UAN Number (PF)</Label>
-                                <Input placeholder="10-digit UAN" value={formData.uanNumber || ''} onChange={e => update('uanNumber', e.target.value)} className="rounded-xl font-mono" />
+                                <Input placeholder="10-digit UAN" value={formData.uanNumber || ''} onChange={e => update('uanNumber', e.target.value)} className="rounded-md font-mono" />
                               </div>
                               <div className="space-y-1.5">
                                 <Label className="text-xs font-semibold text-gray-600 dark:text-gray-400">ESI IP Number</Label>
-                                <Input placeholder="ESI number" value={formData.esiNumber || ''} onChange={e => update('esiNumber', e.target.value)} className="rounded-xl font-mono" />
+                                <Input placeholder="ESI number" value={formData.esiNumber || ''} onChange={e => update('esiNumber', e.target.value)} className="rounded-md font-mono" />
                               </div>
                             </div>
                           )}
                           <div className="space-y-1.5">
                             <Label className="text-xs font-semibold text-gray-600 dark:text-gray-400">Bank Name *</Label>
                             <Select value={formData.bankName || ''} onValueChange={v => update('bankName', v)}>
-                              <SelectTrigger className="rounded-xl"><SelectValue placeholder="Select bank" /></SelectTrigger>
+                              <SelectTrigger className="rounded-md"><SelectValue placeholder="Select bank" /></SelectTrigger>
                               <SelectContent>
                                 {['HDFC Bank', 'SBI', 'ICICI Bank', 'Axis Bank', 'Kotak Mahindra Bank', 'Bank of India', 'Punjab National Bank', 'Union Bank of India', 'Bank of Baroda', 'Canara Bank'].map(b => (
                                   <SelectItem key={b} value={b}>{b}</SelectItem>
@@ -443,11 +429,11 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({ hospitalId, 
                           <div className="grid grid-cols-2 gap-3">
                             <div className="space-y-1.5">
                               <Label className="text-xs font-semibold text-gray-600 dark:text-gray-400">Account Number *</Label>
-                              <Input placeholder="Account number" value={formData.bankAccountNumber || ''} onChange={e => update('bankAccountNumber', e.target.value)} className="rounded-xl font-mono" />
+                              <Input placeholder="Account number" value={formData.bankAccountNumber || ''} onChange={e => update('bankAccountNumber', e.target.value)} className="rounded-md font-mono" />
                             </div>
                             <div className="space-y-1.5">
                               <Label className="text-xs font-semibold text-gray-600 dark:text-gray-400">IFSC Code *</Label>
-                              <Input placeholder="e.g. HDFC0001234" value={formData.bankIfsc || ''} onChange={e => update('bankIfsc', e.target.value.toUpperCase())} maxLength={11} className="rounded-xl font-mono" />
+                              <Input placeholder="e.g. HDFC0001234" value={formData.bankIfsc || ''} onChange={e => update('bankIfsc', e.target.value.toUpperCase())} maxLength={11} className="rounded-md font-mono" />
                             </div>
                           </div>
                         </>
@@ -456,7 +442,7 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({ hospitalId, 
                       {/* STEP 4: Salary (salaried tracks only) */}
                       {currentStep === 'salary' && (
                         <>
-                          <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/50 text-xs text-emerald-700 dark:text-emerald-300">
+                          <div className="p-3 rounded-md bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/50 text-xs text-emerald-700 dark:text-emerald-300">
                             Effective from the joining date. Payroll skips staff without a salary, so set it now or later from their profile.
                             Setting a salary needs the payroll permission.
                           </div>
@@ -464,7 +450,7 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({ hospitalId, 
                             {SALARY_FIELDS.map(([key, label]) => (
                               <div key={key} className="space-y-1.5">
                                 <Label className="text-xs font-semibold text-gray-600 dark:text-gray-400">{label}</Label>
-                                <Input type="number" min={0} value={formData[key] || ''} onChange={e => update(key, e.target.value)} className="rounded-xl" />
+                                <Input type="number" min={0} value={formData[key] || ''} onChange={e => update(key, e.target.value)} className="rounded-md" />
                               </div>
                             ))}
                           </div>
@@ -473,7 +459,7 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({ hospitalId, 
                           <div className="space-y-1.5">
                             <Label className="text-xs font-semibold text-gray-600 dark:text-gray-400">Tax Regime</Label>
                             <Select value={formData.taxRegime || 'NEW'} onValueChange={v => update('taxRegime', v)}>
-                              <SelectTrigger className="rounded-xl"><SelectValue /></SelectTrigger>
+                              <SelectTrigger className="rounded-md"><SelectValue /></SelectTrigger>
                               <SelectContent><SelectItem value="NEW">New regime</SelectItem><SelectItem value="OLD">Old regime</SelectItem></SelectContent>
                             </Select>
                           </div>
@@ -487,14 +473,14 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({ hospitalId, 
                       {/* STEP 5: Clinical Credentials */}
                       {currentStep === 'clinical' && (
                         <>
-                          <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 text-xs text-amber-700 dark:text-amber-300 mb-1">
+                          <div className="p-3 rounded-md bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 text-xs text-amber-700 dark:text-amber-300 mb-1">
                             Required for clinical staff (Doctors, Nurses, Lab Techs, Pharmacists). Skip if support/admin role.
                           </div>
                           <div className="grid grid-cols-2 gap-3">
                             <div className="space-y-1.5">
                               <Label className="text-xs font-semibold text-gray-600 dark:text-gray-400">Council Name</Label>
                               <Select value={formData.councilName || ''} onValueChange={v => update('councilName', v)}>
-                                <SelectTrigger className="rounded-xl"><SelectValue placeholder="Select council" /></SelectTrigger>
+                                <SelectTrigger className="rounded-md"><SelectValue placeholder="Select council" /></SelectTrigger>
                                 <SelectContent>
                                   {['NMC (National Medical Commission)', 'Bihar Medical Council', 'Maharashtra Medical Council', 'Delhi Medical Council', 'State Nursing Council', 'State Pharmacy Council', 'NABL / DMLT Council'].map(c => (
                                     <SelectItem key={c} value={c}>{c}</SelectItem>
@@ -504,14 +490,14 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({ hospitalId, 
                             </div>
                             <div className="space-y-1.5">
                               <Label className="text-xs font-semibold text-gray-600 dark:text-gray-400">Registration Number</Label>
-                              <Input placeholder="e.g. BMC-2016-09876" value={formData.registrationNumber || ''} onChange={e => update('registrationNumber', e.target.value)} className="rounded-xl font-mono" />
+                              <Input placeholder="e.g. BMC-2016-09876" value={formData.registrationNumber || ''} onChange={e => update('registrationNumber', e.target.value)} className="rounded-md font-mono" />
                             </div>
                           </div>
                           <div className="grid grid-cols-2 gap-3">
                             <div className="space-y-1.5">
                               <Label className="text-xs font-semibold text-gray-600 dark:text-gray-400">Qualification</Label>
                               <Select value={formData.qualification || ''} onValueChange={v => update('qualification', v)}>
-                                <SelectTrigger className="rounded-xl"><SelectValue placeholder="Select" /></SelectTrigger>
+                                <SelectTrigger className="rounded-md"><SelectValue placeholder="Select" /></SelectTrigger>
                                 <SelectContent>
                                   {['MBBS', 'MD', 'MS', 'DM', 'MCh', 'B.Sc Nursing', 'GNM', 'DMLT', 'B.Pharm', 'D.Pharm'].map(q => (
                                     <SelectItem key={q} value={q}>{q}</SelectItem>
@@ -521,17 +507,17 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({ hospitalId, 
                             </div>
                             <div className="space-y-1.5">
                               <Label className="text-xs font-semibold text-gray-600 dark:text-gray-400">License Expiry Date</Label>
-                              <Input type="date" value={formData.licenseValidUntil || ''} onChange={e => update('licenseValidUntil', e.target.value)} className="rounded-xl" />
+                              <Input type="date" value={formData.licenseValidUntil || ''} onChange={e => update('licenseValidUntil', e.target.value)} className="rounded-md" />
                             </div>
                           </div>
                           <div className="grid grid-cols-2 gap-3">
                             <div className="space-y-1.5">
                               <Label className="text-xs font-semibold text-gray-600 dark:text-gray-400">Year Completed</Label>
-                              <Input type="number" placeholder="e.g. 2015" value={formData.degreeCompletionYear || ''} onChange={e => update('degreeCompletionYear', e.target.value)} className="rounded-xl" />
+                              <Input type="number" placeholder="e.g. 2015" value={formData.degreeCompletionYear || ''} onChange={e => update('degreeCompletionYear', e.target.value)} className="rounded-md" />
                             </div>
                             <div className="space-y-1.5">
                               <Label className="text-xs font-semibold text-gray-600 dark:text-gray-400">BLS Expiry Date</Label>
-                              <Input type="date" value={formData.blsExpiryDate || ''} onChange={e => update('blsExpiryDate', e.target.value)} className="rounded-xl" />
+                              <Input type="date" value={formData.blsExpiryDate || ''} onChange={e => update('blsExpiryDate', e.target.value)} className="rounded-md" />
                             </div>
                           </div>
                           <p className="text-[11px] text-gray-400">If you enter a registration number, the council, qualification, year and licence expiry are needed too.</p>
@@ -543,7 +529,7 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({ hospitalId, 
               </div>
 
               {error && !success && (
-                <div className="mx-5 mb-2 p-2.5 rounded-xl bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800/50 text-xs text-red-700 dark:text-red-300">
+                <div className="mx-5 mb-2 p-2.5 rounded-md bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800/50 text-xs text-red-700 dark:text-red-300">
                   {error}
                 </div>
               )}
@@ -556,23 +542,27 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({ hospitalId, 
                     size="sm"
                     onClick={handleBack}
                     disabled={stepIndex === 0}
-                    className="gap-1.5 rounded-xl"
+                    className="gap-1.5 rounded-md"
                   >
                     <ChevronLeft className="h-4 w-4" />
                     Back
                   </Button>
-                  <div className="text-xs text-gray-400">{stepIndex + 1} / {STEPS.length}</div>
+                  {stepIndex >= 1 && !isLastStep ? (
+                    <Button variant="outline" size="sm" onClick={handleSubmit} disabled={isPending} className="rounded-md" title="Bank, salary and licences can be added later from their record">
+                      {isPending ? 'Saving…' : 'Save now'}
+                    </Button>
+                  ) : <span />}
                   {isLastStep ? (
                     <Button
                       size="sm"
                       onClick={handleSubmit}
                       disabled={isPending}
-                      className="gap-1.5 rounded-xl bg-[#0f5fb8] hover:bg-[#0c4f99] text-white border-0"
+                      className="gap-1.5 rounded-md bg-[#0f5fb8] hover:bg-[#0c4f99] text-white border-0"
                     >
                       {isPending ? 'Saving…' : 'Save'}
                     </Button>
                   ) : (
-                    <Button size="sm" onClick={handleNext} className="gap-1.5 rounded-xl">
+                    <Button size="sm" onClick={handleNext} className="gap-1.5 rounded-md bg-[#0f5fb8] text-white hover:bg-[#0c4f99]">
                       Next
                       <ChevronRight className="h-4 w-4" />
                     </Button>

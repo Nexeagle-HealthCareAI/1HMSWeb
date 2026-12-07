@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { format } from 'date-fns';
+import { useHrLook } from '../useHrLook';
 import {
   CalendarDays,
   ClipboardList,
@@ -73,6 +74,7 @@ const PAYROLL_WORDS: Record<string, string> = {
 };
 
 export const HrDashboardPage: React.FC = () => {
+  useHrLook();
   const hospitalId = useAuthStore(s => s.hospitalId) || 'hosp-1';
   // The open section lives in the address, so refresh, Back and shared links land on it.
   const [params, setParams] = useSearchParams();
