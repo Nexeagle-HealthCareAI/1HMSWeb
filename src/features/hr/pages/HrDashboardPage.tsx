@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { format } from 'date-fns';
 import {
   CalendarDays,
@@ -74,7 +74,9 @@ const PAYROLL_WORDS: Record<string, string> = {
 
 export const HrDashboardPage: React.FC = () => {
   const hospitalId = useAuthStore(s => s.hospitalId) || 'hosp-1';
-  const [activeTab, setActiveTab] = useState<HrTab>('today');
+  // The open section lives in the address, so refresh, Back and shared links land on it.
+  const [params, setParams] = useSearchParams();
+  const asked = params.get('tab') as HrTab | null;
   const [permsVersion, setPermsVersion] = useState(0);
   // The Admin doctor may have changed this person's switches since they signed in: refresh them.
   useEffect(() => {
@@ -88,6 +90,11 @@ export const HrDashboardPage: React.FC = () => {
     return HR_TABS.filter(t => ids.includes(t.id));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [permsVersion]);
+  const activeTab: HrTab = asked && tabs.some(t => t.id === asked) ? asked : 'today';
+  const setActiveTab = (tab: HrTab) => setParams(tab === 'today' ? {} : { tab });
+  // On phones the sections are a sideways strip: keep the open one in view.
+  const activeButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => { activeButton.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }, [activeTab]);
   const can = (k: string) => RoleService.hasPermission(k) || RoleService.hasAnyRole(['Admin', 'AdminDoctor']);
 
   const [selectedEmployee, setSelectedEmployee] = useState<HrEmployee | null>(null);
@@ -130,26 +137,17 @@ export const HrDashboardPage: React.FC = () => {
         <header className="flex flex-wrap items-end justify-between gap-3 pb-5 border-b border-gray-200 dark:border-gray-800">
           <div>
             <h1 className="text-2xl font-semibold tracking-tight">1HR Suite</h1>
-            <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">
+            <p className="mt-1 hidden text-sm text-gray-600 dark:text-gray-400 sm:block">
               {facts.length > 0 ? facts.join(' · ') : 'Staff, duties, leave, attendance and payroll'}
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
             <Link
               to="/my-hr"
-              className="inline-flex items-center h-11 px-4 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 text-sm font-medium hover:bg-gray-50 dark:hover:bg-gray-800"
+              className="inline-flex items-center h-10 px-4 rounded-md border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 text-sm font-medium hover:bg-gray-50 dark:hover:bg-gray-800"
             >
               My leave and attendance
             </Link>
-            {can('hr.manage_employees') && activeTab !== 'employees' && (
-              <button
-                type="button"
-                onClick={() => setIsAddModalOpen(true)}
-                className="inline-flex items-center h-11 px-4 rounded-lg bg-[#0f5fb8] hover:bg-[#0c4f99] text-white text-sm font-semibold"
-              >
-                Add staff
-              </button>
-            )}
           </div>
         </header>
 
@@ -165,6 +163,7 @@ export const HrDashboardPage: React.FC = () => {
                   <li key={tab.id} className="flex-none">
                     <button
                       type="button"
+                      ref={on ? activeButton : undefined}
                       aria-current={on ? 'page' : undefined}
                       onClick={() => setActiveTab(tab.id)}
                       className={`w-full flex items-center gap-2.5 min-h-[44px] px-3 rounded-lg text-sm whitespace-nowrap text-left ${

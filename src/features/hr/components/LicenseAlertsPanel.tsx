@@ -1,123 +1,62 @@
 import React, { useState } from 'react';
-import { ShieldAlert, Search } from 'lucide-react';
 import { useLicenseAlerts } from '../hrApi';
-import { SeverityBadge } from './ShiftBadge';
-import type { LicenseAlertDto } from '../types';
+import { Box, Empty, Filters, PageHead, Row, SearchBox, day } from './HrUi';
+
+type When = 'ALL' | 'EXPIRED' | 'D30' | 'D90';
+const whenOf = (daysLeft: number): Exclude<When, 'ALL'> => (daysLeft < 0 ? 'EXPIRED' : daysLeft <= 30 ? 'D30' : 'D90');
 
 export const LicenseAlertsPanel: React.FC<{ hospitalId: string }> = ({ hospitalId }) => {
-  const { data: alerts, isLoading } = useLicenseAlerts(hospitalId);
-  const [severityFilter, setSeverityFilter] = useState<'ALL' | LicenseAlertDto['severity']>('ALL');
+  const { data, isLoading, isError } = useLicenseAlerts(hospitalId);
+  const [when, setWhen] = useState<When>('ALL');
   const [search, setSearch] = useState('');
 
-  const filtered = alerts?.filter(a => {
-    if (severityFilter !== 'ALL' && a.severity !== severityFilter) return false;
-    if (search) {
-      const q = search.toLowerCase();
-      return a.employeeName.toLowerCase().includes(q) || a.documentName.toLowerCase().includes(q);
-    }
-    return true;
-  });
-
-  const criticalCount = alerts?.filter(a => a.severity === 'CRITICAL').length || 0;
-  const highCount = alerts?.filter(a => a.severity === 'HIGH').length || 0;
-  const mediumCount = alerts?.filter(a => a.severity === 'MEDIUM').length || 0;
+  const all = [...(data ?? [])].sort((a, b) => a.daysLeft - b.daysLeft);
+  const count = (w: Exclude<When, 'ALL'>) => all.filter(a => whenOf(a.daysLeft) === w).length;
+  const q = search.trim().toLowerCase();
+  const shown = all.filter(a =>
+    (when === 'ALL' || whenOf(a.daysLeft) === when) &&
+    (!q || a.employeeName.toLowerCase().includes(q) || a.documentName.toLowerCase().includes(q)));
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div>
-        <h2 className="text-lg font-semibold text-gray-900 dark:text-white">Licences and documents</h2>
-        <p className="text-sm text-gray-600 dark:text-gray-400">Registrations and cards ending within 90 days, or already expired.</p>
-      </div>
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <div className="md:col-span-1 p-5 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 flex flex-col justify-center">
-          <div className="text-sm font-semibold text-gray-500 dark:text-gray-400 mb-2">Expiring or expired</div>
-          <div className="text-3xl font-bold text-gray-900 dark:text-white">{alerts?.length || 0}</div>
-        </div>
+    <div className="space-y-4">
+      <PageHead title="Licences" objective="Renew registrations and cards before they lapse. Anything ending within 90 days is listed." />
 
-        <div className="md:col-span-3 grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div className="p-5 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 shadow-sm">
-            <div className="text-sm font-semibold text-gray-500 dark:text-gray-400 mb-2">Critical</div>
-            <div className="text-3xl font-bold text-red-600 dark:text-red-400">{criticalCount}</div>
-          </div>
-          <div className="p-5 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 shadow-sm">
-            <div className="text-sm font-semibold text-gray-500 dark:text-gray-400 mb-2">High</div>
-            <div className="text-3xl font-bold text-orange-600 dark:text-orange-400">{highCount}</div>
-          </div>
-          <div className="p-5 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 shadow-sm">
-            <div className="text-sm font-semibold text-gray-500 dark:text-gray-400 mb-2">Medium</div>
-            <div className="text-3xl font-bold text-amber-600 dark:text-amber-400">{mediumCount}</div>
-          </div>
-        </div>
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <Filters<When>
+          value={when}
+          onChange={setWhen}
+          options={[
+            { id: 'ALL', label: 'All', count: all.length },
+            { id: 'EXPIRED', label: 'Expired', count: count('EXPIRED') },
+            { id: 'D30', label: 'Within 30 days', count: count('D30') },
+            { id: 'D90', label: '31 to 90 days', count: count('D90') },
+          ]}
+        />
+        <SearchBox value={search} onChange={setSearch} placeholder="Find a name or document" />
       </div>
 
-      {/* List */}
-      <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 shadow-sm overflow-hidden flex flex-col min-h-[400px]">
-        <div className="p-4 border-b border-gray-100 dark:border-gray-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex gap-2 p-1 bg-gray-100 dark:bg-gray-800/50 rounded-xl w-fit overflow-x-auto">
-            {(['ALL', 'CRITICAL', 'HIGH', 'MEDIUM'] as const).map(sev => (
-              <button
-                key={sev}
-                onClick={() => setSeverityFilter(sev)}
-                className={`px-4 py-1.5 rounded-lg text-sm font-semibold whitespace-nowrap transition-all ${
-                  severityFilter === sev
-                    ? 'bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm'
-                    : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'
-                }`}
-              >
-                {{ ALL: 'All', CRITICAL: 'Critical', HIGH: 'High', MEDIUM: 'Medium' }[sev]}
-              </button>
-            ))}
-          </div>
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-            <input
-              value={search}
-              onChange={e => setSearch(e.target.value)}
-              placeholder="Search employee or document..."
-              className="pl-9 pr-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-sm w-full sm:w-64 focus:outline-none focus:ring-2 focus:ring-[#0f5fb8]/40"
-            />
-          </div>
-        </div>
-
-        <div className="flex-1 overflow-auto">
-          {isLoading && (
-            <div className="p-8 text-center text-sm text-gray-400">Loading license alerts…</div>
-          )}
-          {!isLoading && (!filtered || filtered.length === 0) && (
-            <div className="p-8 text-center text-sm text-gray-400">No expiring licenses in this filter.</div>
-          )}
-          {!isLoading && filtered && filtered.length > 0 && (
-            <table className="w-full text-sm">
-              <thead className="sticky top-0 bg-gray-50 dark:bg-gray-800/60 text-xs uppercase tracking-wide text-gray-500 dark:text-gray-400">
-                <tr>
-                  <th className="text-left font-semibold px-4 py-3">Employee</th>
-                  <th className="text-left font-semibold px-4 py-3">Designation</th>
-                  <th className="text-left font-semibold px-4 py-3">Document</th>
-                  <th className="text-left font-semibold px-4 py-3">Expiry</th>
-                  <th className="text-right font-semibold px-4 py-3">Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filtered.map((a, i) => (
-                  <tr
-                    key={`${a.hrEmployeeId}-${a.documentName}-${i}`}
-                    className="border-b border-gray-100 dark:border-gray-800 last:border-0 hover:bg-gray-50 dark:hover:bg-gray-800/30"
-                  >
-                    <td className="px-4 py-3 font-semibold text-gray-800 dark:text-gray-200">{a.employeeName}</td>
-                    <td className="px-4 py-3 text-gray-500 dark:text-gray-400">{a.designation}</td>
-                    <td className="px-4 py-3 text-gray-600 dark:text-gray-300">{a.documentName}</td>
-                    <td className="px-4 py-3 text-gray-500 dark:text-gray-400">{a.expiryDate}</td>
-                    <td className="px-4 py-3 text-right">
-                      <SeverityBadge severity={a.severity} daysLeft={a.daysLeft} />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </div>
-      </div>
+      <Box>
+        {isLoading && <Empty>Loading licences…</Empty>}
+        {isError && <Empty>Licences could not be loaded. Check the connection and open this page again.</Empty>}
+        {!isLoading && !isError && shown.length === 0 && (
+          <Empty>{q ? 'Nothing matches that search.' : all.length === 0 ? 'No licence or card ends within 90 days.' : 'Nothing in this group.'}</Empty>
+        )}
+        {shown.map((a, i) => (
+          <Row key={`${a.hrEmployeeId}-${a.documentName}-${i}`}>
+            <div className="min-w-0 flex-1">
+              <div className="text-sm font-medium text-gray-900 dark:text-white">
+                {a.employeeName} <span className="font-normal text-gray-500">{a.designation}</span>
+              </div>
+              <div className="text-sm text-gray-700 dark:text-gray-300">{a.documentName}</div>
+            </div>
+            <div className="shrink-0 text-sm sm:text-right">
+              {a.daysLeft < 0
+                ? <span className="text-red-700">Expired {day(a.expiryDate)}, {Math.abs(a.daysLeft)} days ago</span>
+                : <span className={a.daysLeft <= 30 ? 'text-amber-700' : 'text-gray-700'}>Ends {day(a.expiryDate)}, in {a.daysLeft} {a.daysLeft === 1 ? 'day' : 'days'}</span>}
+            </div>
+          </Row>
+        ))}
+      </Box>
     </div>
   );
 };

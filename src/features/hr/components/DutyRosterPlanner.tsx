@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { format, addDays, startOfWeek, isSameDay } from 'date-fns';
 import { useHrEmployees, useHospitalShifts, useDutyRoster, useLeaveRequests } from '../hrApi';
+import { PageHead } from './HrUi';
 import { ShiftBadge } from './ShiftBadge';
 import { AssignDutyDialog, ShiftManagerDialog } from './RosterDialogs';
 import type { HrDutyRoster, HrHospitalShift, HrEmployee } from '../types';
@@ -53,24 +54,18 @@ export const DutyRosterPlanner: React.FC<{ hospitalId: string }> = ({ hospitalId
   };
 
   return (
-    <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 overflow-hidden flex flex-col h-[700px]">
+    <div className="space-y-4">
+    <PageHead
+      title="Duties"
+      objective={`Plan who works which shift. Click a box to put someone on duty. ${dutyCount} dut${dutyCount === 1 ? 'y' : 'ies'} this week${violations > 0 ? `, ${violations} with too little rest between shifts` : ''}.`}
+    />
+    <div className="bg-white dark:bg-gray-900 rounded-md border border-gray-200 dark:border-gray-800 overflow-hidden flex flex-col max-h-[75vh]">
       
       {/* Header Controls */}
       <div className="p-4 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between bg-white dark:bg-gray-900">
-        <div className="flex items-center gap-3">
-          <div className="p-2 rounded-xl bg-indigo-100 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400">
-            <CalendarDays className="h-5 w-5" />
-          </div>
-          <div>
-            <h2 className="text-lg font-bold text-gray-900 dark:text-white">Duty Roster</h2>
-            <p className="text-xs text-gray-500">
-              {dutyCount} dut{dutyCount === 1 ? 'y' : 'ies'} this week{violations > 0 ? ` · ${violations} short rest` : ''} · tap a cell to roster
-            </p>
-          </div>
-        </div>
-
+        <div />
         <div className="flex items-center gap-4">
-          <div className="flex items-center rounded-xl bg-gray-100 dark:bg-gray-800 p-1">
+          <div className="flex items-center rounded-md border border-gray-300 dark:border-gray-700">
             <button
               onClick={() => setCurrentDate(addDays(currentDate, -7))}
               className="p-1.5 rounded-lg hover:bg-white dark:hover:bg-gray-700 text-gray-600 dark:text-gray-300 transition-colors"
@@ -78,7 +73,7 @@ export const DutyRosterPlanner: React.FC<{ hospitalId: string }> = ({ hospitalId
               <ChevronLeft className="h-4 w-4" />
             </button>
             <div className="px-3 text-sm font-semibold text-gray-700 dark:text-gray-200">
-              {format(startDate, 'MMM d')} - {format(addDays(startDate, 6), 'MMM d, yyyy')}
+              {format(startDate, 'd MMM')} to {format(addDays(startDate, 6), 'd MMM yyyy')}
             </div>
             <button
               onClick={() => setCurrentDate(addDays(currentDate, 7))}
@@ -88,9 +83,8 @@ export const DutyRosterPlanner: React.FC<{ hospitalId: string }> = ({ hospitalId
             </button>
           </div>
           <button onClick={() => setShiftsOpen(true)}
-            className="px-4 py-2 bg-[#0f5fb8] hover:bg-[#0c4f99] text-white text-sm font-semibold rounded-xl shadow-md transition-all flex items-center gap-2">
-            <Settings2 className="h-4 w-4" />
-            <span>Shifts</span>
+            className="px-3 py-1.5 rounded-md border border-gray-300 bg-white text-sm font-medium text-gray-800 hover:bg-gray-50">
+            Shift timings
           </button>
         </div>
       </div>
@@ -101,13 +95,13 @@ export const DutyRosterPlanner: React.FC<{ hospitalId: string }> = ({ hospitalId
           <thead className="sticky top-0 z-20 bg-gray-50/95 dark:bg-gray-900/95 shadow-sm">
             <tr>
               <th className="p-3 border-b border-r border-gray-200 dark:border-gray-800 font-semibold text-sm text-gray-600 dark:text-gray-400 min-w-[200px] sticky left-0 z-30 bg-gray-50/95 dark:bg-gray-900/95">
-                Staff Member
+                Staff
               </th>
               {weekDays.map(day => (
                 <th key={day.toISOString()} className="p-3 border-b border-gray-200 dark:border-gray-800 min-w-[140px] text-center">
-                  <div className="text-xs text-gray-500 uppercase tracking-wider">{format(day, 'EEE')}</div>
+                  <div className="text-xs text-gray-500 ">{format(day, 'EEE')}</div>
                   <div className={`text-sm font-bold ${isSameDay(day, new Date()) ? 'text-blue-600 dark:text-blue-400' : 'text-gray-800 dark:text-gray-200'}`}>
-                    {format(day, 'MMM d')}
+                    {format(day, 'd MMM')}
                   </div>
                 </th>
               ))}
@@ -121,7 +115,7 @@ export const DutyRosterPlanner: React.FC<{ hospitalId: string }> = ({ hospitalId
                 <React.Fragment key={dept}>
                   {/* Department Row */}
                   <tr>
-                    <td colSpan={8} className="bg-gray-100/50 dark:bg-gray-800/30 px-3 py-2 text-xs font-bold text-gray-500 uppercase tracking-wider border-b border-gray-200 dark:border-gray-800 sticky left-0">
+                    <td colSpan={8} className="bg-gray-100/50 dark:bg-gray-800/30 px-3 py-2 text-xs font-bold text-gray-500  border-b border-gray-200 dark:border-gray-800 sticky left-0">
                       {dept}
                     </td>
                   </tr>
@@ -205,7 +199,7 @@ export const DutyRosterPlanner: React.FC<{ hospitalId: string }> = ({ hospitalId
           </tbody>
         </table>
         {(!employees || employees.length === 0) && (
-          <div className="p-10 text-center text-sm text-gray-400">No active staff yet. Add staff in the Staff Directory to roster them.</div>
+          <div className="p-10 text-center text-sm text-gray-400">No active staff yet. Add staff on the Staff page first.</div>
         )}
       </div>
 
@@ -220,6 +214,7 @@ export const DutyRosterPlanner: React.FC<{ hospitalId: string }> = ({ hospitalId
         />
       )}
       {shiftsOpen && <ShiftManagerDialog hospitalId={hospitalId} onClose={() => setShiftsOpen(false)} />}
+    </div>
     </div>
   );
 };
