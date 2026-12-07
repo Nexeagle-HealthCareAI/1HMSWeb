@@ -105,7 +105,7 @@ const ConnectInstructions: React.FC<{ serial: string; token: string }> = ({ seri
   const { host, port, punchUrl } = connectionDetails();
   return (
     <div className="space-y-5">
-      <div className="flex gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-900/40 dark:bg-amber-950/30 dark:text-amber-200">
+      <div className="flex gap-2 rounded-md border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-900/40 dark:bg-amber-950/30 dark:text-amber-200">
         <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
         <span>Copy the access token now. For security it is shown only once and can't be recovered later, only replaced with a new one.</span>
       </div>
@@ -113,7 +113,7 @@ const ConnectInstructions: React.FC<{ serial: string; token: string }> = ({ seri
       <CopyField label="Device serial number" value={serial} />
       <CopyField label="Access token" value={token} secret />
 
-      <div className="space-y-2 rounded-xl border border-gray-200 p-3 dark:border-gray-700">
+      <div className="space-y-2 rounded-md border border-gray-200 p-3 dark:border-gray-700">
         <p className="text-sm font-semibold text-gray-800 dark:text-gray-100">If the device has a “Cloud Server” / ADMS setting</p>
         <p className="text-xs text-gray-500">
           On the device, open its Communication (or Network) menu, then Cloud Server, and enter the address below. Menu names vary by model and firmware.
@@ -123,7 +123,7 @@ const ConnectInstructions: React.FC<{ serial: string; token: string }> = ({ seri
         <CopyField label="Server port" value={port} />
       </div>
 
-      <div className="space-y-2 rounded-xl border border-gray-200 p-3 dark:border-gray-700">
+      <div className="space-y-2 rounded-md border border-gray-200 p-3 dark:border-gray-700">
         <p className="text-sm font-semibold text-gray-800 dark:text-gray-100">If you use a bridge or custom software</p>
         <p className="text-xs text-gray-500">
           POST scans as JSON to this URL with the headers <code>X-Device-Serial</code> and <code>X-Device-Token</code>.
@@ -333,7 +333,7 @@ export const BiometricDevicesPanel: React.FC<{ hospitalId: string }> = ({ hospit
 
   if (forbidden) {
     return (
-      <div className="rounded-xl border border-gray-200 dark:border-gray-800 p-8 text-center text-sm text-gray-500">
+      <div className="rounded-md border border-gray-200 dark:border-gray-800 p-8 text-center text-sm text-gray-500">
         You don't have permission to manage attendance devices. Ask an HR administrator.
       </div>
     );
@@ -343,28 +343,28 @@ export const BiometricDevicesPanel: React.FC<{ hospitalId: string }> = ({ hospit
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg font-bold text-gray-900 dark:text-gray-100">Attendance devices</h2>
-          <p className="text-sm text-gray-500">Fingerprint / face terminals whose scans become attendance.</p>
+          <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Readers</h2>
+          <p className="text-sm text-gray-600">Keep the fingerprint and face readers online, and link every reader ID to a staff member so punches count.</p>
         </div>
         <div className="flex gap-2">
-          <Button variant="outline" size="sm" onClick={() => devicesQuery.refetch()} className="gap-1.5 rounded-xl">
+          <Button variant="outline" size="sm" onClick={() => devicesQuery.refetch()} className="gap-1.5 rounded-md">
             <RefreshCw className={`h-3.5 w-3.5 ${devicesQuery.isFetching ? 'animate-spin' : ''}`} />
             Refresh
           </Button>
           <Button
             size="sm"
             onClick={() => setRegisterOpen(true)}
-            className="gap-1.5 rounded-xl bg-[#0f5fb8] hover:bg-[#0c4f99] text-white border-0"
+            className="gap-1.5 rounded-md bg-[#0f5fb8] hover:bg-[#0c4f99] text-white border-0"
           >
             <Plus className="h-4 w-4" />
-            Add device
+            Add reader
           </Button>
         </div>
       </div>
 
       {/* IDs that scanned but belong to nobody yet */}
       {unmapped.length > 0 && (
-        <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-4 dark:border-amber-900/40 dark:bg-amber-950/20">
+        <div className="rounded-md border border-amber-200 bg-amber-50/70 p-4 dark:border-amber-900/40 dark:bg-amber-950/20">
           <div className="flex items-start gap-2">
             <AlertTriangle className="h-4 w-4 mt-0.5 text-amber-600" />
             <div className="min-w-0 flex-1">
@@ -397,7 +397,7 @@ export const BiometricDevicesPanel: React.FC<{ hospitalId: string }> = ({ hospit
           <Loader2 className="h-4 w-4 animate-spin" /> Loading devices…
         </div>
       ) : devices.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-gray-300 dark:border-gray-700 p-10 text-center">
+        <div className="rounded-md border border-dashed border-gray-300 dark:border-gray-700 p-10 text-center">
           <Cpu className="mx-auto h-8 w-8 text-gray-400" />
           <p className="mt-3 text-sm font-semibold text-gray-800 dark:text-gray-100">No attendance devices yet</p>
           <ol className="mx-auto mt-3 max-w-md space-y-1 text-left text-xs text-gray-500 list-decimal pl-5">
@@ -414,7 +414,7 @@ export const BiometricDevicesPanel: React.FC<{ hospitalId: string }> = ({ hospit
           {devices.map(d => {
             const st = statusOf(d);
             return (
-              <div key={d.hrBiometricDeviceId} className="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900">
+              <div key={d.hrBiometricDeviceId} className="rounded-md border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <p className="truncate font-semibold text-gray-900 dark:text-gray-100">{d.name}</p>
@@ -446,7 +446,7 @@ export const BiometricDevicesPanel: React.FC<{ hospitalId: string }> = ({ hospit
 
       {/* Links that already exist */}
       {links.length > 0 && (
-        <div className="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900">
+        <div className="rounded-md border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900">
           <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">Linked device IDs</p>
           <ul className="mt-2 divide-y divide-gray-100 dark:divide-gray-800">
             {links.map(l => (

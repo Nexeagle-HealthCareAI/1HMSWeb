@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarOff, Plus, Trash2 } from 'lucide-react';
+import { Plus, Trash2 } from 'lucide-react';
 import { apiClient } from '@/services/axiosClient';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -66,13 +66,10 @@ export const PayrollSettingsCard: React.FC<{ hospitalId: string }> = ({ hospital
     setForm(f => ({ ...f, weeklyOffDays: f.weeklyOffDays.includes(code) ? f.weeklyOffDays.filter(d => d !== code) : [...f.weeklyOffDays, code] }));
 
   return (
-    <section className="rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-5 space-y-5">
-      <header className="flex items-center gap-3">
-        <div className="p-2.5 rounded-xl bg-blue-50 dark:bg-blue-900/30"><CalendarOff className="h-5 w-5 text-blue-600" /></div>
-        <div>
-          <h3 className="text-base font-bold text-gray-900 dark:text-white">Weekly offs &amp; holidays</h3>
-          <p className="text-xs text-gray-500">Controls which non-working days are paid in payroll. Default: paid.</p>
-        </div>
+    <section className="rounded-md border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-4 space-y-5">
+      <header>
+        <h3 className="text-base font-semibold text-gray-900 dark:text-white">Weekly offs and holidays</h3>
+        <p className="text-sm text-gray-600">Choose the weekly off days and holidays, and whether they are paid. Both are paid unless you change it.</p>
       </header>
 
       <div className="space-y-2">
@@ -86,7 +83,7 @@ export const PayrollSettingsCard: React.FC<{ hospitalId: string }> = ({ hospital
                 type="button"
                 aria-pressed={on}
                 onClick={() => toggleDay(d.code)}
-                className={`h-11 min-w-[3.25rem] rounded-xl border text-sm font-semibold transition-colors ${on ? 'bg-blue-600 text-white border-blue-600' : 'bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-300 border-gray-300 dark:border-gray-700'}`}
+                className={`h-11 min-w-[3.25rem] rounded-md border text-sm font-semibold transition-colors ${on ? 'bg-[#0f5fb8] text-white border-[#0f5fb8]' : 'bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-300 border-gray-300 dark:border-gray-700'}`}
               >
                 {d.label}
               </button>
@@ -106,7 +103,7 @@ export const PayrollSettingsCard: React.FC<{ hospitalId: string }> = ({ hospital
         </label>
       </div>
 
-      <Button onClick={() => save.mutate()} disabled={save.isPending} className="h-11">
+      <Button onClick={() => save.mutate()} disabled={save.isPending} className="h-10 rounded-md bg-[#0f5fb8] hover:bg-[#0c4f99] text-white">
         {save.isPending ? 'Saving…' : 'Save settings'}
       </Button>
 
@@ -114,7 +111,7 @@ export const PayrollSettingsCard: React.FC<{ hospitalId: string }> = ({ hospital
         <Label>Holiday calendar {year}</Label>
         <div className="flex flex-col sm:flex-row gap-2">
           <Input type="date" value={holidayDate} onChange={e => setHolidayDate(e.target.value)} className="sm:w-44" aria-label="Holiday date" />
-          <Input value={holidayName} onChange={e => setHolidayName(e.target.value)} maxLength={120} placeholder="Holiday name (e.g. Diwali)" aria-label="Holiday name" />
+          <Input value={holidayName} onChange={e => setHolidayName(e.target.value)} maxLength={120} placeholder="Holiday name (for example, Diwali)" aria-label="Holiday name" />
           <Button
             variant="outline"
             onClick={() => addHoliday.mutate()}
@@ -127,7 +124,7 @@ export const PayrollSettingsCard: React.FC<{ hospitalId: string }> = ({ hospital
         {(data?.holidays?.length ?? 0) === 0 ? (
           <p className="text-sm text-gray-500">No holidays declared for {year}.</p>
         ) : (
-          <ul className="divide-y divide-gray-100 dark:divide-gray-800 rounded-xl border border-gray-100 dark:border-gray-800">
+          <ul className="divide-y divide-gray-100 dark:divide-gray-800 rounded-md border border-gray-100 dark:border-gray-800">
             {data!.holidays.map(h => (
               <li key={h.hrHolidayId} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
                 <span><span className="font-semibold">{h.holidayDate}</span> · {h.name}</span>
