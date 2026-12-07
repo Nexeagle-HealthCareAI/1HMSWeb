@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Users2,
@@ -12,7 +12,9 @@ import {
   Building2,
   Cpu,
   ShieldAlert,
+  KeyRound,
 } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { useAuthStore } from '@/store';
 import { HrKpiMatrix } from '../components/HrKpiMatrix';
 import { EmployeeVault } from '../components/EmployeeVault';
@@ -25,18 +27,22 @@ import { BiometricDevicesPanel } from '../components/BiometricDevicesPanel';
 import { PayrollWizard } from '../components/PayrollWizard';
 import { PayrollSettingsCard } from '../components/PayrollSettingsCard';
 import { LicenseAlertsPanel } from '../components/LicenseAlertsPanel';
+import { HrTodayPanel } from '../components/HrTodayPanel';
+import { HrAccessPanel } from '../components/HrAccessPanel';
+import { RoleService } from '@/features/auth/services/roleService';
+import { fetchAndStoreUserPermissions } from '@/features/auth/services/authApi';
 import { useHrKpi, useBiometricDevices } from '../hrApi';
 import { format } from 'date-fns';
 import type { HrEmployee } from '../types';
 
-type HrTab = 'overview' | 'employees' | 'roster' | 'leave' | 'attendance' | 'devices' | 'payroll' | 'licenses';
+type HrTab = 'today' | 'employees' | 'roster' | 'leave' | 'attendance' | 'devices' | 'payroll' | 'licenses' | 'access';
 
 const HR_TABS: { id: HrTab; label: string; icon: React.ReactNode; description: string }[] = [
   {
-    id: 'overview',
-    label: 'Overview',
+    id: 'today',
+    label: 'Today',
     icon: <LayoutDashboard className="h-4 w-4" />,
-    description: 'KPIs & Alerts',
+    description: 'What needs you',
   },
   {
     id: 'employees',
@@ -80,13 +86,54 @@ const HR_TABS: { id: HrTab; label: string; icon: React.ReactNode; description: s
     icon: <ShieldAlert className="h-4 w-4" />,
     description: 'Compliance Watchdog',
   },
+  {
+    id: 'access',
+    label: 'Who can do what',
+    icon: <KeyRound className="h-4 w-4" />,
+    description: 'HR managers and their switches',
+  },
 ];
+
+/** Which tabs a person sees: the Admin doctor all of them, an HR manager the ones their switches allow. */
+function visibleTabs(): HrTab[] {
+  const has = (k: string) => RoleService.hasPermission(k);
+  const head = RoleService.hasAnyRole(['Admin', 'AdminDoctor']);
+  const view = head || has('hr.view_dashboard') || has('hr.manage_employees');
+  return HR_TABS.map(t => t.id).filter(id => {
+    switch (id) {
+      case 'today': return true;
+      case 'employees': return view;
+      case 'roster': return view || has('hr.manage_roster');
+      case 'leave': return head || has('hr.manage_leaves');
+      case 'attendance': return view || has('hr.manage_attendance');
+      case 'devices': return head || has('hr.manage_attendance');
+      case 'payroll': return head || has('hr.manage_payroll');
+      case 'licenses': return view;
+      case 'access': return view;
+      default: return false;
+    }
+  });
+}
 
 // ─── Main Dashboard Page ──────────────────────────────────────────────────────
 
 export const HrDashboardPage: React.FC = () => {
   const hospitalId = useAuthStore(s => s.hospitalId) || 'hosp-1';
-  const [activeTab, setActiveTab] = useState<HrTab>('employees');
+  const [activeTab, setActiveTab] = useState<HrTab>('today');
+  const [permsVersion, setPermsVersion] = useState(0);
+  // The Admin doctor may have changed this person's switches since they signed in: refresh them.
+  useEffect(() => {
+    const s = useAuthStore.getState();
+    const userId = s.getUserId();
+    const token = s.getToken();
+    if (userId && token) fetchAndStoreUserPermissions(userId, token).then(() => setPermsVersion(v => v + 1));
+  }, []);
+  const tabs = useMemo(() => {
+    const ids = visibleTabs();
+    return HR_TABS.filter(t => ids.includes(t.id));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [permsVersion]);
+  const can = (k: string) => RoleService.hasPermission(k) || RoleService.hasAnyRole(['Admin', 'AdminDoctor']);
   const [selectedEmployee, setSelectedEmployee] = useState<HrEmployee | null>(null);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -131,7 +178,10 @@ export const HrDashboardPage: React.FC = () => {
           </div>
 
           {/* Quick actions */}
-          <div className="flex items-center gap-2 text-xs">
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <Link to="/my-hr" className="flex items-center gap-1.5 px-3 min-h-[44px] rounded-xl bg-brand-50 dark:bg-brand-900/20 border border-brand-200 dark:border-brand-800 text-brand-700 dark:text-brand-300 font-semibold">
+              My leave and attendance
+            </Link>
             {activeDevices.length > 0 && (
               <div className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border ${onlineDevices > 0
                 ? 'bg-emerald-50 dark:bg-emerald-900/20 border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300'
@@ -166,7 +216,7 @@ export const HrDashboardPage: React.FC = () => {
 
         {/* Tab Navigation */}
         <div className="flex items-center gap-1 p-1 bg-gray-100/80 dark:bg-gray-900/50 rounded-2xl border border-gray-200/60 dark:border-gray-700/40 overflow-x-auto">
-          {HR_TABS.map(tab => (
+          {tabs.map(tab => (
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
@@ -196,63 +246,14 @@ export const HrDashboardPage: React.FC = () => {
             exit={{ opacity: 0, y: -10 }}
             transition={{ duration: 0.25 }}
           >
-            {activeTab === 'overview' && (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {/* License Expiry detail list */}
-                {kpi && kpi.licenseExpiringSoon.length > 0 && (
-                  <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white/70 dark:bg-gray-900/50 backdrop-blur-sm p-4">
-                    <div className="flex items-center justify-between mb-3">
-                      <h3 className="text-sm font-bold text-gray-700 dark:text-gray-300 flex items-center gap-2">
-                        <span>⚠️</span> License Expiry Alerts
-                      </h3>
-                      <button
-                        onClick={() => setActiveTab('licenses')}
-                        className="text-xs font-semibold text-brand-600 dark:text-brand-400 hover:underline"
-                      >
-                        View All →
-                      </button>
-                    </div>
-                    <div className="space-y-2">
-                      {kpi.licenseExpiringSoon.map(alert => (
-                        <div key={alert.employeeId} className="flex items-center justify-between py-2 border-b border-gray-100 dark:border-gray-800/60 last:border-0">
-                          <div>
-                            <div className="text-sm font-semibold text-gray-800 dark:text-gray-200">{alert.employeeName}</div>
-                            <div className="text-xs text-gray-400">{alert.credentialType}</div>
-                          </div>
-                          <div className="text-right">
-                            <div className={`text-xs font-bold ${alert.daysUntilExpiry < 0 ? 'text-red-600 dark:text-red-400' : alert.daysUntilExpiry <= 7 ? 'text-red-600 dark:text-red-400' : 'text-amber-600 dark:text-amber-400'}`}>
-                              {alert.daysUntilExpiry < 0 ? '⛔ EXPIRED' : `${alert.daysUntilExpiry} days left`}
-                            </div>
-                            <div className="text-xs text-gray-400">{alert.expiryDate}</div>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {/* Quick navigate card */}
-                <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white/70 dark:bg-gray-900/50 backdrop-blur-sm p-4">
-                  <h3 className="text-sm font-bold text-gray-700 dark:text-gray-300 mb-3">Quick Access</h3>
-                  <div className="grid grid-cols-2 gap-2">
-                    {HR_TABS.filter(t => t.id !== 'overview').map(tab => (
-                      <button
-                        key={tab.id}
-                        onClick={() => setActiveTab(tab.id)}
-                        className="flex items-center gap-2 p-3 rounded-xl border border-gray-200 dark:border-gray-700 hover:border-brand-300 dark:hover:border-brand-600 hover:bg-brand-50 dark:hover:bg-brand-900/20 transition-all text-left group"
-                      >
-                        <div className="p-2 rounded-lg bg-gray-100 dark:bg-gray-800 group-hover:bg-brand-100 dark:group-hover:bg-brand-900/40 text-gray-500 dark:text-gray-400 group-hover:text-brand-600 dark:group-hover:text-brand-400 transition-colors">
-                          {tab.icon}
-                        </div>
-                        <div>
-                          <div className="text-xs font-semibold text-gray-700 dark:text-gray-300">{tab.label}</div>
-                          <div className="text-xs text-gray-400">{tab.description}</div>
-                        </div>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
+            {activeTab === 'today' && (
+              <HrTodayPanel
+                hospitalId={hospitalId}
+                canLeave={can('hr.manage_leaves')}
+                canAttendance={can('hr.manage_attendance')}
+                canSeeAlerts={can('hr.view_dashboard')}
+                onOpen={tab => setActiveTab(tab)}
+              />
             )}
 
             {activeTab === 'employees' && (
@@ -274,6 +275,7 @@ export const HrDashboardPage: React.FC = () => {
               </div>
             )}
             {activeTab === 'licenses' && <LicenseAlertsPanel hospitalId={hospitalId} />}
+            {activeTab === 'access' && <HrAccessPanel hospitalId={hospitalId} />}
           </motion.div>
         </AnimatePresence>
       </div>

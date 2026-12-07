@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { LogOut, RefreshCw, ShieldAlert } from 'lucide-react';
+import { CalendarCheck2, LogOut, RefreshCw, ShieldAlert } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useAuthStore } from '@/store/authStore';
 import { fetchAndStoreUserPermissions } from '@/features/auth/services/authApi';
@@ -58,6 +58,11 @@ const NoAccessPage: React.FC = () => {
           <Button onClick={handleRefresh} disabled={refreshing} className="gap-2">
             <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />
             {t('noAccess.checkAgain')}
+          </Button>
+          {/* Everyone can still apply for leave and see their own attendance. */}
+          <Button variant="outline" onClick={() => navigate('/my-hr')} className="gap-2">
+            <CalendarCheck2 className="h-4 w-4" />
+            {t('mainNav.myHr')}
           </Button>
           <Button variant="outline" onClick={handleSignOut} className="gap-2">
             <LogOut className="h-4 w-4" />

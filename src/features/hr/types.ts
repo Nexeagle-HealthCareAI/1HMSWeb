@@ -225,6 +225,10 @@ export interface HrLeaveRequest {
   medicalCertificateUrl?: string;
   rejectionReason?: string;
   createdAt: string;
+  /** HR, ADMIN_DOCTOR (an HR manager's own leave) or RECORDED (the Admin doctor's own). */
+  decidedBy?: 'HR' | 'ADMIN_DOCTOR' | 'RECORDED';
+  /** Whether the viewer may approve or reject this pending request. */
+  canDecide?: boolean;
 }
 
 // ─── Module 4: Dual-Track Payroll ──────────────────────────────────────────
