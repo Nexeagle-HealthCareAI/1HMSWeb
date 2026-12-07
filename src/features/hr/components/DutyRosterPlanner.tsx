@@ -147,18 +147,18 @@ export const DutyRosterPlanner: React.FC<{ hospitalId: string }> = ({ hospitalId
                         return (
                           <td key={day.toISOString()}
                             onClick={() => setCell({ employee: emp, date: day, existing: shiftAssignment })}
-                            title={shiftAssignment?.violationMessage || (shiftAssignment ? `${shiftAssignment.shiftName} — tap to change` : 'Tap to roster')}
+                            title={shiftAssignment?.violationMessage || (shiftAssignment ? `${shiftAssignment.shiftName}. Click to change` : 'Click to put on duty')}
                             className="p-2 border-r border-gray-100 dark:border-gray-800 text-center relative hover:bg-gray-100/50 dark:hover:bg-gray-800/50 cursor-pointer transition-colors">
                             {leave && !shiftAssignment && (
-                              <div className="h-full w-full rounded-lg bg-orange-50 dark:bg-orange-900/20 border border-orange-200 dark:border-orange-800/50 flex flex-col items-center justify-center py-2 px-1 text-orange-600 dark:text-orange-400">
-                                <span className="text-xs font-bold">{leave.leaveType} LEAVE</span>
+                              <div className="h-full w-full rounded-md border border-gray-200 bg-gray-50 py-2 px-1 text-xs text-gray-600 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300">
+                                On leave
                               </div>
                             )}
 
                             {isConflict && (
                               <div className="absolute inset-1 rounded-lg bg-red-50 dark:bg-red-900/20 border-2 border-red-500/50 z-10 flex flex-col items-center justify-center p-1">
                                 <AlertTriangle className="h-4 w-4 text-red-600 mb-1" />
-                                <span className="text-[9px] font-bold text-red-600 leading-tight">CLASH</span>
+                                <span className="text-[10px] font-medium text-red-700 leading-tight">On leave and on duty</span>
                               </div>
                             )}
 
@@ -173,10 +173,7 @@ export const DutyRosterPlanner: React.FC<{ hospitalId: string }> = ({ hospitalId
                                   </div>
                                 )}
                                 {shiftAssignment.restPeriodViolation && (
-                                  <div className="flex items-center gap-1 text-[10px] text-amber-600 dark:text-amber-400 font-semibold mt-1 bg-amber-100 dark:bg-amber-900/40 px-1.5 py-0.5 rounded w-full">
-                                    <AlertTriangle className="h-3 w-3 shrink-0" />
-                                    <span className="truncate">Rest Violation</span>
-                                  </div>
+                                  <div className="mt-1 text-[10px] text-amber-800 dark:text-amber-300">Too little rest</div>
                                 )}
                               </div>
                             )}
