@@ -58,6 +58,7 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({ hospitalId, 
     employmentType: 'FULL_TIME_SALARIED',
   });
   const [success, setSuccess] = useState(false);
+  const [addedName, setAddedName] = useState('');
   const [photo, setPhoto] = useState<{ file: File; preview: string } | null>(null);
   const { data: staff = [] } = useHrEmployees({ hospitalId });
   const [error, setError] = useState<string | null>(null);
@@ -157,6 +158,7 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({ hospitalId, 
           setError(`Staff member saved, but the photo was not: ${e instanceof Error ? e.message : 'try again from their record.'}`);
         }
       }
+      setAddedName(`${formData.firstName ?? ''} ${formData.lastName ?? ''}`.trim());
       setSuccess(true);
       setTimeout(() => {
         setPhoto(null);
@@ -238,27 +240,16 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({ hospitalId, 
               {/* Form content */}
               <div className="p-5 flex-1 overflow-y-auto custom-scrollbar">
                 {success ? (
-                  <motion.div
-                    initial={{ opacity: 0, scale: 0.8 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    className="flex flex-col items-center justify-center h-64 gap-4"
-                  >
-                    <div className="w-16 h-16 rounded-full bg-emerald-100 dark:bg-emerald-900/50 flex items-center justify-center">
-                      <Check className="h-8 w-8 text-emerald-500" />
-                    </div>
-                    <div className="text-center">
-                      <p className="font-bold text-gray-900 dark:text-white">Staff Member Added!</p>
-                      <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">Employee code generated successfully</p>
-                    </div>
-                  </motion.div>
+                  <div className="py-8 text-sm text-gray-700 dark:text-gray-300">
+                    <p className="font-medium text-gray-900 dark:text-white">{addedName || 'The staff member'} is added.</p>
+                    <p className="mt-1">Bank details, salary and licence can be added any time from their record on the Staff page.</p>
+                  </div>
                 ) : (
                   <AnimatePresence mode="wait">
                     <motion.div
                       key={currentStep}
-                      initial={{ opacity: 0, x: 20 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      exit={{ opacity: 0, x: -20 }}
-                      transition={{ duration: 0.2 }}
+                      initial={false}
+                      transition={{ duration: 0 }}
                       className="space-y-4"
                     >
                       {/* STEP 1: Personal Info */}
