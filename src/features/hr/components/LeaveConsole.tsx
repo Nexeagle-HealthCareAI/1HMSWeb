@@ -18,6 +18,13 @@ import { Overlay } from './RosterDialogs';
 import { useLeaveRequests, useLeaveBalance, useDecideLeave, useHrEmployees } from '../hrApi';
 import type { HrLeaveRequest, LeaveStatus } from '../types';
 
+/** Who decides a request the viewer may not decide themselves. */
+function decidedByText(req: HrLeaveRequest): string {
+  if (req.decidedBy === 'ADMIN_DOCTOR') return 'Goes to the Admin doctor';
+  if (req.decidedBy === 'RECORDED') return 'Recorded by the Admin doctor';
+  return 'Your own request: another HR manager or the Admin doctor decides it';
+}
+
 export const LeaveConsole: React.FC<{ hospitalId: string }> = ({ hospitalId }) => {
   const { data: leaves, isLoading } = useLeaveRequests(hospitalId);
   const { data: employees } = useHrEmployees({ hospitalId });
@@ -193,6 +200,11 @@ export const LeaveConsole: React.FC<{ hospitalId: string }> = ({ hospitalId }) =
                           <CheckCircle2 className="h-3.5 w-3.5" /> Approved
                         </div>
                       )}
+                      {req.status === 'CANCELLED' && (
+                        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 text-xs font-bold">
+                          Withdrawn
+                        </div>
+                      )}
                       {req.status === 'REJECTED' && (
                         <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 border border-red-200 dark:border-red-800/50 text-xs font-bold">
                           <XCircle className="h-3.5 w-3.5" /> Rejected
@@ -200,7 +212,9 @@ export const LeaveConsole: React.FC<{ hospitalId: string }> = ({ hospitalId }) =
                       )}
                     </td>
                     <td className="p-4 text-right">
-                      {req.status === 'PENDING' ? (
+                      {req.status === 'PENDING' && req.canDecide === false ? (
+                        <span className="text-xs text-gray-500 dark:text-gray-400">{decidedByText(req)}</span>
+                      ) : req.status === 'PENDING' ? (
                         <div className="flex items-center justify-end gap-2">
                           <button 
                             onClick={() => handleDecide(req.id, 'REJECTED')}
