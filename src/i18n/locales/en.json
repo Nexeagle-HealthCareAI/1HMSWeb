@@ -3451,7 +3451,8 @@
     "nursingStation": "Nursing Station",
     "hcrm": "HCRM",
     "hr": "1HR Suite",
-    "myHr": "My leave and attendance"
+    "myHr": "My leave and attendance",
+    "chat": "Team chat"
   },
   "noAccess": {
     "title": "No access assigned",
