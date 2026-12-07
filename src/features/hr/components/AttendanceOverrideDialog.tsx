@@ -19,12 +19,20 @@ const STATUS_OPTIONS: { value: AttendanceOverrideStatus; label: string }[] = [
   { value: 'ON_LEAVE', label: 'On leave' },
 ];
 
-/** Combines the exception's date with an "HH:mm" time input into a full ISO datetime. */
-const toIso = (dateStr: string, time: string) => {
-  const [h, m] = time.split(':').map(Number);
-  const d = new Date(dateStr);
-  d.setHours(h, m, 0, 0);
-  return d.toISOString();
+/**
+ * The day's date and an "HH:mm" from the time box, as wall-clock time with no time zone. Readers store
+ * punches as the hospital's local time, so a correction must too: converting to UTC moved every corrected
+ * punch 5.5 hours earlier. A time out earlier than the time in is the next morning (a night shift).
+ */
+export const localDateTime = (dateStr: string, time: string, after?: string) => {
+  const day = String(dateStr).slice(0, 10);
+  let date = day;
+  if (after && time <= after) {
+    const d = new Date(`${day}T00:00:00`);
+    d.setDate(d.getDate() + 1);
+    date = format(d, 'yyyy-MM-dd');
+  }
+  return `${date}T${time}:00`;
 };
 
 export const AttendanceOverrideDialog: React.FC<{ target: AttendanceExceptionDto | null; onClose: () => void }> = ({ target, onClose }) => {
@@ -54,8 +62,8 @@ export const AttendanceOverrideDialog: React.FC<{ target: AttendanceExceptionDto
         employeeId: target.employeeId,
         attendanceDate: format(new Date(target.attendanceDate), 'yyyy-MM-dd'),
         status,
-        punchIn: punchIn ? toIso(target.attendanceDate, punchIn) : undefined,
-        punchOut: punchOut ? toIso(target.attendanceDate, punchOut) : undefined,
+        punchIn: punchIn ? localDateTime(target.attendanceDate, punchIn) : undefined,
+        punchOut: punchOut ? localDateTime(target.attendanceDate, punchOut, punchIn || undefined) : undefined,
         notes: notes.trim() || undefined,
         reason: reason.trim(),
       });

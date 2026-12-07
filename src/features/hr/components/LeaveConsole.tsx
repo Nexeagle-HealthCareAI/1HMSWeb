@@ -39,8 +39,8 @@ export const LeaveConsole: React.FC<{ hospitalId: string }> = ({ hospitalId }) =
 
   const decide = (req: HrLeaveRequest, status: LeaveStatus, reason?: string) => {
     decideLeave.mutate({ leaveId: req.id, status, reason }, {
-      onSuccess: (r: { message?: string }) => {
-        toast.success(r?.message || (status === 'APPROVED' ? `${req.employeeName}'s leave approved` : `${req.employeeName}'s leave not approved`));
+      onSuccess: () => {
+        toast.success(status === 'APPROVED' ? `${req.employeeName}'s leave approved.` : `${req.employeeName}'s leave not approved.`);
         setRejecting(null);
       },
       onError: e => toast.error(e instanceof Error ? e.message : 'Could not update the leave'),
