@@ -2368,6 +2368,9 @@
     "colorGuide": "रंग गाइड",
     "timeOffPeriodsLabel": "समय बंद अवधि"
   },
+  "bookingPopup": {
+    "currentSelection": "वर्तमान चयन"
+  },
   "patientForm": {
     "title": "अपॉइंटमेंट बुक करें",
     "description": "अपॉइंटमेंट शेड्यूल करने के लिए मरीज़ की जानकारी भरें।",
@@ -2454,6 +2457,7 @@
       "lastPaid": "अंतिम भुगतान",
       "never": "कभी नहीं",
       "freeSince": "तब से निःशुल्क फॉलो-अप",
+      "freeSinceShort": "निःशुल्क फॉलो-अप",
       "validUpto": "निःशुल्क अवधि",
       "daysLeft_one": "{{count}} दिन शेष",
       "daysLeft_other": "{{count}} दिन शेष",
@@ -2514,8 +2518,38 @@
     },
     "moreDetails": {
       "title": "अधिक जानकारी (वैकल्पिक)",
-      "hint": "ब्लड ग्रुप, वैकल्पिक मोबाइल, ईमेल, आपातकालीन संपर्क",
-      "filled": "{{count}} भरे हैं"
+      "hint": "रक्त समूह, वैकल्पिक मोबाइल, ईमेल, आपातकालीन संपर्क",
+      "filled": "{{count}} भरे हैं",
+      "bloodGroup": "रक्त समूह",
+      "selectBloodGroup": "रक्त समूह चुनें",
+      "unknownBloodGroup": "अज्ञात",
+      "alternateMobile": "वैकल्पिक मोबाइल",
+      "email": "ईमेल",
+      "emergencyContact": "आपातकालीन संपर्क",
+      "contactName": "संपर्क का नाम",
+      "contactNamePlaceholder": "जैसे: पति/पत्नी या माता-पिता का नाम",
+      "relation": "संबंध",
+      "select": "चुनें",
+      "phone": "फ़ोन",
+      "optional": "वैकल्पिक",
+      "relations": {
+        "Spouse": "जीवनसाथी",
+        "Parent": "माता-पिता",
+        "Child": "संतान",
+        "Sibling": "भाई/बहन",
+        "Relative": "रिश्तेदार",
+        "Friend": "मित्र",
+        "Guardian": "अभिभावक",
+        "Other": "अन्य"
+      }
+    },
+    "abhaStrip": {
+      "title": "मरीज़ खोज और ABHA (हेल्थ आईडी)",
+      "scan": "ABHA QR स्कैन करें",
+      "verify": "ABHA सत्यापित करें",
+      "create": "ABHA बनाएँ",
+      "verified": "ABHA सत्यापित",
+      "linked": "ABHA जुड़ा है"
     }
   },
   "rescheduleDialog": {

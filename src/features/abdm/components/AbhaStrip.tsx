@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { CheckCircle2, ChevronDown, CreditCard, Loader2, QrCode, ShieldCheck, UserPlus } from 'lucide-react';
@@ -33,6 +34,7 @@ interface Props {
  * pick a patient who scanned the counter QR, verify an existing ABHA by OTP, or create one.
  */
 export const AbhaStrip: React.FC<Props> = ({ hospitalId, abhaId, verified, onVerified, onClear, search }) => {
+  const { t } = useTranslation();
   const [scans, setScans] = useState<AbdmProfileShareItem[]>([]);
   const [loadingScans, setLoadingScans] = useState(false);
   const [showScans, setShowScans] = useState(false);
@@ -77,7 +79,9 @@ export const AbhaStrip: React.FC<Props> = ({ hospitalId, abhaId, verified, onVer
   ) : null;
 
   const isVerified = !!verified && verified.abhaNumber === abhaId;
-  const statusTitle = isVerified ? 'ABHA verified' : 'ABHA linked';
+  const statusTitle = isVerified
+    ? t('patientForm.abhaStrip.verified', { defaultValue: 'ABHA verified' })
+    : t('patientForm.abhaStrip.linked', { defaultValue: 'ABHA linked' });
   const statusDetail = (
     <>
       <span className="font-mono">{abhaId}</span>
@@ -107,7 +111,7 @@ export const AbhaStrip: React.FC<Props> = ({ hospitalId, abhaId, verified, onVer
         <ShieldCheck className="h-4 w-4 mr-1.5" aria-hidden="true" /> {verifyLabel}
       </Button>
       <Button type="button" size="sm" variant="outline" className={`h-9${phoneFill}`} onClick={() => setCreateOpen(true)} disabled={!hospitalId}>
-        <UserPlus className="h-4 w-4 mr-1.5" aria-hidden="true" /> Create ABHA
+        <UserPlus className="h-4 w-4 mr-1.5" aria-hidden="true" /> {t('patientForm.abhaStrip.create', { defaultValue: 'Create ABHA' })}
       </Button>
     </>
   );
@@ -150,7 +154,7 @@ export const AbhaStrip: React.FC<Props> = ({ hospitalId, abhaId, verified, onVer
         aria-label="Patient search and ABHA"
         className="rounded-2xl border border-brand-200 dark:border-brand-800 bg-brand-50 dark:bg-brand-950/20 px-4 py-3 space-y-2"
       >
-        <p className="text-sm font-bold text-brand-900 dark:text-brand-300">Patient Search &amp; ABHA (Health ID)</p>
+        <p className="text-sm font-bold text-brand-900 dark:text-brand-300">{t('patientForm.abhaStrip.title', { defaultValue: 'Patient Search & ABHA (Health ID)' })}</p>
         <div className="flex flex-col xl:flex-row xl:items-center gap-3">
           {/* Side by side from 1280 px: the search takes what is left (never less than the full placeholder needs), the actions keep their natural width. */}
           <div className="min-w-0 xl:flex-1 xl:min-w-[430px]">{search}</div>
@@ -172,7 +176,7 @@ export const AbhaStrip: React.FC<Props> = ({ hospitalId, abhaId, verified, onVer
                 </Button>
               </div>
             ) : (
-              <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap xl:justify-end">{actionButtons('Scan ABHA QR', 'Verify ABHA')}</div>
+              <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap xl:justify-end">{actionButtons(t('patientForm.abhaStrip.scan', { defaultValue: 'Scan ABHA QR' }), t('patientForm.abhaStrip.verify', { defaultValue: 'Verify ABHA' }))}</div>
             )}
           </div>
         </div>

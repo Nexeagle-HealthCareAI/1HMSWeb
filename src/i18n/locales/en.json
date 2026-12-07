@@ -2347,6 +2347,9 @@
       "followUpScheduledDescription": "Follow-up scheduled for {{date}}"
     }
   },
+  "bookingPopup": {
+    "currentSelection": "Current selection"
+  },
   "patientForm": {
     "title": "Book Appointment",
     "description": "Please fill in the patient information to schedule your appointment.",
@@ -2433,6 +2436,7 @@
       "lastPaid": "Last paid",
       "never": "Never",
       "freeSince": "Free follow-ups since",
+      "freeSinceShort": "Free follow-ups",
       "validUpto": "Free until",
       "daysLeft_one": "{{count}} day left",
       "daysLeft_other": "{{count}} days left",
@@ -2494,7 +2498,37 @@
     "moreDetails": {
       "title": "More details (optional)",
       "hint": "Blood group, alternate mobile, email, emergency contact",
-      "filled": "{{count}} filled"
+      "filled": "{{count}} filled",
+      "bloodGroup": "Blood Group",
+      "selectBloodGroup": "Select blood group",
+      "unknownBloodGroup": "Unknown",
+      "alternateMobile": "Alternate Mobile",
+      "email": "Email",
+      "emergencyContact": "Emergency Contact",
+      "contactName": "Contact Name",
+      "contactNamePlaceholder": "e.g. spouse / parent name",
+      "relation": "Relation",
+      "select": "Select",
+      "phone": "Phone",
+      "optional": "Optional",
+      "relations": {
+        "Spouse": "Spouse",
+        "Parent": "Parent",
+        "Child": "Child",
+        "Sibling": "Sibling",
+        "Relative": "Relative",
+        "Friend": "Friend",
+        "Guardian": "Guardian",
+        "Other": "Other"
+      }
+    },
+    "abhaStrip": {
+      "title": "Patient Search & ABHA (Health ID)",
+      "scan": "Scan ABHA QR",
+      "verify": "Verify ABHA",
+      "create": "Create ABHA",
+      "verified": "ABHA verified",
+      "linked": "ABHA linked"
     }
   },
   "rescheduleDialog": {
