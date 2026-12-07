@@ -25,31 +25,26 @@ export const LicenseAlertsPanel: React.FC<{ hospitalId: string }> = ({ hospitalI
   return (
     <div className="space-y-6">
       {/* Header */}
+      <div>
+        <h2 className="text-lg font-semibold text-gray-900 dark:text-white">Licences and documents</h2>
+        <p className="text-sm text-gray-600 dark:text-gray-400">Registrations and cards ending within 90 days, or already expired.</p>
+      </div>
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <div className="md:col-span-1 p-6 rounded-3xl bg-gradient-to-br from-red-500 to-rose-600 text-white flex flex-col justify-between shadow-xl shadow-red-500/20">
-          <div>
-            <div className="p-3 bg-white/20 backdrop-blur-md rounded-2xl w-fit mb-4">
-              <ShieldAlert className="h-6 w-6" />
-            </div>
-            <h2 className="text-2xl font-bold mb-1">License Alerts</h2>
-            <p className="text-red-100 text-sm">Compliance Watchdog</p>
-          </div>
-          <div className="mt-8">
-            <div className="text-4xl font-black">{alerts?.length || 0}</div>
-            <div className="text-sm font-medium text-red-100 uppercase tracking-wider">Documents Expiring</div>
-          </div>
+        <div className="md:col-span-1 p-5 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 flex flex-col justify-center">
+          <div className="text-sm font-semibold text-gray-500 dark:text-gray-400 mb-2">Expiring or expired</div>
+          <div className="text-3xl font-bold text-gray-900 dark:text-white">{alerts?.length || 0}</div>
         </div>
 
         <div className="md:col-span-3 grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div className="p-5 rounded-3xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 shadow-sm">
+          <div className="p-5 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 shadow-sm">
             <div className="text-sm font-semibold text-gray-500 dark:text-gray-400 mb-2">Critical</div>
             <div className="text-3xl font-bold text-red-600 dark:text-red-400">{criticalCount}</div>
           </div>
-          <div className="p-5 rounded-3xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 shadow-sm">
+          <div className="p-5 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 shadow-sm">
             <div className="text-sm font-semibold text-gray-500 dark:text-gray-400 mb-2">High</div>
             <div className="text-3xl font-bold text-orange-600 dark:text-orange-400">{highCount}</div>
           </div>
-          <div className="p-5 rounded-3xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 shadow-sm">
+          <div className="p-5 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 shadow-sm">
             <div className="text-sm font-semibold text-gray-500 dark:text-gray-400 mb-2">Medium</div>
             <div className="text-3xl font-bold text-amber-600 dark:text-amber-400">{mediumCount}</div>
           </div>
@@ -57,7 +52,7 @@ export const LicenseAlertsPanel: React.FC<{ hospitalId: string }> = ({ hospitalI
       </div>
 
       {/* List */}
-      <div className="bg-white dark:bg-gray-900 rounded-3xl border border-gray-200 dark:border-gray-800 shadow-sm overflow-hidden flex flex-col min-h-[400px]">
+      <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 shadow-sm overflow-hidden flex flex-col min-h-[400px]">
         <div className="p-4 border-b border-gray-100 dark:border-gray-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex gap-2 p-1 bg-gray-100 dark:bg-gray-800/50 rounded-xl w-fit overflow-x-auto">
             {(['ALL', 'CRITICAL', 'HIGH', 'MEDIUM'] as const).map(sev => (
@@ -70,7 +65,7 @@ export const LicenseAlertsPanel: React.FC<{ hospitalId: string }> = ({ hospitalI
                     : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'
                 }`}
               >
-                {sev}
+                {{ ALL: 'All', CRITICAL: 'Critical', HIGH: 'High', MEDIUM: 'Medium' }[sev]}
               </button>
             ))}
           </div>
@@ -80,7 +75,7 @@ export const LicenseAlertsPanel: React.FC<{ hospitalId: string }> = ({ hospitalI
               value={search}
               onChange={e => setSearch(e.target.value)}
               placeholder="Search employee or document..."
-              className="pl-9 pr-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-sm w-full sm:w-64 focus:outline-none focus:ring-2 focus:ring-brand-500/40"
+              className="pl-9 pr-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-sm w-full sm:w-64 focus:outline-none focus:ring-2 focus:ring-[#0f5fb8]/40"
             />
           </div>
         </div>
@@ -107,7 +102,7 @@ export const LicenseAlertsPanel: React.FC<{ hospitalId: string }> = ({ hospitalI
                 {filtered.map((a, i) => (
                   <tr
                     key={`${a.hrEmployeeId}-${a.documentName}-${i}`}
-                    className="border-b border-gray-100 dark:border-gray-800/60 last:border-0 hover:bg-gray-50 dark:hover:bg-gray-800/30"
+                    className="border-b border-gray-100 dark:border-gray-800 last:border-0 hover:bg-gray-50 dark:hover:bg-gray-800/30"
                   >
                     <td className="px-4 py-3 font-semibold text-gray-800 dark:text-gray-200">{a.employeeName}</td>
                     <td className="px-4 py-3 text-gray-500 dark:text-gray-400">{a.designation}</td>

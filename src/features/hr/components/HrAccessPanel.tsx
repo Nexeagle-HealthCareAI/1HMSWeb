@@ -40,7 +40,7 @@ export const HrAccessPanel: React.FC<{ hospitalId: string }> = ({ hospitalId }) 
 
   return (
     <div className="space-y-6">
-      <div className="rounded-2xl bg-violet-50 dark:bg-violet-900/20 border border-violet-200 dark:border-violet-800 p-4 text-sm text-violet-900 dark:text-violet-200">
+      <div className="rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-4 text-sm text-gray-700 dark:text-gray-300">
         The Admin doctor is head of HR and chooses one or two HR managers. Everyone else, doctors included, applies for leave and sees their own attendance on <b>My leave and attendance</b>.
         An HR manager's own leave goes to the Admin doctor. {canEdit ? '' : 'Only the Admin doctor can change these switches.'}
       </div>
@@ -60,7 +60,7 @@ export const HrAccessPanel: React.FC<{ hospitalId: string }> = ({ hospitalId }) 
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 id="mgr-h" className="text-lg font-semibold text-gray-900 dark:text-white flex items-center gap-2"><UserCog className="h-5 w-5" /> HR managers</h2>
           {canEdit && (
-            <button type="button" onClick={() => setAdding(a => !a)} className="h-11 px-4 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold">
+            <button type="button" onClick={() => setAdding(a => !a)} className="h-11 px-4 rounded-xl bg-[#0f5fb8] hover:bg-[#0c4f99] text-white text-sm font-semibold">
               {adding ? 'Done' : '+ Make someone an HR manager'}
             </button>
           )}
@@ -68,7 +68,7 @@ export const HrAccessPanel: React.FC<{ hospitalId: string }> = ({ hospitalId }) 
         {managers.length === 0 && <p className="text-sm text-gray-600 dark:text-gray-400">No HR managers yet. Until you choose one, leave requests come to you.</p>}
         <div className="grid md:grid-cols-2 gap-4">
           {managers.map(p => (
-            <div key={p.userId} className="rounded-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-4 space-y-3">
+            <div key={p.userId} className="rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-4 space-y-3">
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <div className="font-semibold text-gray-900 dark:text-white">{p.name}</div>
@@ -89,7 +89,7 @@ export const HrAccessPanel: React.FC<{ hospitalId: string }> = ({ hospitalId }) 
                     <li key={s.key} className="flex items-center gap-3 min-h-[48px]">
                       <button type="button" role="switch" aria-checked={on} aria-label={`${s.label} for ${p.name}`}
                         disabled={!canEdit || fromRole || setAccess.isPending} onClick={() => flip(p, s.key)}
-                        className={`relative h-7 w-12 flex-none rounded-full transition-colors disabled:opacity-60 ${on ? 'bg-brand-600' : 'bg-gray-300 dark:bg-gray-700'}`}>
+                        className={`relative h-7 w-12 flex-none rounded-full transition-colors disabled:opacity-60 ${on ? 'bg-blue-600' : 'bg-gray-300 dark:bg-gray-700'}`}>
                         <span className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-all ${on ? 'left-6' : 'left-1'}`} />
                       </button>
                       <span className="flex-1">
@@ -108,7 +108,7 @@ export const HrAccessPanel: React.FC<{ hospitalId: string }> = ({ hospitalId }) 
       </section>
 
       {canEdit && adding && (
-        <section aria-labelledby="pick-h" className="rounded-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-4 space-y-3">
+        <section aria-labelledby="pick-h" className="rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-4 space-y-3">
           <h2 id="pick-h" className="font-semibold text-gray-900 dark:text-white">Choose who will manage HR</h2>
           <p className="text-sm text-gray-600 dark:text-gray-400">They start with "Approve leave" on. Switch on more on their card.</p>
           <label className="relative block">

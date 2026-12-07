@@ -333,7 +333,7 @@ export const BiometricDevicesPanel: React.FC<{ hospitalId: string }> = ({ hospit
 
   if (forbidden) {
     return (
-      <div className="rounded-2xl border border-gray-200 dark:border-gray-800 p-8 text-center text-sm text-gray-500">
+      <div className="rounded-xl border border-gray-200 dark:border-gray-800 p-8 text-center text-sm text-gray-500">
         You don't have permission to manage attendance devices. Ask an HR administrator.
       </div>
     );
@@ -354,7 +354,7 @@ export const BiometricDevicesPanel: React.FC<{ hospitalId: string }> = ({ hospit
           <Button
             size="sm"
             onClick={() => setRegisterOpen(true)}
-            className="gap-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white border-0 shadow-lg shadow-emerald-500/25"
+            className="gap-1.5 rounded-xl bg-[#0f5fb8] hover:bg-[#0c4f99] text-white border-0"
           >
             <Plus className="h-4 w-4" />
             Add device
@@ -364,7 +364,7 @@ export const BiometricDevicesPanel: React.FC<{ hospitalId: string }> = ({ hospit
 
       {/* IDs that scanned but belong to nobody yet */}
       {unmapped.length > 0 && (
-        <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4 dark:border-amber-900/40 dark:bg-amber-950/20">
+        <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-4 dark:border-amber-900/40 dark:bg-amber-950/20">
           <div className="flex items-start gap-2">
             <AlertTriangle className="h-4 w-4 mt-0.5 text-amber-600" />
             <div className="min-w-0 flex-1">
@@ -397,7 +397,7 @@ export const BiometricDevicesPanel: React.FC<{ hospitalId: string }> = ({ hospit
           <Loader2 className="h-4 w-4 animate-spin" /> Loading devices…
         </div>
       ) : devices.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-gray-300 dark:border-gray-700 p-10 text-center">
+        <div className="rounded-xl border border-dashed border-gray-300 dark:border-gray-700 p-10 text-center">
           <Cpu className="mx-auto h-8 w-8 text-gray-400" />
           <p className="mt-3 text-sm font-semibold text-gray-800 dark:text-gray-100">No attendance devices yet</p>
           <ol className="mx-auto mt-3 max-w-md space-y-1 text-left text-xs text-gray-500 list-decimal pl-5">
@@ -414,7 +414,7 @@ export const BiometricDevicesPanel: React.FC<{ hospitalId: string }> = ({ hospit
           {devices.map(d => {
             const st = statusOf(d);
             return (
-              <div key={d.hrBiometricDeviceId} className="rounded-2xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900">
+              <div key={d.hrBiometricDeviceId} className="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <p className="truncate font-semibold text-gray-900 dark:text-gray-100">{d.name}</p>
@@ -446,7 +446,7 @@ export const BiometricDevicesPanel: React.FC<{ hospitalId: string }> = ({ hospit
 
       {/* Links that already exist */}
       {links.length > 0 && (
-        <div className="rounded-2xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900">
+        <div className="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900">
           <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">Linked device IDs</p>
           <ul className="mt-2 divide-y divide-gray-100 dark:divide-gray-800">
             {links.map(l => (

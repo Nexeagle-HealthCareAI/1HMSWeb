@@ -137,7 +137,7 @@ export const PayslipDocument = React.forwardRef<HTMLDivElement, PayslipDocumentP
         {/* Footer */}
         <div style={{ borderTop: '1px solid #e5e7eb', paddingTop: '20px', fontSize: '12px', color: '#9ca3af', textAlign: 'center' }}>
           <p style={{ margin: '0 0 4px 0' }}>This is a computer-generated document. No signature is required.</p>
-          <p style={{ margin: 0 }}>Generated on {new Date().toLocaleDateString('en-IN')} via EasyPayroll Engine</p>
+          <p style={{ margin: 0 }}>Generated on {new Date().toLocaleDateString('en-IN')}</p>
         </div>
 
       </div>
