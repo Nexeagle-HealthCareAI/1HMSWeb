@@ -52,6 +52,8 @@ export interface ArticleDetail extends InboxArticle {
   status: 'IN_REVIEW' | 'PUBLISHED';
   /** The signed-in doctor is the assigned reviewer and the article is still waiting. */
   canDecide: boolean;
+  /** The signed-in doctor wrote it and published it themselves. */
+  writtenByMe?: boolean;
   /** Views for each of the last 14 days, oldest first. Empty while the article is in review. */
   dailyViews: number[];
 }

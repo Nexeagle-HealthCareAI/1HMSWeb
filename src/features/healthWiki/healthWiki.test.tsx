@@ -48,15 +48,25 @@ describe('Inbox', () => {
     expect(healthWikiErrorMessage({ response: { data: { message: 'From the API' } } })).toBe('From the API');
   });
 
-  it('shows the two badges with counts, oldest waiting first', async () => {
+  it('opens on what waits for review, with counts, oldest waiting first', async () => {
     renderAt('/health-wiki');
-    const pending = await screen.findByRole('tab', { name: /Pending at you/ });
+    const pending = await screen.findByRole('tab', { name: /Waiting for your review/ });
     expect(pending).toHaveTextContent('2');
-    expect(screen.getByRole('tab', { name: /Published/ })).toHaveTextContent('1,248 views');
+    expect(pending).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: /Published/ })).toHaveTextContent('3');
     const rows = within(screen.getByRole('tabpanel')).getAllByRole('button');
     expect(rows[0]).toHaveTextContent('Living with High Blood Pressure');
-    expect(rows[0]).toHaveTextContent('Waiting 4 days');
-    expect(rows[1]).toHaveTextContent('Waiting 1 day');
+    expect(rows[0]).toHaveTextContent('waiting 4 days');
+    expect(rows[1]).toHaveTextContent('waiting 1 day');
+  });
+
+  it('opens on Published when nothing waits for review', async () => {
+    const real = mockHealthWikiApi.inbox.bind(mockHealthWikiApi);
+    const spy = vi.spyOn(mockHealthWikiApi, 'inbox').mockImplementation(async () => ({ ...(await real()), pending: [] }));
+    renderAt('/health-wiki');
+    expect(await screen.findByRole('tab', { name: /Published/ })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByText(/1,248 views and .* likes across your published articles/)).toBeInTheDocument();
+    spy.mockRestore();
   });
 
   it('lists published articles by views, with views and likes', async () => {
@@ -64,28 +74,21 @@ describe('Inbox', () => {
     await userEvent.click(await screen.findByRole('tab', { name: /Published/ }));
     const rows = within(screen.getByRole('tabpanel')).getAllByRole('button');
     expect(rows[0]).toHaveTextContent('Understanding Type 2 Diabetes');
-    expect(screen.getByLabelText('842 views and 61 likes')).toBeInTheDocument();
+    expect(rows[0]).toHaveTextContent('842 views, 61 likes');
   });
 
-  it('opens a published article on Doctor Dekho, in the same tab, with a way back to EasyHMS', async () => {
-    const assign = vi.fn();
-    const original = window.location;
-    Object.defineProperty(window, 'location', { configurable: true, value: { ...original, assign } });
-    try {
-      renderAt('/health-wiki');
-      await userEvent.click(await screen.findByRole('tab', { name: /Published/ }));
-      await userEvent.click(await screen.findByText('Understanding Type 2 Diabetes'));
-      expect(assign).toHaveBeenCalledOnce();
-      expect(assign.mock.calls[0][0]).toMatch(/\/health\/conditions\/diabetes-type-2\?from=1hms$/);
-    } finally {
-      Object.defineProperty(window, 'location', { configurable: true, value: original });
-    }
+  it('opens a published article inside 1HMS, with how it is read', async () => {
+    renderAt('/health-wiki');
+    await userEvent.click(await screen.findByRole('tab', { name: /Published/ }));
+    await userEvent.click(await screen.findByText('Understanding Type 2 Diabetes'));
+    expect(await screen.findByRole('complementary', { name: 'How it is read' })).toBeInTheDocument();
   });
 
-  it('offers a link to the live page from a published article', async () => {
+  it('offers the live page, in a new tab, from a published article', async () => {
     renderAt('/health-wiki/diabetes-type-2');
-    const link = await screen.findByRole('link', { name: 'View on Doctor Dekho' });
+    const link = await screen.findByRole('link', { name: 'Open it on Doctor Dekho' });
     expect(link).toHaveAttribute('href', expect.stringMatching(/\/health\/conditions\/diabetes-type-2\?from=1hms$/));
+    expect(link).toHaveAttribute('target', '_blank');
   });
 
   it('opens an article from the list', async () => {
@@ -98,7 +101,7 @@ describe('Inbox', () => {
 describe('Review', () => {
   it('shows the article as readers see it, with the doctor named as reviewer', async () => {
     renderAt('/health-wiki/high-blood-pressure');
-    expect(await screen.findByText(/Medically reviewed by/i)).toBeInTheDocument();
+    expect((await screen.findAllByText(/Medically reviewed by/i)).length).toBeGreaterThan(0);
     const panel = screen.getByRole('complementary', { name: 'Your review' });
     expect(within(panel).getByText('Reg. 48213 · Delhi Medical Council')).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2, name: 'Know your numbers' })).toBeInTheDocument();
@@ -121,24 +124,24 @@ describe('Review', () => {
     await userEvent.click(await screen.findByRole('checkbox'));
     await userEvent.click(screen.getByRole('button', { name: 'Approve and publish' }));
     await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Publish' }));
-    expect(await screen.findByRole('tab', { name: /Pending at you/ })).toHaveTextContent('1');
+    expect(await screen.findByRole('tab', { name: /Waiting for your review/ })).toHaveTextContent('1');
     expect(screen.getByRole('tab', { name: /Published/ })).toHaveTextContent('4');
     expect(toast).toHaveBeenCalledWith(expect.objectContaining({ title: expect.stringMatching(/Published on Doctor Dekho/) }));
   });
 
   it('needs a real comment to request changes, and sends the article back', async () => {
     renderAt('/health-wiki/high-blood-pressure');
-    await userEvent.click(await screen.findByRole('button', { name: 'Request changes' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Send back to the writer' }));
     expect(await screen.findByText(/Add a short comment/)).toBeInTheDocument();
-    await userEvent.type(screen.getByLabelText('Need changes?'), 'Add when to see a doctor.');
-    await userEvent.click(screen.getByRole('button', { name: 'Request changes' }));
-    expect(await screen.findByRole('tab', { name: /Pending at you/ })).toHaveTextContent('1');
+    await userEvent.type(screen.getByLabelText('Or send it back with what to change'), 'Add when to see a doctor.');
+    await userEvent.click(screen.getByRole('button', { name: 'Send back to the writer' }));
+    expect(await screen.findByRole('tab', { name: /Waiting for your review/ })).toHaveTextContent('1');
     expect(screen.getByRole('tab', { name: /Published/ })).toHaveTextContent('3');
   });
 
   it('shows performance, not a decision panel, for a published article', async () => {
     renderAt('/health-wiki/diabetes-type-2');
-    const panel = await screen.findByRole('complementary', { name: 'Performance' });
+    const panel = await screen.findByRole('complementary', { name: 'How it is read' });
     expect(within(panel).getByText('842')).toBeInTheDocument();
     expect(within(panel).getByText('61')).toBeInTheDocument();
     expect(within(panel).getByRole('img', { name: /Views per day for the last 14 days/ })).toBeInTheDocument();
@@ -194,7 +197,7 @@ describe('Topics and writing', () => {
   it('lists the doctor\'s suggestions with what happens next', async () => {
     renderTopics();
     expect(await screen.findByText('Sleep and blood pressure')).toBeInTheDocument();
-    expect(screen.getByText('Writer requested')).toBeInTheDocument();
+    expect(screen.getAllByText(/the team writes it/).length).toBeGreaterThan(0);
     expect(screen.getByText('Home care for a child with fever')).toBeInTheDocument();
     expect(screen.getByText(/Which age group does this cover/)).toBeInTheDocument();
   });
@@ -212,7 +215,7 @@ describe('Topics and writing', () => {
     expect(within(form).queryByRole('checkbox')).toBeNull();
     await userEvent.click(within(form).getByRole('button', { name: 'Send to the team' }));
     expect(await screen.findByText('Sodium and the heart')).toBeInTheDocument();
-    expect(screen.getAllByText('Writer requested')).toHaveLength(2);
+    expect(screen.getAllByText(/the team writes it/)).toHaveLength(2);
     expect(toast).toHaveBeenCalledWith(expect.objectContaining({ title: expect.stringContaining('Sent to the team') }));
   });
 
