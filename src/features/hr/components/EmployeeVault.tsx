@@ -36,12 +36,12 @@ interface EmployeeVaultProps {
 }
 
 const AVATAR_COLORS = [
-  'from-emerald-400 to-teal-500',
-  'from-violet-400 to-purple-500',
-  'from-rose-400 to-pink-500',
-  'from-sky-400 to-blue-500',
-  'from-amber-400 to-orange-500',
-  'from-indigo-400 to-violet-500',
+  'bg-slate-600',
+  'bg-teal-700',
+  'bg-sky-700',
+  'bg-stone-600',
+  'bg-emerald-700',
+  'bg-indigo-700',
 ];
 
 function getInitials(first: string, last: string) {
@@ -101,11 +101,11 @@ export const EmployeeVault: React.FC<EmployeeVaultProps> = ({ hospitalId, onEmpl
               placeholder="Search staff, ID, role..."
               value={search}
               onChange={e => setSearch(e.target.value)}
-              className="pl-9 bg-white/60 dark:bg-gray-900/60 backdrop-blur-sm border-gray-200 dark:border-gray-700 rounded-xl"
+              className="pl-9 bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-700 rounded-xl"
             />
           </div>
           <Select value={typeFilter} onValueChange={setTypeFilter}>
-            <SelectTrigger className="w-[160px] bg-white/60 dark:bg-gray-900/60 backdrop-blur-sm border-gray-200 dark:border-gray-700 rounded-xl">
+            <SelectTrigger className="w-[160px] bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-700 rounded-xl">
               <Filter className="h-3.5 w-3.5 mr-1.5 text-gray-400" />
               <SelectValue placeholder="All Types" />
             </SelectTrigger>
@@ -140,7 +140,7 @@ export const EmployeeVault: React.FC<EmployeeVaultProps> = ({ hospitalId, onEmpl
           <Button
             size="sm"
             onClick={onAddEmployee}
-            className="gap-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white border-0 shadow-lg shadow-emerald-500/25"
+            className="gap-1.5 rounded-xl bg-[#0f5fb8] hover:bg-[#0c4f99] text-white border-0"
           >
             <Plus className="h-4 w-4" />
             Add Staff
@@ -158,8 +158,8 @@ export const EmployeeVault: React.FC<EmployeeVaultProps> = ({ hospitalId, onEmpl
               onClick={() => setTypeFilter(typeFilter === type ? 'all' : type)}
               className={`text-xs font-medium px-3 py-1.5 rounded-full border transition-all ${
                 typeFilter === type
-                  ? 'bg-brand-50 dark:bg-brand-900/30 border-brand-200 dark:border-brand-700 text-brand-700 dark:text-brand-300'
-                  : 'bg-white/50 dark:bg-gray-900/50 border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-400 hover:border-gray-300'
+                  ? 'bg-blue-50 dark:bg-blue-900/30 border-blue-200 dark:border-blue-700 text-blue-700 dark:text-blue-300'
+                  : 'bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-400 hover:border-gray-300'
               }`}
             >
               {EMPLOYMENT_TYPE_LABELS[type]} <span className="font-bold ml-1">{count}</span>
@@ -175,7 +175,7 @@ export const EmployeeVault: React.FC<EmployeeVaultProps> = ({ hospitalId, onEmpl
       {isLoading ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
           {Array.from({ length: 8 }).map((_, i) => (
-            <div key={i} className="h-48 rounded-2xl bg-gray-100 dark:bg-gray-800 animate-pulse" />
+            <div key={i} className="h-48 rounded-xl bg-gray-100 dark:bg-gray-800 animate-pulse" />
           ))}
         </div>
       ) : employees.length === 0 ? (
@@ -202,12 +202,12 @@ export const EmployeeVault: React.FC<EmployeeVaultProps> = ({ hospitalId, onEmpl
                   exit={{ opacity: 0, scale: 0.95 }}
                   transition={{ delay: idx * 0.04, duration: 0.3 }}
                   onClick={() => onEmployeeSelect(employee)}
-                  className="group relative rounded-2xl border bg-white/60 dark:bg-gray-900/60 backdrop-blur-md border-gray-200/60 dark:border-gray-700/40 p-4 cursor-pointer hover:shadow-xl hover:border-brand-300 dark:hover:border-brand-600 transition-all duration-300 hover:-translate-y-1"
+                  className="group relative rounded-xl border bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-800 p-4 cursor-pointer hover:border-blue-300 dark:hover:border-blue-600 transition-colors"
                 >
                   {/* License status indicator */}
                   {licenseStatus !== 'none' && licenseStatus !== 'ok' && (
                     <div className={`absolute top-3 right-3 h-2.5 w-2.5 rounded-full ${
-                      licenseStatus === 'critical' ? 'bg-red-500 animate-pulse' : 'bg-amber-400'
+                      licenseStatus === 'critical' ? 'bg-red-500' : 'bg-amber-400'
                     }`} title={licenseStatus === 'critical' ? 'License expiring/expired' : 'License renewal soon'} />
                   )}
                   {licenseStatus === 'ok' && (
@@ -229,8 +229,10 @@ export const EmployeeVault: React.FC<EmployeeVaultProps> = ({ hospitalId, onEmpl
 
                   {/* Avatar */}
                   <div className="flex flex-col items-center text-center mb-3 pt-2">
-                    <div className={`w-14 h-14 rounded-2xl bg-gradient-to-br ${avatarGradient} flex items-center justify-center text-white font-bold text-lg shadow-lg mb-2.5`}>
-                      {initials}
+                    <div className={`w-14 h-14 rounded-xl ${avatarGradient} flex items-center justify-center text-white font-bold text-lg mb-2.5 overflow-hidden`}>
+                      {employee.photoUrl
+                        ? <img src={employee.photoUrl} alt="" className="h-full w-full object-cover" loading="lazy" />
+                        : initials}
                     </div>
                     <div className="font-semibold text-gray-900 dark:text-white text-sm leading-tight">
                       {employee.firstName} {employee.lastName}
@@ -277,7 +279,7 @@ export const EmployeeVault: React.FC<EmployeeVaultProps> = ({ hospitalId, onEmpl
 
                   {/* Hover arrow */}
                   <div className="absolute bottom-3.5 right-3.5 opacity-0 group-hover:opacity-100 transition-opacity">
-                    <ChevronRight className="h-4 w-4 text-brand-400" />
+                    <ChevronRight className="h-4 w-4 text-blue-400" />
                   </div>
                 </motion.div>
               );

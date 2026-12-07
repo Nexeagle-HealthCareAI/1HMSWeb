@@ -1,3 +1,4 @@
+import { DesignationPicker } from './DesignationPicker';
 // ─── Staff record forms used inside the employee drawer ─────────────────────
 // Each form posts to one staff-record endpoint and shows the API's own message
 // on failure, so a refused change (joining before birth, a salary without
@@ -41,7 +42,7 @@ const FormShell: React.FC<{
   saveLabel?: string;
   children: React.ReactNode;
 }> = ({ title, onCancel, onSave, saving, saveLabel = 'Save', children }) => (
-  <div className="rounded-2xl border border-brand-200 dark:border-brand-800/50 bg-white dark:bg-gray-900 p-4 space-y-3">
+  <div className="rounded-xl border border-blue-200 dark:border-blue-800/50 bg-white dark:bg-gray-900 p-4 space-y-3">
     <h3 className="text-sm font-bold text-gray-900 dark:text-white">{title}</h3>
     {children}
     <div className="flex gap-2 pt-1">
@@ -80,7 +81,7 @@ export const EditProfileForm: React.FC<{ employee: HrEmployee; hospitalId: strin
     firstName: employee.firstName,
     lastName: employee.lastName,
     gender: employee.gender,
-    dateOfBirth: employee.dob,
+    dateOfBirth: employee.dob ?? '',
     bloodGroup: employee.bloodGroup ?? '',
     contactNumber: employee.contactNumber,
     email: employee.email ?? '',
@@ -105,6 +106,7 @@ export const EditProfileForm: React.FC<{ employee: HrEmployee; hospitalId: strin
     ...f,
     bloodGroup: f.bloodGroup || undefined,
     email: f.email || undefined,
+    dateOfBirth: f.dateOfBirth || null,
     reportingManagerId: f.reportingManagerId || null,
     probationEndDate: f.probationEndDate || null,
     // A masked PAN cannot be sent back; leaving it empty keeps the stored one.
@@ -123,7 +125,7 @@ export const EditProfileForm: React.FC<{ employee: HrEmployee; hospitalId: strin
             <SelectContent>{['Male', 'Female', 'Other'].map(g => <SelectItem key={g} value={g}>{g}</SelectItem>)}</SelectContent>
           </Select>
         </Field>
-        <Field label="Date of birth *"><Input type="date" value={f.dateOfBirth} onChange={e => set('dateOfBirth', e.target.value)} /></Field>
+        <Field label="Date of birth"><Input type="date" value={f.dateOfBirth} onChange={e => set('dateOfBirth', e.target.value)} /></Field>
         <Field label="Mobile *"><Input value={f.contactNumber} onChange={e => set('contactNumber', e.target.value)} /></Field>
         <Field label="Blood group">
           <Select value={f.bloodGroup} onValueChange={v => set('bloodGroup', v)}>
@@ -151,7 +153,7 @@ export const EditProfileForm: React.FC<{ employee: HrEmployee; hospitalId: strin
             <SelectContent>{departments.map(d => <SelectItem key={d.departmentId} value={d.departmentId}>{d.departmentName}</SelectItem>)}</SelectContent>
           </Select>
         </Field>
-        <Field label="Designation *"><Input value={f.designation} onChange={e => set('designation', e.target.value)} /></Field>
+        <Field label="Designation *"><DesignationPicker value={f.designation} onChange={v => set('designation', v)} usedRoles={staff.map(s => s.designation)} /></Field>
         <Field label="Reports to">
           <Select value={f.reportingManagerId || 'none'} onValueChange={v => set('reportingManagerId', v === 'none' ? '' : v)}>
             <SelectTrigger><SelectValue placeholder="No one" /></SelectTrigger>

@@ -1,7 +1,7 @@
 import { createPortal } from 'react-dom';
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, ChevronRight, ChevronLeft, User, Building2, CreditCard, Stethoscope, Check, IndianRupee } from 'lucide-react';
+import { X, ChevronRight, ChevronLeft, User, Building2, CreditCard, Stethoscope, Check, IndianRupee, Camera } from 'lucide-react';
 import { Switch } from '@/components/ui/switch';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -13,7 +13,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { useCreateEmployee } from '../hrApi';
+import { useCreateEmployee, useHrEmployees, uploadEmployeePhoto } from '../hrApi';
+import { DesignationPicker } from './DesignationPicker';
 import { useDepartments } from '@/features/appointment/hooks/useDepartments';
 import type { EmploymentType, PayrollTrack } from '../types';
 
@@ -49,21 +50,6 @@ const PAYROLL_TRACK_FOR: Record<EmploymentType, PayrollTrack> = {
   INTERN: 'TRACK_A_SALARIED',
 };
 
-const DESIGNATIONS: Record<EmploymentType, string[]> = {
-  FULL_TIME_SALARIED: [
-    'GDMO', 'Senior RMO', 'Night RMO', 'Staff Nurse', 'Staff Nurse — ICU',
-    'Nursing Superintendent', 'Lab Technician', 'Radiographer', 'Pharmacist',
-    'Billing Cashier', 'Front Desk Executive', 'Ward Boy', 'Ayah',
-    'Housekeeping Staff', 'Security Guard', 'Ambulance Driver', 'Maintenance',
-  ],
-  VISITING_CONSULTANT: [
-    'Visiting Consultant', 'Senior Surgeon', 'Laparoscopic Surgeon',
-    'Visiting Anesthetist', 'Visiting Radiologist', 'Interventional Cardiologist',
-    'Senior Gynecologist',
-  ],
-  CONTRACTUAL: ['Contract Nurse', 'Contract Lab Tech', 'Contract Security'],
-  INTERN: ['Medical Intern', 'Nursing Intern', 'Pharmacy Intern'],
-};
 
 export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({ hospitalId, isOpen, onClose }) => {
   const [currentStep, setCurrentStep] = useState<Step>('personal');
@@ -72,6 +58,8 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({ hospitalId, 
     employmentType: 'FULL_TIME_SALARIED',
   });
   const [success, setSuccess] = useState(false);
+  const [photo, setPhoto] = useState<{ file: File; preview: string } | null>(null);
+  const { data: staff = [] } = useHrEmployees({ hospitalId });
   const [error, setError] = useState<string | null>(null);
   const [pfEligible, setPfEligible] = useState(true);
   const [esiEligible, setEsiEligible] = useState(false);
@@ -87,9 +75,9 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({ hospitalId, 
   const update = (key: string, value: string) => setFormData(prev => ({ ...prev, [key]: value }));
 
   const required: Record<Step, [string, string][]> = {
-    personal: [['firstName', 'first name'], ['lastName', 'last name'], ['dob', 'date of birth'], ['contactNumber', 'mobile number']],
+    personal: [['firstName', 'first name'], ['lastName', 'last name'], ['contactNumber', 'mobile number']],
     employment: [['departmentId', 'department'], ['designation', 'designation'], ['dateOfJoining', 'date of joining']],
-    statutory: [['panNumber', 'PAN']],
+    statutory: [],
     salary: [],
     clinical: [],
   };
@@ -116,19 +104,19 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({ hospitalId, 
     const credentialGiven = !!formData.registrationNumber?.trim();
     setError(null);
     try {
-      await createEmployee({
+      const created = await createEmployee({
         hospitalId,
         firstName: formData.firstName || '',
         lastName: formData.lastName || '',
         gender: formData.gender || 'Male',
-        dateOfBirth: formData.dob || '',
+        dateOfBirth: formData.dob || undefined,
         contactNumber: formData.contactNumber || '',
         email: formData.email || undefined,
         employmentType,
         departmentId: formData.departmentId || '',
         designation: formData.designation || '',
         dateOfJoining: formData.dateOfJoining || '',
-        panNumber: formData.panNumber || '',
+        panNumber: formData.panNumber || undefined,
         payrollTrack: PAYROLL_TRACK_FOR[employmentType],
         bankName: formData.bankName || undefined,
         bankAccountNumber: formData.bankAccountNumber || undefined,
@@ -162,8 +150,16 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({ hospitalId, 
           isVerified: false,
         } : undefined,
       });
+      if (photo && created?.hrEmployeeId) {
+        try {
+          await uploadEmployeePhoto(created.hrEmployeeId, hospitalId, photo.file);
+        } catch (e) {
+          setError(`Staff member saved, but the photo was not: ${e instanceof Error ? e.message : 'try again from their record.'}`);
+        }
+      }
       setSuccess(true);
       setTimeout(() => {
+        setPhoto(null);
         setSuccess(false);
         setFormData({ gender: 'Male', employmentType: 'FULL_TIME_SALARIED' });
         setPfEligible(true);
@@ -177,7 +173,15 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({ hospitalId, 
   };
 
   const isLastStep = stepIndex === STEPS.length - 1;
-  const availableDesignations = DESIGNATIONS[(formData.employmentType as EmploymentType) || 'FULL_TIME_SALARIED'];
+  const usedRoles = staff.map(s => s.designation);
+
+  const pickPhoto = (file?: File) => {
+    if (!file) return;
+    if (!/^image\/(jpeg|png|webp)$/.test(file.type)) { setError('Choose a JPEG, PNG or WebP picture for the photo.'); return; }
+    if (file.size > 5 * 1024 * 1024) { setError('The photo is larger than 5 MB.'); return; }
+    setError(null);
+    setPhoto({ file, preview: URL.createObjectURL(file) });
+  };
 
   if (!isOpen) return null;
 
@@ -189,7 +193,7 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({ hospitalId, 
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-black/50 backdrop-blur-sm z-[70]"
+            className="fixed inset-0 bg-black/50 z-[70]"
             onClick={onClose}
           />
           <motion.div
@@ -197,18 +201,18 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({ hospitalId, 
             animate={{ x: 0 }}
             exit={{ x: '100%' }}
             transition={{ type: 'spring', damping: 25, stiffness: 200 }}
-            className="fixed top-0 right-0 h-full w-full sm:max-w-xl z-[71] bg-white dark:bg-gray-950 shadow-2xl border-l border-gray-200 dark:border-gray-800 flex flex-col"
+            className="fixed top-0 right-0 h-full w-full sm:max-w-xl z-[71] bg-white dark:bg-gray-950 border-l border-gray-200 dark:border-gray-800 flex flex-col"
           >
             <div className="flex flex-col h-full overflow-hidden">
               {/* Header */}
-              <div className="bg-gradient-to-r from-brand-500 to-purple-600 p-5 flex-shrink-0">
+              <div className="p-5 flex-shrink-0 border-b border-gray-200 dark:border-gray-800">
                 <div className="flex items-center justify-between">
                   <div>
-                    <h2 className="text-lg font-bold text-white">Add New Staff Member</h2>
-                    <p className="text-white/70 text-xs mt-0.5">Step {stepIndex + 1} of {STEPS.length} — {STEPS[stepIndex].label}</p>
+                    <h2 className="text-lg font-semibold text-gray-900 dark:text-white">Add staff</h2>
+                    <p className="text-gray-600 dark:text-gray-400 text-sm mt-0.5">Step {stepIndex + 1} of {STEPS.length} — {STEPS[stepIndex].label}</p>
                   </div>
-                  <button onClick={onClose} className="p-2 rounded-xl bg-white/20 hover:bg-white/30 text-white transition-colors">
-                    <X className="h-4 w-4" />
+                  <button onClick={onClose} aria-label="Close" className="h-11 w-11 flex items-center justify-center rounded-lg text-gray-500 hover:text-gray-900 hover:bg-gray-100 dark:hover:bg-gray-800">
+                    <X className="h-5 w-5" />
                   </button>
                 </div>
 
@@ -218,7 +222,7 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({ hospitalId, 
                     <div
                       key={step.id}
                       className={`flex-1 h-1.5 rounded-full transition-all duration-300 ${
-                        idx <= stepIndex ? 'bg-white' : 'bg-white/30'
+                        idx <= stepIndex ? 'bg-[#0f5fb8]' : 'bg-gray-200 dark:bg-gray-700'
                       }`}
                     />
                   ))}
@@ -226,14 +230,14 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({ hospitalId, 
               </div>
 
               {/* Step indicators */}
-              <div className="flex border-b border-gray-100 dark:border-gray-800 px-4 bg-gray-50 dark:bg-gray-900/50 flex-shrink-0 overflow-x-auto">
+              <div className="flex border-b border-gray-100 dark:border-gray-800 px-4 bg-gray-50 dark:bg-gray-900 flex-shrink-0 overflow-x-auto">
                 {STEPS.map((step, idx) => (
                   <button
                     key={step.id}
                     onClick={() => idx <= stepIndex && setCurrentStep(step.id)}
                     className={`flex items-center gap-1 text-xs px-2 py-2.5 border-b-2 transition-colors ${
                       step.id === currentStep
-                        ? 'border-brand-500 text-brand-600 dark:text-brand-400 font-semibold'
+                        ? 'border-blue-500 text-blue-600 dark:text-blue-400 font-semibold'
                         : idx < stepIndex
                         ? 'border-transparent text-emerald-600 dark:text-emerald-400 cursor-pointer'
                         : 'border-transparent text-gray-400 cursor-default'
@@ -274,6 +278,25 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({ hospitalId, 
                       {/* STEP 1: Personal Info */}
                       {currentStep === 'personal' && (
                         <>
+                          <div className="flex items-center gap-4">
+                            <div className="h-16 w-16 shrink-0 rounded-xl bg-gray-100 dark:bg-gray-800 overflow-hidden flex items-center justify-center">
+                              {photo
+                                ? <img src={photo.preview} alt="Staff photo" className="h-full w-full object-cover" />
+                                : <User className="h-7 w-7 text-gray-400" aria-hidden="true" />}
+                            </div>
+                            <div className="space-y-1">
+                              <label className="inline-flex items-center gap-1.5 h-10 px-3 rounded-xl border border-gray-200 dark:border-gray-700 text-sm font-semibold cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800">
+                                <Camera className="h-4 w-4" aria-hidden="true" />
+                                {photo ? 'Change photo' : 'Add photo'}
+                                <input type="file" accept="image/jpeg,image/png,image/webp" capture="user" className="sr-only"
+                                  onChange={e => { pickPhoto(e.target.files?.[0]); e.target.value = ''; }} />
+                              </label>
+                              {photo && (
+                                <button type="button" className="block text-xs text-gray-500 hover:text-gray-700" onClick={() => setPhoto(null)}>Remove</button>
+                              )}
+                              <p className="text-xs text-gray-400">Optional. JPEG, PNG or WebP, up to 5 MB.</p>
+                            </div>
+                          </div>
                           <div className="grid grid-cols-2 gap-3">
                             <div className="space-y-1.5">
                               <Label className="text-xs font-semibold text-gray-600 dark:text-gray-400">First Name *</Label>
@@ -290,14 +313,14 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({ hospitalId, 
                               <Select value={formData.gender} onValueChange={v => update('gender', v)}>
                                 <SelectTrigger className="rounded-xl"><SelectValue /></SelectTrigger>
                                 <SelectContent>
-                                  <SelectItem value="Male">👨 Male</SelectItem>
-                                  <SelectItem value="Female">👩 Female</SelectItem>
-                                  <SelectItem value="Other">⚧ Other</SelectItem>
+                                  <SelectItem value="Male">Male</SelectItem>
+                                  <SelectItem value="Female">Female</SelectItem>
+                                  <SelectItem value="Other">Other</SelectItem>
                                 </SelectContent>
                               </Select>
                             </div>
                             <div className="space-y-1.5">
-                              <Label className="text-xs font-semibold text-gray-600 dark:text-gray-400">Date of Birth *</Label>
+                              <Label className="text-xs font-semibold text-gray-600 dark:text-gray-400">Date of Birth</Label>
                               <Input type="date" value={formData.dob || ''} onChange={e => update('dob', e.target.value)} className="rounded-xl" />
                             </div>
                           </div>
@@ -312,7 +335,7 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({ hospitalId, 
                                 <SelectTrigger className="rounded-xl"><SelectValue placeholder="Select" /></SelectTrigger>
                                 <SelectContent>
                                   {['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'].map(bg => (
-                                    <SelectItem key={bg} value={bg}>🩸 {bg}</SelectItem>
+                                    <SelectItem key={bg} value={bg}>{bg}</SelectItem>
                                   ))}
                                 </SelectContent>
                               </Select>
@@ -332,10 +355,10 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({ hospitalId, 
                             <Label className="text-xs font-semibold text-gray-600 dark:text-gray-400">Employment Type *</Label>
                             <div className="grid grid-cols-2 gap-2">
                               {([
-                                { value: 'FULL_TIME_SALARIED', label: '💰 Salaried Staff', sub: 'TDS Sec 192 · PF · ESI' },
-                                { value: 'VISITING_CONSULTANT', label: '🩺 Visiting Consultant', sub: 'TDS Sec 194J' },
-                                { value: 'CONTRACTUAL', label: '📋 Contractual', sub: 'Fixed-term contract' },
-                                { value: 'INTERN', label: '🎓 Intern', sub: 'Training / Probation' },
+                                { value: 'FULL_TIME_SALARIED', label: 'Salaried staff', sub: 'TDS Sec 192 · PF · ESI' },
+                                { value: 'VISITING_CONSULTANT', label: 'Visiting consultant', sub: 'TDS Sec 194J' },
+                                { value: 'CONTRACTUAL', label: 'Contract', sub: 'Fixed-term contract' },
+                                { value: 'INTERN', label: 'Intern', sub: 'Training / Probation' },
                               ] as const).map(opt => (
                                 <button
                                   key={opt.value}
@@ -343,7 +366,7 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({ hospitalId, 
                                   onClick={() => update('employmentType', opt.value)}
                                   className={`text-left p-3 rounded-xl border-2 transition-all text-xs ${
                                     formData.employmentType === opt.value
-                                      ? 'border-brand-500 bg-brand-50 dark:bg-brand-900/20'
+                                      ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20'
                                       : 'border-gray-200 dark:border-gray-700 hover:border-gray-300'
                                   }`}
                                 >
@@ -365,12 +388,7 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({ hospitalId, 
                             </div>
                             <div className="space-y-1.5">
                               <Label className="text-xs font-semibold text-gray-600 dark:text-gray-400">Designation *</Label>
-                              <Select value={formData.designation || ''} onValueChange={v => update('designation', v)}>
-                                <SelectTrigger className="rounded-xl"><SelectValue placeholder="Select role" /></SelectTrigger>
-                                <SelectContent>
-                                  {availableDesignations.map(d => <SelectItem key={d} value={d}>{d}</SelectItem>)}
-                                </SelectContent>
-                              </Select>
+                              <DesignationPicker value={formData.designation || ''} onChange={v => update('designation', v)} usedRoles={usedRoles} className="rounded-xl" />
                             </div>
                           </div>
                           <div className="grid grid-cols-2 gap-3">
@@ -391,7 +409,7 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({ hospitalId, 
                         <>
                           <div className="grid grid-cols-2 gap-3">
                             <div className="space-y-1.5">
-                              <Label className="text-xs font-semibold text-gray-600 dark:text-gray-400">PAN Number *</Label>
+                              <Label className="text-xs font-semibold text-gray-600 dark:text-gray-400">PAN Number</Label>
                               <Input placeholder="ABCDE1234F" value={formData.panNumber || ''} onChange={e => update('panNumber', e.target.value.toUpperCase())} maxLength={10} className="rounded-xl font-mono" />
                             </div>
                             <div className="space-y-1.5">
@@ -417,7 +435,7 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({ hospitalId, 
                               <SelectTrigger className="rounded-xl"><SelectValue placeholder="Select bank" /></SelectTrigger>
                               <SelectContent>
                                 {['HDFC Bank', 'SBI', 'ICICI Bank', 'Axis Bank', 'Kotak Mahindra Bank', 'Bank of India', 'Punjab National Bank', 'Union Bank of India', 'Bank of Baroda', 'Canara Bank'].map(b => (
-                                  <SelectItem key={b} value={b}>🏦 {b}</SelectItem>
+                                  <SelectItem key={b} value={b}>{b}</SelectItem>
                                 ))}
                               </SelectContent>
                             </Select>
@@ -532,7 +550,7 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({ hospitalId, 
 
               {/* Footer actions */}
               {!success && (
-                <div className="border-t border-gray-100 dark:border-gray-800 p-4 flex items-center justify-between bg-gray-50 dark:bg-gray-900/50 flex-shrink-0 mt-auto">
+                <div className="border-t border-gray-100 dark:border-gray-800 p-4 flex items-center justify-between bg-gray-50 dark:bg-gray-900 flex-shrink-0 mt-auto">
                   <Button
                     variant="ghost"
                     size="sm"
@@ -549,9 +567,9 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({ hospitalId, 
                       size="sm"
                       onClick={handleSubmit}
                       disabled={isPending}
-                      className="gap-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white border-0 shadow-lg"
+                      className="gap-1.5 rounded-xl bg-[#0f5fb8] hover:bg-[#0c4f99] text-white border-0"
                     >
-                      {isPending ? 'Saving...' : '✓ Save Staff Member'}
+                      {isPending ? 'Saving…' : 'Save'}
                     </Button>
                   ) : (
                     <Button size="sm" onClick={handleNext} className="gap-1.5 rounded-xl">

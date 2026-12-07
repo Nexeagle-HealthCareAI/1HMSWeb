@@ -3495,7 +3495,8 @@
     "icuBoard": "ICU Board",
     "nursingStation": "Nursing Station",
     "hcrm": "HCRM",
-    "hr": "1HR Suite"
+    "hr": "1HR Suite",
+    "myHr": "My leave and attendance"
   },
   "noAccess": {
     "title": "No access assigned",

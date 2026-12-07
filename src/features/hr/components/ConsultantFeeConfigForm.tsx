@@ -58,7 +58,7 @@ export const ConsultantFeeConfigForm: React.FC<ConsultantFeeConfigFormProps> = (
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
-        className="fixed inset-0 z-[80] bg-black/40 backdrop-blur-sm flex items-center justify-center p-4"
+        className="fixed inset-0 z-[80] bg-black/40 flex items-center justify-center p-4"
         onClick={onClose}
       >
         <motion.div
@@ -66,7 +66,7 @@ export const ConsultantFeeConfigForm: React.FC<ConsultantFeeConfigFormProps> = (
           animate={{ opacity: 1, scale: 1 }}
           exit={{ opacity: 0, scale: 0.96 }}
           onClick={e => e.stopPropagation()}
-          className="w-full max-w-md bg-white dark:bg-gray-900 rounded-2xl shadow-2xl border border-gray-200 dark:border-gray-800 overflow-hidden"
+          className="w-full max-w-md bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 overflow-hidden"
         >
           <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100 dark:border-gray-800">
             <div className="flex items-center gap-2">
@@ -75,8 +75,8 @@ export const ConsultantFeeConfigForm: React.FC<ConsultantFeeConfigFormProps> = (
               </div>
               <h3 className="text-sm font-bold text-gray-900 dark:text-white">Consultant Fee Config</h3>
             </div>
-            <button onClick={onClose} className="p-1 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800">
-              <X className="h-4 w-4 text-gray-400" />
+            <button onClick={onClose} aria-label="Close" className="h-11 w-11 flex items-center justify-center rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800">
+              <X className="h-5 w-5 text-gray-500" />
             </button>
           </div>
 
@@ -87,7 +87,7 @@ export const ConsultantFeeConfigForm: React.FC<ConsultantFeeConfigFormProps> = (
                 type="date"
                 value={form.effectiveFrom}
                 onChange={e => setForm(f => ({ ...f, effectiveFrom: e.target.value }))}
-                className="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/40"
+                className="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-sm focus:outline-none focus:ring-2 focus:ring-[#0f5fb8]/40"
               />
             </div>
             <div>
@@ -97,7 +97,7 @@ export const ConsultantFeeConfigForm: React.FC<ConsultantFeeConfigFormProps> = (
                 min={0}
                 value={form.monthlyRetainer}
                 onChange={e => setForm(f => ({ ...f, monthlyRetainer: Number(e.target.value) }))}
-                className="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/40"
+                className="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-sm focus:outline-none focus:ring-2 focus:ring-[#0f5fb8]/40"
               />
             </div>
             <div className="grid grid-cols-2 gap-3">
@@ -109,7 +109,7 @@ export const ConsultantFeeConfigForm: React.FC<ConsultantFeeConfigFormProps> = (
                   max={100}
                   value={form.opdSharePercent}
                   onChange={e => setForm(f => ({ ...f, opdSharePercent: Number(e.target.value) }))}
-                  className="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/40"
+                  className="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-sm focus:outline-none focus:ring-2 focus:ring-[#0f5fb8]/40"
                 />
               </div>
               <div>
@@ -119,7 +119,7 @@ export const ConsultantFeeConfigForm: React.FC<ConsultantFeeConfigFormProps> = (
                   min={0}
                   value={form.ipdVisitFee}
                   onChange={e => setForm(f => ({ ...f, ipdVisitFee: Number(e.target.value) }))}
-                  className="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/40"
+                  className="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-sm focus:outline-none focus:ring-2 focus:ring-[#0f5fb8]/40"
                 />
               </div>
             </div>
@@ -130,7 +130,7 @@ export const ConsultantFeeConfigForm: React.FC<ConsultantFeeConfigFormProps> = (
                 min={0}
                 value={form.adminSurcharge}
                 onChange={e => setForm(f => ({ ...f, adminSurcharge: Number(e.target.value) }))}
-                className="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/40"
+                className="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-sm focus:outline-none focus:ring-2 focus:ring-[#0f5fb8]/40"
               />
             </div>
 

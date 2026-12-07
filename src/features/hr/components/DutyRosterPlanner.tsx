@@ -53,10 +53,10 @@ export const DutyRosterPlanner: React.FC<{ hospitalId: string }> = ({ hospitalId
   };
 
   return (
-    <div className="bg-white/80 dark:bg-gray-900/60 backdrop-blur-md rounded-3xl border border-gray-200/50 dark:border-gray-800/50 shadow-xl overflow-hidden flex flex-col h-[700px]">
+    <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 overflow-hidden flex flex-col h-[700px]">
       
       {/* Header Controls */}
-      <div className="p-4 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between bg-white/50 dark:bg-gray-900/50">
+      <div className="p-4 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between bg-white dark:bg-gray-900">
         <div className="flex items-center gap-3">
           <div className="p-2 rounded-xl bg-indigo-100 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400">
             <CalendarDays className="h-5 w-5" />
@@ -88,7 +88,7 @@ export const DutyRosterPlanner: React.FC<{ hospitalId: string }> = ({ hospitalId
             </button>
           </div>
           <button onClick={() => setShiftsOpen(true)}
-            className="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold rounded-xl shadow-md transition-all flex items-center gap-2">
+            className="px-4 py-2 bg-[#0f5fb8] hover:bg-[#0c4f99] text-white text-sm font-semibold rounded-xl shadow-md transition-all flex items-center gap-2">
             <Settings2 className="h-4 w-4" />
             <span>Shifts</span>
           </button>
@@ -98,7 +98,7 @@ export const DutyRosterPlanner: React.FC<{ hospitalId: string }> = ({ hospitalId
       {/* Grid Container */}
       <div className="flex-1 overflow-auto relative">
         <table className="w-full text-left border-collapse">
-          <thead className="sticky top-0 z-20 bg-gray-50/95 dark:bg-gray-900/95 backdrop-blur-md shadow-sm">
+          <thead className="sticky top-0 z-20 bg-gray-50/95 dark:bg-gray-900/95 shadow-sm">
             <tr>
               <th className="p-3 border-b border-r border-gray-200 dark:border-gray-800 font-semibold text-sm text-gray-600 dark:text-gray-400 min-w-[200px] sticky left-0 z-30 bg-gray-50/95 dark:bg-gray-900/95">
                 Staff Member
@@ -106,7 +106,7 @@ export const DutyRosterPlanner: React.FC<{ hospitalId: string }> = ({ hospitalId
               {weekDays.map(day => (
                 <th key={day.toISOString()} className="p-3 border-b border-gray-200 dark:border-gray-800 min-w-[140px] text-center">
                   <div className="text-xs text-gray-500 uppercase tracking-wider">{format(day, 'EEE')}</div>
-                  <div className={`text-sm font-bold ${isSameDay(day, new Date()) ? 'text-brand-600 dark:text-brand-400' : 'text-gray-800 dark:text-gray-200'}`}>
+                  <div className={`text-sm font-bold ${isSameDay(day, new Date()) ? 'text-blue-600 dark:text-blue-400' : 'text-gray-800 dark:text-gray-200'}`}>
                     {format(day, 'MMM d')}
                   </div>
                 </th>
@@ -127,11 +127,11 @@ export const DutyRosterPlanner: React.FC<{ hospitalId: string }> = ({ hospitalId
                   </tr>
                   {/* Employee Rows */}
                   {deptEmployees.map(emp => (
-                    <tr key={emp.id} className="group border-b border-gray-100 dark:border-gray-800/50 hover:bg-gray-50/50 dark:hover:bg-gray-800/20">
+                    <tr key={emp.id} className="group border-b border-gray-100 dark:border-gray-800 hover:bg-gray-50/50 dark:hover:bg-gray-800/20">
                       <td className="p-3 border-r border-gray-100 dark:border-gray-800 sticky left-0 bg-white dark:bg-gray-900 group-hover:bg-gray-50 dark:group-hover:bg-gray-800/80 z-10">
                         <div className="flex items-center gap-2">
-                          <div className="h-8 w-8 rounded-full bg-gradient-to-br from-brand-100 to-indigo-100 dark:from-brand-900/40 dark:to-indigo-900/40 flex items-center justify-center border border-brand-200 dark:border-brand-800">
-                            <span className="text-xs font-bold text-brand-700 dark:text-brand-400">
+                          <div className="h-8 w-8 rounded-full bg-gray-100 dark:bg-gray-800 flex items-center justify-center border border-blue-200 dark:border-blue-800">
+                            <span className="text-xs font-bold text-blue-700 dark:text-blue-400">
                               {emp.firstName.charAt(0)}{emp.lastName.charAt(0)}
                             </span>
                           </div>
@@ -154,7 +154,7 @@ export const DutyRosterPlanner: React.FC<{ hospitalId: string }> = ({ hospitalId
                           <td key={day.toISOString()}
                             onClick={() => setCell({ employee: emp, date: day, existing: shiftAssignment })}
                             title={shiftAssignment?.violationMessage || (shiftAssignment ? `${shiftAssignment.shiftName} — tap to change` : 'Tap to roster')}
-                            className="p-2 border-r border-gray-100 dark:border-gray-800/50 text-center relative hover:bg-gray-100/50 dark:hover:bg-gray-800/50 cursor-pointer transition-colors">
+                            className="p-2 border-r border-gray-100 dark:border-gray-800 text-center relative hover:bg-gray-100/50 dark:hover:bg-gray-800/50 cursor-pointer transition-colors">
                             {leave && !shiftAssignment && (
                               <div className="h-full w-full rounded-lg bg-orange-50 dark:bg-orange-900/20 border border-orange-200 dark:border-orange-800/50 flex flex-col items-center justify-center py-2 px-1 text-orange-600 dark:text-orange-400">
                                 <span className="text-xs font-bold">{leave.leaveType} LEAVE</span>
@@ -189,7 +189,7 @@ export const DutyRosterPlanner: React.FC<{ hospitalId: string }> = ({ hospitalId
 
                             {!shiftAssignment && !leave && (
                               <div className="opacity-0 group-hover:opacity-100 h-full w-full flex items-center justify-center transition-opacity">
-                                <div className="p-1.5 rounded-lg bg-gray-100 dark:bg-gray-800 text-gray-400 hover:text-brand-500 hover:bg-brand-50 dark:hover:bg-brand-900/30">
+                                <div className="p-1.5 rounded-lg bg-gray-100 dark:bg-gray-800 text-gray-400 hover:text-blue-500 hover:bg-blue-50 dark:hover:bg-blue-900/30">
                                   <Plus className="h-4 w-4" />
                                 </div>
                               </div>

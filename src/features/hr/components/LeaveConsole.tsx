@@ -18,6 +18,13 @@ import { Overlay } from './RosterDialogs';
 import { useLeaveRequests, useLeaveBalance, useDecideLeave, useHrEmployees } from '../hrApi';
 import type { HrLeaveRequest, LeaveStatus } from '../types';
 
+/** Who decides a request the viewer may not decide themselves. */
+function decidedByText(req: HrLeaveRequest): string {
+  if (req.decidedBy === 'ADMIN_DOCTOR') return 'Goes to the Admin doctor';
+  if (req.decidedBy === 'RECORDED') return 'Recorded by the Admin doctor';
+  return 'Your own request: another HR manager or the Admin doctor decides it';
+}
+
 export const LeaveConsole: React.FC<{ hospitalId: string }> = ({ hospitalId }) => {
   const { data: leaves, isLoading } = useLeaveRequests(hospitalId);
   const { data: employees } = useHrEmployees({ hospitalId });
@@ -63,19 +70,14 @@ export const LeaveConsole: React.FC<{ hospitalId: string }> = ({ hospitalId }) =
     <div className="space-y-6">
       
       {/* Header and Stats */}
+      <div>
+        <h2 className="text-lg font-semibold text-gray-900 dark:text-white">Leave</h2>
+        <p className="text-sm text-gray-600 dark:text-gray-400">Requests from staff, and leave HR enters for them.</p>
+      </div>
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <div className="md:col-span-1 p-6 rounded-3xl bg-gradient-to-br from-amber-500 to-orange-600 text-white flex flex-col justify-between shadow-xl shadow-orange-500/20">
-          <div>
-            <div className="p-3 bg-white/20 backdrop-blur-md rounded-2xl w-fit mb-4">
-              <UmbrellaOff className="h-6 w-6" />
-            </div>
-            <h2 className="text-2xl font-bold mb-1">Leave Console</h2>
-            <p className="text-amber-100 text-sm">Manage time-off quotas</p>
-          </div>
-          <div className="mt-8">
-            <div className="text-4xl font-black">{leaves?.filter(l => l.status === 'PENDING').length || 0}</div>
-            <div className="text-sm font-medium text-amber-100 uppercase tracking-wider">Pending Approvals</div>
-          </div>
+        <div className="md:col-span-1 p-5 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 flex flex-col justify-center">
+          <div className="text-sm font-semibold text-gray-500 dark:text-gray-400 mb-2">Waiting for a decision</div>
+          <div className="text-3xl font-bold text-gray-900 dark:text-white">{leaves?.filter(l => l.status === 'PENDING').length || 0}</div>
         </div>
 
         {/* Live summary */}
@@ -85,7 +87,7 @@ export const LeaveConsole: React.FC<{ hospitalId: string }> = ({ hospitalId }) =
             { dot: 'bg-emerald-500', label: `Approved in ${format(new Date(), 'MMMM')}`, value: daysThisMonth, unit: daysThisMonth === 1 ? 'day' : 'days' },
             { dot: 'bg-purple-500', label: 'Upcoming approved', value: upcoming, unit: upcoming === 1 ? 'leave' : 'leaves' },
           ].map(c => (
-            <div key={c.label} className="p-5 rounded-3xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 shadow-sm flex flex-col justify-center">
+            <div key={c.label} className="p-5 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 shadow-sm flex flex-col justify-center">
               <div className="text-sm font-semibold text-gray-500 dark:text-gray-400 mb-2 flex items-center gap-2">
                 <span className={`w-3 h-3 rounded-full ${c.dot}`}></span> {c.label}
               </div>
@@ -96,7 +98,7 @@ export const LeaveConsole: React.FC<{ hospitalId: string }> = ({ hospitalId }) =
       </div>
 
       {/* Requests Table */}
-      <div className="bg-white dark:bg-gray-900 rounded-3xl border border-gray-200 dark:border-gray-800 shadow-sm overflow-hidden flex flex-col min-h-[500px]">
+      <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 shadow-sm overflow-hidden flex flex-col min-h-[500px]">
         <div className="p-4 border-b border-gray-100 dark:border-gray-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex gap-2 p-1 bg-gray-100 dark:bg-gray-800/50 rounded-xl w-fit">
             {(['PENDING', 'APPROVED', 'REJECTED', 'ALL'] as const).map(status => (
@@ -109,14 +111,14 @@ export const LeaveConsole: React.FC<{ hospitalId: string }> = ({ hospitalId }) =
                     : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'
                 }`}
               >
-                {status}
+                {{ PENDING: 'Waiting', APPROVED: 'Approved', REJECTED: 'Not approved', ALL: 'All' }[status]}
               </button>
             ))}
           </div>
 
           <div className="flex items-center gap-2">
           <button onClick={() => setEntering(true)}
-            className="px-3 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold flex items-center gap-1.5 shadow-sm">
+            className="px-3 py-2 rounded-xl bg-[#0f5fb8] hover:bg-[#0c4f99] text-white text-sm font-semibold flex items-center gap-1.5 shadow-sm">
             <Plus className="h-4 w-4" /> Enter leave
           </button>
           <div className="relative">
@@ -126,7 +128,7 @@ export const LeaveConsole: React.FC<{ hospitalId: string }> = ({ hospitalId }) =
               placeholder="Search staff..."
               value={search}
               onChange={e => setSearch(e.target.value)}
-              className="pl-9 pr-4 py-2 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/50"
+              className="pl-9 pr-4 py-2 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#0f5fb8]/50"
             />
           </div>
           </div>
@@ -134,7 +136,7 @@ export const LeaveConsole: React.FC<{ hospitalId: string }> = ({ hospitalId }) =
 
         <div className="flex-1 overflow-auto p-0">
           <table className="w-full text-left border-collapse">
-            <thead className="bg-gray-50/50 dark:bg-gray-800/20 text-xs font-bold text-gray-500 uppercase tracking-wider sticky top-0 backdrop-blur-md">
+            <thead className="bg-gray-50/50 dark:bg-gray-800/20 text-xs font-bold text-gray-500 uppercase tracking-wider sticky top-0">
               <tr>
                 <th className="p-4 border-b border-gray-100 dark:border-gray-800">Employee</th>
                 <th className="p-4 border-b border-gray-100 dark:border-gray-800">Leave Details</th>
@@ -156,7 +158,7 @@ export const LeaveConsole: React.FC<{ hospitalId: string }> = ({ hospitalId }) =
                   >
                     <td className="p-4">
                       <div className="flex items-center gap-3">
-                        <div className="h-10 w-10 rounded-full bg-gradient-to-br from-brand-100 to-amber-100 flex items-center justify-center text-brand-700 font-bold border border-brand-200/50">
+                        <div className="h-10 w-10 rounded-full bg-gray-100 dark:bg-gray-800 flex items-center justify-center text-gray-700 dark:text-gray-200 font-bold border border-gray-200 dark:border-gray-700">
                           {req.employeeName.charAt(0)}
                         </div>
                         <div>
@@ -178,7 +180,7 @@ export const LeaveConsole: React.FC<{ hospitalId: string }> = ({ hospitalId }) =
                       <div className="font-semibold text-gray-900 dark:text-white">
                         {format(new Date(`${String(req.startDate).slice(0, 10)}T00:00:00`), 'MMM d, yyyy')} - {format(new Date(`${String(req.endDate).slice(0, 10)}T00:00:00`), 'MMM d, yyyy')}
                       </div>
-                      <div className="text-xs text-brand-600 dark:text-brand-400 font-bold mt-0.5">
+                      <div className="text-xs text-blue-600 dark:text-blue-400 font-bold mt-0.5">
                         {req.totalDays} Day(s)
                       </div>
                     </td>
@@ -193,6 +195,11 @@ export const LeaveConsole: React.FC<{ hospitalId: string }> = ({ hospitalId }) =
                           <CheckCircle2 className="h-3.5 w-3.5" /> Approved
                         </div>
                       )}
+                      {req.status === 'CANCELLED' && (
+                        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 text-xs font-bold">
+                          Withdrawn
+                        </div>
+                      )}
                       {req.status === 'REJECTED' && (
                         <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 border border-red-200 dark:border-red-800/50 text-xs font-bold">
                           <XCircle className="h-3.5 w-3.5" /> Rejected
@@ -200,7 +207,9 @@ export const LeaveConsole: React.FC<{ hospitalId: string }> = ({ hospitalId }) =
                       )}
                     </td>
                     <td className="p-4 text-right">
-                      {req.status === 'PENDING' ? (
+                      {req.status === 'PENDING' && req.canDecide === false ? (
+                        <span className="text-xs text-gray-500 dark:text-gray-400">{decidedByText(req)}</span>
+                      ) : req.status === 'PENDING' ? (
                         <div className="flex items-center justify-end gap-2">
                           <button 
                             onClick={() => handleDecide(req.id, 'REJECTED')}

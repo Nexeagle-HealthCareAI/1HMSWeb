@@ -67,54 +67,37 @@ export const AttendanceExceptions: React.FC<{ hospitalId: string }> = ({ hospita
     <div className="space-y-6">
       
       {/* Header */}
+      <div>
+        <h2 className="text-lg font-semibold text-gray-900 dark:text-white">Attendance problems</h2>
+        <p className="text-sm text-gray-600 dark:text-gray-400">Late arrivals, missed punches and absences for the dates below.</p>
+      </div>
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <div className="md:col-span-1 p-6 rounded-3xl bg-gradient-to-br from-red-500 to-rose-600 text-white flex flex-col justify-between shadow-xl shadow-red-500/20">
-          <div>
-            <div className="p-3 bg-white/20 backdrop-blur-md rounded-2xl w-fit mb-4">
-              <AlertTriangle className="h-6 w-6" />
-            </div>
-            <h2 className="text-2xl font-bold mb-1">Exceptions</h2>
-            <p className="text-red-100 text-sm">Attendance Anomalies</p>
-          </div>
-          <div className="mt-8">
-            <div className="text-4xl font-black">{exceptions?.length || 0}</div>
-            <div className="text-sm font-medium text-red-100 uppercase tracking-wider">Unresolved Issues</div>
-          </div>
+        <div className="md:col-span-1 p-5 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 flex flex-col justify-center">
+          <div className="text-sm font-semibold text-gray-500 dark:text-gray-400 mb-2">To look at</div>
+          <div className="text-3xl font-bold text-gray-900 dark:text-white">{exceptions?.length || 0}</div>
         </div>
 
         {/* Stats Summary */}
         <div className="md:col-span-3 grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="p-5 rounded-3xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 shadow-sm flex flex-col justify-center relative overflow-hidden group">
-            <div className="absolute -right-4 -top-4 opacity-5 group-hover:scale-110 transition-transform">
-              <Clock className="h-24 w-24" />
-            </div>
+          <div className="p-5 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 shadow-sm flex flex-col justify-center">
             <div className="text-sm font-semibold text-gray-500 dark:text-gray-400 mb-2">Late Arrivals</div>
             <div className="text-3xl font-bold text-gray-900 dark:text-white">
               {exceptions?.filter(e => e.exceptionType === 'LATE').length || 0}
             </div>
           </div>
-          <div className="p-5 rounded-3xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 shadow-sm flex flex-col justify-center relative overflow-hidden group">
-            <div className="absolute -right-4 -top-4 opacity-5 group-hover:scale-110 transition-transform">
-              <LogOut className="h-24 w-24" />
-            </div>
+          <div className="p-5 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 shadow-sm flex flex-col justify-center">
             <div className="text-sm font-semibold text-gray-500 dark:text-gray-400 mb-2">Missed Punches</div>
             <div className="text-3xl font-bold text-gray-900 dark:text-white">
               {exceptions?.filter(e => e.exceptionType.includes('MISSING')).length || 0}
             </div>
           </div>
-          <div className="p-5 rounded-3xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 shadow-sm flex flex-col justify-center relative overflow-hidden group">
-            <div className="absolute -right-4 -top-4 opacity-5 group-hover:scale-110 transition-transform">
-              <CalendarX className="h-24 w-24" />
-            </div>
+          <div className="p-5 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 shadow-sm flex flex-col justify-center">
             <div className="text-sm font-semibold text-gray-500 dark:text-gray-400 mb-2">Unscheduled</div>
             <div className="text-3xl font-bold text-gray-900 dark:text-white">
               {exceptions?.filter(e => e.exceptionType === 'UNSCHEDULED').length || 0}
             </div>
           </div>
-          <div className="p-5 rounded-3xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 shadow-sm flex flex-col justify-center relative overflow-hidden group">
-            <div className="absolute -right-4 -top-4 opacity-5 group-hover:scale-110 transition-transform">
-              <UserX className="h-24 w-24" />
-            </div>
+          <div className="p-5 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 shadow-sm flex flex-col justify-center">
             <div className="text-sm font-semibold text-gray-500 dark:text-gray-400 mb-2">Absent</div>
             <div className="text-3xl font-bold text-gray-900 dark:text-white">
               {exceptions?.filter(e => e.exceptionType === 'ABSENT').length || 0}
@@ -124,7 +107,7 @@ export const AttendanceExceptions: React.FC<{ hospitalId: string }> = ({ hospita
       </div>
 
       {/* Exceptions List */}
-      <div className="bg-white dark:bg-gray-900 rounded-3xl border border-gray-200 dark:border-gray-800 shadow-sm overflow-hidden flex flex-col min-h-[500px]">
+      <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 shadow-sm overflow-hidden flex flex-col min-h-[500px]">
         <div className="p-4 border-b border-gray-100 dark:border-gray-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex gap-2 p-1 bg-gray-100 dark:bg-gray-800/50 rounded-xl w-fit overflow-x-auto">
             {(['ALL', 'LATE', 'MISSING_OUT_PUNCH', 'UNSCHEDULED', 'ABSENT'] as const).map(status => (
@@ -137,7 +120,7 @@ export const AttendanceExceptions: React.FC<{ hospitalId: string }> = ({ hospita
                     : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'
                 }`}
               >
-                {status.replace(/_/g, ' ')}
+                {{ ALL: 'All', LATE: 'Late', MISSING_OUT_PUNCH: 'Missed punch', UNSCHEDULED: 'Not on the roster', ABSENT: 'Absent' }[status]}
               </button>
             ))}
           </div>
@@ -149,14 +132,14 @@ export const AttendanceExceptions: React.FC<{ hospitalId: string }> = ({ hospita
               placeholder="Search staff..."
               value={search}
               onChange={e => setSearch(e.target.value)}
-              className="pl-9 pr-4 py-2 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/50"
+              className="pl-9 pr-4 py-2 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#0f5fb8]/50"
             />
           </div>
         </div>
 
         <div className="flex-1 overflow-auto p-0">
           <table className="w-full text-left border-collapse">
-            <thead className="bg-gray-50/50 dark:bg-gray-800/20 text-xs font-bold text-gray-500 uppercase tracking-wider sticky top-0 backdrop-blur-md z-10">
+            <thead className="bg-gray-50/50 dark:bg-gray-800/20 text-xs font-bold text-gray-500 uppercase tracking-wider sticky top-0 z-10">
               <tr>
                 <th className="p-4 border-b border-gray-100 dark:border-gray-800">Employee</th>
                 <th className="p-4 border-b border-gray-100 dark:border-gray-800">Exception</th>
@@ -177,7 +160,7 @@ export const AttendanceExceptions: React.FC<{ hospitalId: string }> = ({ hospita
                   >
                     <td className="p-4">
                       <div className="flex items-center gap-3">
-                        <div className="h-10 w-10 rounded-full bg-gradient-to-br from-gray-100 to-gray-200 dark:from-gray-700 dark:to-gray-800 flex items-center justify-center text-gray-600 dark:text-gray-300 font-bold border border-gray-300 dark:border-gray-600">
+                        <div className="h-10 w-10 rounded-full bg-gray-100 dark:bg-gray-800 flex items-center justify-center text-gray-600 dark:text-gray-300 font-bold border border-gray-300 dark:border-gray-600">
                           {ex.employeeName.charAt(0)}
                         </div>
                         <div>

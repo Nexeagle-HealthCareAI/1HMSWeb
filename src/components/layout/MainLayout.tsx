@@ -90,7 +90,8 @@ import {
   GitBranch,
   ClipboardList,
   Pill,
-  Users2
+  Users2,
+  CalendarCheck2
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
@@ -282,6 +283,7 @@ export const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
     { id: 'leads', name: t('mainNav.hcrm'), icon: Megaphone, path: '/leads' },
     { id: 'health-wiki', name: 'Health Wiki', icon: BookOpen, path: '/health-wiki', badge: healthWikiPending },
     { id: 'hr', name: t('mainNav.hr'), icon: Users2, path: '/hr' },
+    { id: 'my-hr', name: t('mainNav.myHr'), icon: CalendarCheck2, path: '/my-hr' },
   ];
 
   // Filter navigation items by real backend-granted PermissionKeys (boardAccess.ts is the

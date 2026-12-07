@@ -79,6 +79,7 @@ const PathologyDashboard = lazy(() => import('@/features/pathology/components/Pa
 const PathologyOrderDetailPage = lazy(() => import('@/features/pathology/pages/PathologyOrderDetailPage').then(module => ({ default: module.default })));
 const PharmacyRetailDashboard = lazy(() => import('@/features/pharmacy/components/PharmacyRetailDashboard').then(module => ({ default: module.PharmacyRetailDashboard })));
 const HrDashboardPage = lazy(() => import('@/features/hr/pages/HrDashboardPage').then(module => ({ default: module.HrDashboardPage })));
+const MyHrPage = lazy(() => import('@/features/hr/pages/MyHrPage').then(module => ({ default: module.MyHrPage })));
 
 
 // Loading component for lazy routes
@@ -680,6 +681,18 @@ export const AppRoutes: React.FC = () => {
                 <RouteGuard requiredPermissions={getRequiredPermissions('/hr')}>
                   <MainLayout>
                     <HrDashboardPage />
+                  </MainLayout>
+                </RouteGuard>
+              }
+            />
+
+            {/* My leave and attendance: everyone who signs in, doctors and HR managers included */}
+            <Route
+              path="/my-hr"
+              element={
+                <RouteGuard>
+                  <MainLayout>
+                    <MyHrPage />
                   </MainLayout>
                 </RouteGuard>
               }
