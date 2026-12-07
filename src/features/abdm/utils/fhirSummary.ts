@@ -121,6 +121,27 @@ export const resourceLine = (resource: unknown): string | undefined => {
   }
 };
 
+/** One line per item of a bill: what it was, how many, and what it came to after discount and tax. */
+export const invoiceItemLines = (invoice: Json, resolve: (ref: unknown) => Json | undefined): string[] =>
+  arr(invoice.lineItem).filter(isObj).map((item, i) => {
+    const charge = resolve(item.chargeItemReference);
+    const name = conceptText(item.chargeItemCodeableConcept)
+      ?? (charge ? conceptText(charge.productCodeableConcept) ?? conceptText(charge.code) : undefined)
+      ?? `Item ${i + 1}`;
+    const qty = charge && isObj(charge.quantity) && Number(charge.quantity.value) > 1 ? ` × ${charge.quantity.value}` : '';
+    let total = 0;
+    let priced = false;
+    for (const c of arr(item.priceComponent)) {
+      if (!isObj(c) || !isObj(c.amount)) continue;
+      const value = Number(c.amount.value);
+      if (!Number.isFinite(value)) continue;
+      priced = true;
+      total += c.type === 'discount' || c.type === 'deduction' ? -value : value;
+    }
+    const amount = priced ? `: INR ${Math.round(total * 100) / 100}` : '';
+    return `${name}${qty}${amount}`;
+  });
+
 export const summariseFhirBundle = (bundle: unknown): FhirSummary => {
   const empty: FhirSummary = { title: 'Health record', sections: [], attachments: [] };
   if (!isObj(bundle)) return empty;
@@ -155,8 +176,10 @@ export const summariseFhirBundle = (bundle: unknown): FhirSummary => {
     const narrative = isObj(section.text) ? narrativeText(section.text.div) : undefined;
     if (narrative) lines.push(...narrative.split('\n'));
     for (const ref of arr(section.entry)) {
-      const line = resourceLine(resolve(ref));
+      const target = resolve(ref);
+      const line = resourceLine(target);
       if (line && !lines.includes(line)) lines.push(line);
+      if (target?.resourceType === 'Invoice') lines.push(...invoiceItemLines(target, resolve));
     }
     if (lines.length > 0) {
       sections.push({ title: str(section.title) ?? conceptText(section.code) ?? 'Details', lines });
