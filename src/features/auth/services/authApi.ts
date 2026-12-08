@@ -96,6 +96,19 @@ export interface SignupCompleteRequest {
   longitude?: number;
   gstIn?: string;
   referralCode?: string;
+  // The doctor's practice details (AdminDoctor only).
+  departmentId?: string;
+  specializationId?: string;
+  degree?: string;
+  /** OPD consultation fee in whole rupees. */
+  consultationFee?: number;
+}
+
+/** A shared department with its specialities, for sign-up Step 1. */
+export interface SignupDepartment {
+  id: string;
+  name: string;
+  specialities: { id: string; name: string }[];
 }
 
 export interface SignupCompleteResponse {
@@ -194,6 +207,11 @@ export const authApi = {
     const response = await apiClient.post<VerifyOTPResponse>(API_ENDPOINTS.AUTH.OTP_CHECKER, data);
     if (response?.success) clearDevOtp();
     return response;
+  },
+
+  // New sign-up: the department and speciality lists for a doctor, before any account exists.
+  signupPracticeOptions: (): Promise<{ departments: SignupDepartment[] }> => {
+    return apiClient.get(API_ENDPOINTS.AUTH.SIGNUP_PRACTICE_OPTIONS);
   },
 
   // New sign-up: send a code to a number that has no account yet.

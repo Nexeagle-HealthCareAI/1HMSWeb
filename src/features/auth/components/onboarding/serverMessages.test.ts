@@ -20,9 +20,12 @@ const FROM_SERVER = {
   tryAgain: 'Please try again in a moment.',
 };
 
+// Where the screen words a sentence its own way in English.
+const OWN_ENGLISH: Record<string, string> = { alreadyCreated: 'Your account was created. Please login.' };
+
 describe('server messages in the new registration (UI-08)', () => {
-  it.each(Object.entries(FROM_SERVER))('%s: English is unchanged and Hindi is shown in Hindi', (key, sentence) => {
-    expect(translateServerMessage(sentence, lookup(en))).toBe(sentence);
+  it.each(Object.entries(FROM_SERVER))('%s: shown in the screen wording, in English and Hindi', (key, sentence) => {
+    expect(translateServerMessage(sentence, lookup(en))).toBe(OWN_ENGLISH[key] ?? sentence);
 
     const hindi = translateServerMessage(sentence, lookup(hi));
     expect(hindi).toBe(hi.onboarding.serverMessages[key as keyof typeof FROM_SERVER]);

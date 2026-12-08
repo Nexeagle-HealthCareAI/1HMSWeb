@@ -1,4 +1,5 @@
 import type { QuickHospitalData } from '@/features/auth/components/HospitalQuickSetup';
+import type { PracticeDetails } from '@/features/auth/components/onboarding/practice';
 import { useAuthStore } from '@/store/authStore';
 
 // Registration progress after the mobile OTP has been verified. The OTP step issues a real session token and user id that are persisted so the
@@ -76,6 +77,8 @@ export interface SignupDraft {
   fullName: string;
   email: string;
   hospital: QuickHospitalData;
+  /** A doctor's practice details from Step 1. */
+  practice?: PracticeDetails;
   /** The number was verified and `signupToken` is its proof. */
   verified: boolean;
   signupToken: string | null;

@@ -31,6 +31,7 @@ import { StepSecure, SetupDone, getInviteCode } from '@/features/auth/components
 import { signupSendMessage, translateServerMessage } from '@/features/auth/components/onboarding/serverMessages';
 import type { LoginNotice } from '@/features/auth/components/SecureLogin';
 import { useStepHistory, type SignupStep } from '@/features/auth/hooks/useStepHistory';
+import { emptyPractice, getMissingPractice, toPracticePayload, usePracticeOptions } from '@/features/auth/components/onboarding/practice';
 
 interface RegistrationProps {
   onRegister: (userRole?: string) => void;
@@ -68,6 +69,11 @@ export const Registration: React.FC<RegistrationProps> = ({ onRegister, onSwitch
   const [step, setStep] = useState<number>(signupDraft?.step ?? draft?.step ?? 1);
   // The new first step starts with "I also treat patients" switched on.
   const [userType, setUserType] = useState(draft?.userType || signupDraft?.userType || (newOnboarding ? 'Doctor & Admin' : ''));
+  // New Step 1, "Admin + Doctor" only: the doctor's practice details and the lists they are picked from.
+  const [practice, setPractice] = useState(() => signupDraft?.practice ?? emptyPractice());
+  const practiceOptions = usePracticeOptions(newOnboarding);
+  const treatsPatients = userType !== 'Admin Only';
+  const practiceMissing = newOnboarding && treatsPatients ? getMissingPractice(practice, practiceOptions.departments) : null;
   // New Step 3 only: the referral code from an invite link, why the last attempt failed, and the moment between saving and signing in.
   const [inviteCode] = useState(() => (newOnboarding ? getInviteCode() : ''));
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -109,14 +115,14 @@ export const Registration: React.FC<RegistrationProps> = ({ onRegister, onSwitch
       if (otpVerified && signupToken) {
         saveSignupDraft({
           step: step === 5 ? 5 : step === 3 || step === 4 ? 3 : 1,
-          userType, mobile, fullName, email, hospital, verified: true, signupToken, tokenExpiresAt,
+          userType, mobile, fullName, email, hospital, practice, verified: true, signupToken, tokenExpiresAt,
         });
       }
       return;
     }
     if (!otpVerified || step < 3) return;
     saveRegistrationDraft({ step: step >= 5 ? 5 : step === 4 ? 4 : 3, userType, mobile, hospital, fullName, email, accountDone, hospitalDone });
-  }, [newOnboarding, otpVerified, signupToken, tokenExpiresAt, step, userType, mobile, hospital, fullName, email, accountDone, hospitalDone]);
+  }, [newOnboarding, otpVerified, signupToken, tokenExpiresAt, step, userType, mobile, hospital, practice, fullName, email, accountDone, hospitalDone]);
 
   // Leaving registration for sign-in: drop the half-finished session so it cannot linger as a ghost login.
   const showLogin = () => {
@@ -134,9 +140,9 @@ export const Registration: React.FC<RegistrationProps> = ({ onRegister, onSwitch
     setStep,
     // Saving or checking something: Back and Forward are ignored.
     locked: isFinishing || setupDone || isVerifyingOTP || signupSendMutation.isPending,
-    // The number must be verified for the clinic; the clinic must be complete for the password step.
+    // The number must be verified (and a doctor's details complete) for the clinic; the clinic must be complete for the password step.
     canEnter: (target: SignupStep) =>
-      target === 1 || (otpVerified && !!signupToken && (target === 3 || getMissingClinicDetails(hospital).length === 0)),
+      target === 1 || (otpVerified && !!signupToken && !practiceMissing && (target === 3 || getMissingClinicDetails(hospital).length === 0)),
     // Leaving the password step clears what was typed there; the email stays.
     onMove: (from: SignupStep) => {
       if (from === 5) {
@@ -892,23 +898,30 @@ export const Registration: React.FC<RegistrationProps> = ({ onRegister, onSwitch
   const signInNewUser = async (userId: string) => {
     const token = getToken();
     if (!token) return;
-    setAuthenticatedUser(userId, token);
-    const hospitalResult = await fetchAndStoreHospitalMapping(userId);
-    await fetchDoctorProfileIfMapped(userId, hospitalResult);
 
-    // Fetch and store user permissions
+    // Permissions first: the moment the user counts as signed in, the login route picks a board from them,
+    // and with none loaded it shows "No access assigned".
     try {
       await fetchAndStoreUserPermissions(userId, token);
     } catch (error) {
       console.error('Failed to fetch permissions:', error);
       // Continue with registration even if permissions fetch fails
     }
+
+    setAuthenticatedUser(userId, token);
+    const hospitalResult = await fetchAndStoreHospitalMapping(userId);
+    await fetchDoctorProfileIfMapped(userId, hospitalResult);
   };
 
   // New Step 3: one call creates the account and the clinic together, or nothing. A failure keeps everything on screen with "Try again".
   const handleStart = async () => {
     if (!signupToken || (tokenExpiresAt !== null && tokenExpiresAt <= Date.now())) {
       backToVerify(t('onboarding.serverMessages.tokenExpired'));
+      return;
+    }
+    if (practiceMissing) {
+      nav.resetToFirst();
+      toast({ title: t('onboarding.you.practice.incomplete'), variant: 'destructive' });
       return;
     }
     if (getMissingClinicDetails(hospital).length > 0) {
@@ -941,6 +954,7 @@ export const Registration: React.FC<RegistrationProps> = ({ onRegister, onSwitch
         longitude: hospital.longitude,
         gstIn: (hospital.gstin ?? '').trim() || undefined,
         referralCode: hospital.referralCode.trim() || undefined,
+        ...(treatsPatients ? toPracticePayload(practice) : {}),
       });
 
       if (response.success && response.userId && response.accessToken) {
@@ -1087,12 +1101,18 @@ export const Registration: React.FC<RegistrationProps> = ({ onRegister, onSwitch
         backLabel={t('onboarding.backToLogin')}
         backDisabled={signupSendMutation.isPending || isVerifyingOTP}
         liveName={fullName.trim()}
+        youSub={treatsPatients ? t('onboarding.steps.you.subDoctor') : undefined}
       >
         <StepYou
           name={fullName}
           onNameChange={setFullName}
-          treatsPatients={userType !== 'Admin Only'}
+          treatsPatients={treatsPatients}
           onTreatsPatientsChange={on => setUserType(on ? 'Doctor & Admin' : 'Admin Only')}
+          practice={practice}
+          onPracticeChange={patch => setPractice(prev => ({ ...prev, ...patch }))}
+          departments={practiceOptions.departments}
+          departmentsFailed={practiceOptions.failed}
+          onReloadDepartments={practiceOptions.reload}
           mobile={mobile}
           onMobileChange={value => {
             handleMobileChange(value);

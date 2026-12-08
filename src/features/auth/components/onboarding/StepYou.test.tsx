@@ -14,7 +14,7 @@ vi.mock('react-i18next', () => {
 
 const api = vi.hoisted(() => ({
   register: vi.fn(), sendOTP: vi.fn(), verifyOTP: vi.fn(), setPassword: vi.fn(),
-  signupSendOtp: vi.fn(), signupVerifyOtp: vi.fn(), signupComplete: vi.fn(),
+  signupSendOtp: vi.fn(), signupVerifyOtp: vi.fn(), signupComplete: vi.fn(), signupPracticeOptions: vi.fn(),
 }));
 vi.mock('@/features/auth/services/authApi', () => ({ authApi: api, fetchAndStoreUserPermissions: vi.fn() }));
 const flag = vi.hoisted(() => ({ on: true }));
@@ -29,7 +29,7 @@ import { clearRegistrationDraft, clearSignupDraft, loadSignupDraft, saveSignupDr
 import { emptyQuickHospital } from '@/features/auth/components/HospitalQuickSetup';
 import { useAuthStore } from '@/store/authStore';
 
-// jsdom has no ResizeObserver; the Switch measures itself with one when it sits in a form.
+// jsdom has no ResizeObserver; the Select measures itself with one.
 vi.stubGlobal('ResizeObserver', class {
   observe() {}
   unobserve() {}
@@ -37,6 +37,29 @@ vi.stubGlobal('ResizeObserver', class {
 });
 
 const MOBILE = '9876543210';
+const DEPARTMENTS = [
+  { id: 'dep-derm', name: 'Dermatology', specialities: [{ id: 'sp-derm', name: 'Dermatologist' }] },
+  { id: 'dep-heart', name: 'Cardiology', specialities: [{ id: 'sp-heart', name: 'Cardiologist' }] },
+  { id: 'dep-open', name: 'Unlisted', specialities: [] },
+];
+// jsdom lacks what the Select uses when it opens.
+Element.prototype.hasPointerCapture = () => false;
+Element.prototype.releasePointerCapture = () => {};
+Element.prototype.scrollIntoView = () => {};
+
+const choose = async (label: string, option: string) => {
+  await waitFor(() => expect(screen.getByLabelText(label)).toBeEnabled());
+  fireEvent.keyDown(screen.getByLabelText(label), { key: 'ArrowDown' });
+  fireEvent.keyDown(await screen.findByRole('option', { name: option }), { key: 'Enter' });
+};
+const fillPractice = async () => {
+  await choose('Department', 'Dermatology');
+  await choose('Speciality', 'Dermatologist');
+  fireEvent.change(screen.getByLabelText('Degree'), { target: { value: 'MBBS, MD' } });
+  fireEvent.change(screen.getByLabelText('Consultation fee'), { target: { value: '500' } });
+};
+const PRACTICE = { departmentId: 'dep-derm', specialityId: 'sp-derm', degree: 'MBBS, MD', fee: '500' };
+
 const onSwitchToLogin = vi.fn();
 
 const renderRegistration = () =>
@@ -49,13 +72,20 @@ const renderRegistration = () =>
 const nameField = () => screen.getByLabelText('Your full name');
 const mobileField = () => screen.getByLabelText('Mobile Number');
 const otpField = () => screen.getByLabelText('Enter OTP');
-const roleSwitch = () => screen.getByRole('switch');
+const doctorRole = () => screen.getByRole('button', { name: /Admin \+ Doctor/ });
+const adminRole = () => screen.getByRole('button', { name: /I only manage the clinic/ });
 const continueButton = () => screen.getByRole('button', { name: 'Continue' });
 const type = (field: HTMLElement, value: string) => fireEvent.change(field, { target: { value } });
 
-const sendCode = async () => {
+/** Everything "Admin + Doctor" asks for before a code can be sent. */
+const fillDetails = async () => {
   type(nameField(), 'Anita Sharma');
   type(mobileField(), MOBILE);
+  await fillPractice();
+};
+
+const sendCode = async () => {
+  await fillDetails();
   fireEvent.click(continueButton());
   await screen.findByLabelText('Enter OTP');
 };
@@ -71,6 +101,7 @@ describe('registration, new Step 1', () => {
     api.register.mockResolvedValue({ success: true, message: 'ok', userId: 'u1', accessToken: null });
     api.sendOTP.mockResolvedValue({ success: true, isWhatsappSent: true, isEmailSent: false, message: 'sent', userId: 'u1' });
     // The new flow: the number is proved first, with no account.
+    api.signupPracticeOptions.mockResolvedValue({ departments: DEPARTMENTS });
     api.signupSendOtp.mockResolvedValue({ success: true, isWhatsappSent: true, message: 'sent' });
     api.signupVerifyOtp.mockResolvedValue({ success: true, message: 'ok', signupToken: 'signup-token', expiresInSeconds: 3600 });
   });
@@ -174,22 +205,88 @@ describe('registration, new Step 1', () => {
     expect(screen.queryByText('Sent on WhatsApp')).toBeNull();
   });
 
-  it('starts with the role switch on and says which detail is missing (R2, R6, R7)', () => {
+  it('starts as Admin + Doctor and names each missing detail in turn', async () => {
     renderRegistration();
 
-    expect(roleSwitch()).toBeChecked();
+    expect(doctorRole()).toHaveAttribute('aria-pressed', 'true');
     expect(continueButton()).toBeDisabled();
     expect(screen.getByText('Add your name to continue')).toBeInTheDocument();
 
     type(nameField(), 'Anita Sharma');
     expect(screen.getByText('Enter your 10-digit mobile number')).toBeInTheDocument();
-
     type(mobileField(), '98765');
     expect(continueButton()).toBeDisabled();
-
     type(mobileField(), MOBILE);
+
+    expect(screen.getByText('Choose your department to continue')).toBeInTheDocument();
+    expect(screen.getByLabelText('Speciality')).toBeDisabled();
+    await choose('Department', 'Dermatology');
+    expect(screen.getByText('Choose your speciality to continue')).toBeInTheDocument();
+    await choose('Speciality', 'Dermatologist');
+    expect(screen.getByText('Add your degree to continue')).toBeInTheDocument();
+    type(screen.getByLabelText('Degree'), 'MBBS');
+    expect(screen.getByText('Add your consultation fee to continue')).toBeInTheDocument();
+    type(screen.getByLabelText('Consultation fee'), '0');
+    expect(continueButton()).toBeDisabled();
+    type(screen.getByLabelText('Consultation fee'), '5a00000');
+    expect(screen.getByLabelText('Consultation fee')).toHaveValue('50000');
+
     expect(continueButton()).toBeEnabled();
+    expect(screen.getByText(`We will send an OTP to +91 ${MOBILE}`)).toBeInTheDocument();
     expect(screen.getByText('By continuing you agree to the Terms and Privacy Policy.')).toBeInTheDocument();
+  });
+
+  it('hides the practice fields for Admin, changes the name hint and keeps what was typed', async () => {
+    renderRegistration();
+    await fillDetails();
+    expect(nameField()).toHaveAttribute('placeholder', 'e.g. Dr. Anita Sharma');
+
+    fireEvent.click(adminRole());
+    expect(screen.queryByLabelText('Department')).toBeNull();
+    expect(nameField()).toHaveAttribute('placeholder', 'e.g. Rahul Verma');
+    expect(screen.getByText('Shown to your team inside 1HMS')).toBeInTheDocument();
+    expect(continueButton()).toBeEnabled();
+
+    fireEvent.click(doctorRole());
+    expect(screen.getByLabelText('Degree')).toHaveValue('MBBS, MD');
+    expect(screen.getByLabelText('Consultation fee')).toHaveValue('500');
+    expect(screen.getByLabelText('Department')).toHaveTextContent('Dermatology');
+  });
+
+  it('clears the speciality when the department changes', async () => {
+    renderRegistration();
+    await fillDetails();
+
+    await choose('Department', 'Cardiology');
+
+    expect(screen.getByLabelText('Speciality')).toHaveTextContent('Select speciality');
+    expect(continueButton()).toBeDisabled();
+  });
+
+  it('does not ask for a speciality when the department lists none', async () => {
+    renderRegistration();
+    await fillDetails();
+
+    await choose('Department', 'Unlisted');
+
+    expect(screen.getByLabelText('Speciality')).toBeDisabled();
+    expect(continueButton()).toBeEnabled();
+  });
+
+  it('offers to try again when the department list cannot be loaded, without blocking Admin', async () => {
+    api.signupPracticeOptions.mockRejectedValue(new Error('down'));
+    renderRegistration();
+    type(nameField(), 'Anita Sharma');
+    type(mobileField(), MOBILE);
+
+    expect(await screen.findByText("Couldn't load the department list.", {}, { timeout: 4000 })).toBeInTheDocument();
+    expect(continueButton()).toBeDisabled();
+    api.signupPracticeOptions.mockResolvedValue({ departments: DEPARTMENTS });
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(screen.getByLabelText('Department')).toBeEnabled());
+
+    fireEvent.click(adminRole());
+    expect(continueButton()).toBeEnabled();
   });
 
   it('keeps only ten digits, dropping a pasted country code or leading zero', () => {
@@ -200,9 +297,8 @@ describe('registration, new Step 1', () => {
     expect(toTenDigitMobile('98765432109')).toBe(MOBILE);
   });
 
-  it('sends only the number, creates no account, and opens the OTP field on the same screen (R3 to R5)', async () => {
+  it('sends only the number, creates no account, and opens the OTP view in the same card', async () => {
     renderRegistration();
-    fireEvent.click(roleSwitch());
     await sendCode();
 
     expect(api.signupSendOtp.mock.calls[0][0]).toEqual({ mobileNumber: MOBILE });
@@ -210,20 +306,35 @@ describe('registration, new Step 1', () => {
     expect(api.register).not.toHaveBeenCalled();
     expect(api.sendOTP).not.toHaveBeenCalled();
     expect(useAuthStore.getState().getToken()).toBeFalsy();
+    expect(screen.getByText('Verify your mobile')).toBeInTheDocument();
+    expect(screen.getByText('Signing up as')).toBeInTheDocument();
+    expect(screen.getByText('Admin + Doctor')).toBeInTheDocument();
     expect(otpField()).toHaveAttribute('autocomplete', 'one-time-code');
-    expect(mobileField()).toBeDisabled();
-    expect(nameField()).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Verify and continue' })).toBeDisabled();
     expect(screen.getByText('Sent on WhatsApp')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Resend OTP in 30s/ })).toBeDisabled();
 
-    // The role is not saved anywhere yet, so it stays editable the whole way to the last step.
-    expect(roleSwitch()).toBeEnabled();
-    fireEvent.click(roleSwitch());
-    expect(roleSwitch()).toBeChecked();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Change' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Change number' }));
     expect(mobileField()).toBeEnabled();
+    expect(mobileField()).toHaveFocus();
+    expect(nameField()).toHaveValue('Anita Sharma');
     expect(screen.queryByLabelText('Enter OTP')).toBeNull();
+  });
+
+  it('edits details without using up another code', async () => {
+    renderRegistration();
+    await sendCode();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit details' }));
+    expect(nameField()).toHaveValue('Anita Sharma');
+    expect(mobileField()).toBeDisabled();
+    // The role is not saved anywhere yet, so it stays editable.
+    fireEvent.click(adminRole());
+    fireEvent.click(continueButton());
+
+    expect(otpField()).toBeInTheDocument();
+    expect(screen.getByText('Admin')).toBeInTheDocument();
+    expect(api.signupSendOtp).toHaveBeenCalledTimes(1);
   });
 
   it('verifies at the sixth digit and moves to the clinic step (R3, R8)', async () => {
@@ -240,7 +351,7 @@ describe('registration, new Step 1', () => {
     // Proof of the number is kept for the last step; there is still no session and no account.
     expect(api.verifyOTP).not.toHaveBeenCalled();
     expect(useAuthStore.getState().getToken()).toBeFalsy();
-    expect(loadSignupDraft()).toMatchObject({ verified: true, signupToken: 'signup-token', mobile: MOBILE, fullName: 'Anita Sharma' });
+    expect(loadSignupDraft()).toMatchObject({ verified: true, signupToken: 'signup-token', mobile: MOBILE, fullName: 'Anita Sharma', practice: PRACTICE });
     expect(JSON.stringify(sessionStorage)).not.toMatch(/password|123456/i);
   });
 
@@ -264,8 +375,7 @@ describe('registration, new Step 1', () => {
   it('offers sign in or another number when the number is already registered (E2)', async () => {
     api.signupSendOtp.mockResolvedValue({ success: false, errorCode: 'ALREADY_EXISTS', message: 'User with this mobile number already exists.' });
     renderRegistration();
-    type(nameField(), 'Anita Sharma');
-    type(mobileField(), MOBILE);
+    await fillDetails();
     fireEvent.click(continueButton());
 
     expect(await screen.findByRole('alert')).toHaveTextContent('This number is already registered');
@@ -277,7 +387,7 @@ describe('registration, new Step 1', () => {
 
     type(mobileField(), MOBILE);
     fireEvent.click(continueButton());
-    fireEvent.click(await screen.findByRole('button', { name: 'Sign in' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Login' }));
     expect(onSwitchToLogin).toHaveBeenCalled();
   });
 
@@ -285,12 +395,11 @@ describe('registration, new Step 1', () => {
     const message = 'This mobile number belongs to a deactivated account. Contact your hospital admin to reactivate it.';
     api.signupSendOtp.mockResolvedValue({ success: false, errorCode: 'DEACTIVATED', message });
     renderRegistration();
-    type(nameField(), 'Anita Sharma');
-    type(mobileField(), MOBILE);
+    await fillDetails();
     fireEvent.click(continueButton());
 
     expect(await screen.findByRole('alert')).toHaveTextContent(message);
-    expect(screen.queryByRole('button', { name: 'Sign in' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Login' })).toBeNull();
   });
 
   it('returns from the clinic step to a verified Step 1 where the name is still editable (R5)', async () => {
@@ -305,8 +414,9 @@ describe('registration, new Step 1', () => {
     await waitFor(() => expect(screen.getByText('Your mobile number is verified.')).toBeInTheDocument());
     expect(screen.getByText('Verified')).toBeInTheDocument();
     expect(mobileField()).toBeDisabled();
-    // Name and role stay editable on the way back.
-    expect(roleSwitch()).toBeEnabled();
+    // Name, role and practice stay editable on the way back.
+    expect(adminRole()).toBeEnabled();
+    expect(screen.getByLabelText('Degree')).toHaveValue('MBBS, MD');
     type(nameField(), '');
     expect(continueButton()).toBeDisabled();
     type(nameField(), 'Anita S');
@@ -319,8 +429,7 @@ describe('registration, new Step 1', () => {
       retryAfterSeconds: 410, retryAfterMinutes: 7, isWhatsappSent: false,
     });
     renderRegistration();
-    type(nameField(), 'Anita Sharma');
-    type(mobileField(), MOBILE);
+    await fillDetails();
     fireEvent.click(continueButton());
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Too many codes were requested for this number. Please try again in 7 min.');
@@ -334,8 +443,7 @@ describe('registration, new Step 1', () => {
   it('says how long to wait for the short gap and for the daily limit', async () => {
     api.signupSendOtp.mockResolvedValueOnce({ success: false, errorCode: 'TOO_SOON', message: 'wait', retryAfterSeconds: 12, retryAfterMinutes: 1, isWhatsappSent: false });
     renderRegistration();
-    type(nameField(), 'Anita Sharma');
-    type(mobileField(), MOBILE);
+    await fillDetails();
     fireEvent.click(continueButton());
     expect(await screen.findByRole('alert')).toHaveTextContent('Please wait 12 seconds before asking for another code.');
 
@@ -349,7 +457,7 @@ describe('registration, new Step 1', () => {
     await sendCode();
     api.signupSendOtp.mockResolvedValue({ success: false, errorCode: 'TOO_MANY_CODES', message: 'x', retryAfterSeconds: 60, retryAfterMinutes: 1, isWhatsappSent: false });
     // The resend button is disabled during the 30-second timer, so ask again by changing and re-entering the number.
-    fireEvent.click(screen.getByRole('button', { name: 'Change' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Change number' }));
     fireEvent.click(continueButton());
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Please try again in 1 min.');
@@ -390,7 +498,7 @@ describe('registration, new Step 1', () => {
     expect(mobileField()).toHaveValue(MOBILE);
     expect(mobileField()).toBeEnabled();
     expect(screen.queryByLabelText('Enter OTP')).toBeNull();
-    expect(roleSwitch()).not.toBeChecked();
+    expect(adminRole()).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('forgets the draft when the person goes back to login', async () => {

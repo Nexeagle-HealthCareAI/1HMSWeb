@@ -17,7 +17,7 @@ vi.mock('react-i18next', () => {
 
 const api = vi.hoisted(() => ({
   register: vi.fn(), sendOTP: vi.fn(), verifyOTP: vi.fn(), setPassword: vi.fn(),
-  signupSendOtp: vi.fn(), signupVerifyOtp: vi.fn(), signupComplete: vi.fn(),
+  signupSendOtp: vi.fn(), signupVerifyOtp: vi.fn(), signupComplete: vi.fn(), signupPracticeOptions: vi.fn(),
 }));
 vi.mock('@/features/auth/services/authApi', () => ({ authApi: api, fetchAndStoreUserPermissions: vi.fn() }));
 const hospitals = vi.hoisted(() => ({ registerHospital: vi.fn(), getMyHospitals: vi.fn() }));
@@ -34,6 +34,7 @@ import { Registration } from '@/features/auth/components/Registration';
 import { clearRegistrationDraft, clearSignupDraft, loadSignupDraft, saveSignupDraft } from '@/features/auth/services/registrationDraft';
 import { emptyQuickHospital, type QuickHospitalData } from '@/features/auth/components/HospitalQuickSetup';
 import { useAuthStore } from '@/store/authStore';
+import { fetchAndStoreUserPermissions } from '@/features/auth/services/authApi';
 
 vi.stubGlobal('ResizeObserver', class {
   observe() {}
@@ -42,6 +43,29 @@ vi.stubGlobal('ResizeObserver', class {
 });
 
 const MOBILE = '9876543210';
+const DEPARTMENTS = [
+  { id: 'dep-derm', name: 'Dermatology', specialities: [{ id: 'sp-derm', name: 'Dermatologist' }] },
+  { id: 'dep-heart', name: 'Cardiology', specialities: [{ id: 'sp-heart', name: 'Cardiologist' }] },
+  { id: 'dep-open', name: 'Unlisted', specialities: [] },
+];
+// jsdom lacks what the Select uses when it opens.
+Element.prototype.hasPointerCapture = () => false;
+Element.prototype.releasePointerCapture = () => {};
+Element.prototype.scrollIntoView = () => {};
+
+const choose = async (label: string, option: string) => {
+  await waitFor(() => expect(screen.getByLabelText(label)).toBeEnabled());
+  fireEvent.keyDown(screen.getByLabelText(label), { key: 'ArrowDown' });
+  fireEvent.keyDown(await screen.findByRole('option', { name: option }), { key: 'Enter' });
+};
+const fillPractice = async () => {
+  await choose('Department', 'Dermatology');
+  await choose('Speciality', 'Dermatologist');
+  fireEvent.change(screen.getByLabelText('Degree'), { target: { value: 'MBBS, MD' } });
+  fireEvent.change(screen.getByLabelText('Consultation fee'), { target: { value: '500' } });
+};
+const PRACTICE = { departmentId: 'dep-derm', specialityId: 'sp-derm', degree: 'MBBS, MD', fee: '500' };
+
 const onRegister = vi.fn();
 const onSwitchToLogin = vi.fn();
 
@@ -56,7 +80,7 @@ const filledClinic: QuickHospitalData = {
  */
 const renderAt = (step: 3 | 5, hospital: QuickHospitalData) => {
   saveSignupDraft({
-    step, userType: 'Doctor & Admin', mobile: MOBILE, hospital, fullName: 'Anita Sharma', email: '',
+    step, userType: 'Doctor & Admin', mobile: MOBILE, hospital, practice: PRACTICE, fullName: 'Anita Sharma', email: '',
     verified: true, signupToken: 'signup-token', tokenExpiresAt: Date.now() + 3600 * 1000,
   });
   return render(
@@ -85,6 +109,7 @@ beforeEach(() => {
   clearSignupDraft();
   useAuthStore.getState().clearSession();
   window.history.pushState({}, '', '/login');
+  api.signupPracticeOptions.mockResolvedValue({ departments: DEPARTMENTS });
   api.signupComplete.mockResolvedValue({
     success: true, message: 'ok', alreadyCreated: false, tokenInvalid: false, userId: 'u1', accessToken: 'login-token', referralCodeApplied: false,
   });
@@ -102,7 +127,7 @@ describe('registration, new Step 2', () => {
   it('offers the agreed types, hides specialty and says what is missing', () => {
     renderAt(3, emptyQuickHospital());
 
-    for (const name of ['Clinic', 'Hospital', 'Super speciality hospital', 'Dental clinic', 'Eye clinic', 'Nursing home', 'Other']) {
+    for (const name of ['Clinic', 'Hospital', 'Multispeciality Hospital', 'Super Speciality Hospital', 'Dental Clinic', 'Eye Clinic', 'Nursing Home', 'Other']) {
       expect(button(name)).toBeInTheDocument();
     }
     expect(screen.queryByRole('button', { name: /Diagnostic/ })).toBeNull();
@@ -112,8 +137,8 @@ describe('registration, new Step 2', () => {
 
     type(field('Hospital / clinic name'), 'City Care Clinic');
     expect(screen.getByText('Choose a type to continue')).toBeInTheDocument();
-    fireEvent.click(button('Super speciality hospital'));
-    expect(button('Super speciality hospital')).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(button('Super Speciality Hospital'));
+    expect(button('Super Speciality Hospital')).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByText('Tap "Use my current location" to continue')).toBeInTheDocument();
   });
 
@@ -196,6 +221,7 @@ describe('registration, new Step 3', () => {
     expect(await screen.findByText('Your workspace is ready')).toBeInTheDocument();
     expect(api.signupComplete).toHaveBeenCalledTimes(1);
     expect(api.signupComplete.mock.calls[0][0]).toMatchObject({
+      departmentId: 'dep-derm', specializationId: 'sp-derm', degree: 'MBBS, MD', consultationFee: 500,
       signupToken: 'signup-token', fullName: 'Anita Sharma', role: 'AdminDoctor', email: 'anita@example.com', password: 'clinic2026',
       hospitalName: 'City Care Clinic', hospitalType: 'Clinic', contact: MOBILE, pincode: '855107', latitude: 26.0982, longitude: 87.945,
     });
@@ -207,6 +233,21 @@ describe('registration, new Step 3', () => {
     expect(useAuthStore.getState().getUserId()).toBe('u1');
     await waitFor(() => expect(onRegister).toHaveBeenCalledWith('AdminDoctor'), { timeout: 4000 });
     expect(loadSignupDraft()).toBeNull();
+  });
+
+  it('loads permissions before marking the user signed in, so "No access assigned" never flashes', async () => {
+    let signedInWhileLoading: boolean | undefined;
+    vi.mocked(fetchAndStoreUserPermissions).mockImplementationOnce(async () => {
+      signedInWhileLoading = useAuthStore.getState().isAuthenticated;
+    });
+    renderAt(5, filledClinic);
+    fillAccount();
+    fireEvent.click(button('Start'));
+
+    await waitFor(() => expect(onRegister).toHaveBeenCalled(), { timeout: 4000 });
+    expect(fetchAndStoreUserPermissions).toHaveBeenCalledWith('u1', 'login-token');
+    expect(signedInWhileLoading).toBe(false);
+    expect(useAuthStore.getState().isAuthenticated).toBe(true);
   });
 
   it('shows the referral result after saving', async () => {
@@ -247,7 +288,7 @@ describe('registration, new Step 3', () => {
     fillAccount();
     fireEvent.click(button('Start'));
 
-    await waitFor(() => expect(onSwitchToLogin).toHaveBeenCalledWith({ identifier: MOBILE, message: 'Your account was created. Please sign in.' }));
+    await waitFor(() => expect(onSwitchToLogin).toHaveBeenCalledWith({ identifier: MOBILE, message: 'Your account was created. Please login.' }));
     // No hidden sign-in: nothing was stored, and the draft is gone.
     expect(useAuthStore.getState().getToken()).toBeFalsy();
     expect(onRegister).not.toHaveBeenCalled();
@@ -273,7 +314,7 @@ describe('registration, new Step 3', () => {
 
   it('does not call the server when the proof has already run out, and goes back to Step 1', async () => {
     saveSignupDraft({
-      step: 5, userType: 'Doctor & Admin', mobile: MOBILE, hospital: filledClinic, fullName: 'Anita Sharma', email: '',
+      step: 5, userType: 'Doctor & Admin', mobile: MOBILE, hospital: filledClinic, practice: PRACTICE, fullName: 'Anita Sharma', email: '',
       verified: true, signupToken: 'signup-token', tokenExpiresAt: Date.now() + 3600 * 1000,
     });
     const view = render(

@@ -43,10 +43,10 @@ test.describe('Registration and onboarding (tester number)', () => {
     await page.goto('/login');
     await shown(page, page.getByRole('button', { name: 'Register Now' })).click();
 
-    // Step 1. Name and mobile number; 'I also treat patients' is switched off, so this tester registers as Admin.
+    // Step 1. Name and mobile number; this tester picks the 'Admin' card, so no practice details are asked.
     const exact = (label: string) => page.getByLabel(label, { exact: true });
     await exact('Your full name').fill('Tester Admin');
-    await page.getByRole('switch').click();
+    await page.getByRole('button', { name: /I only manage the clinic/ }).click();
     await exact('Mobile Number').fill(MOBILE);
     await page.getByRole('button', { name: 'Continue' }).click();
     // For a tester number the code comes back to the page.

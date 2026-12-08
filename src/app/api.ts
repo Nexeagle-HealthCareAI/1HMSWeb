@@ -88,6 +88,7 @@ export const API_ENDPOINTS = {
     SIGNUP_SEND_OTP: 'auth/signup/otp/send',
     SIGNUP_VERIFY_OTP: 'auth/signup/otp/verify',
     SIGNUP_COMPLETE: 'auth/signup/complete',
+    SIGNUP_PRACTICE_OPTIONS: 'auth/signup/practice-options',
     SET_PASSWORD: 'auth/user/password?scope=set-password',
     RESET_PASSWORD: 'auth/user/password?scope=reset-password',
     CHANGE_PASSWORD: 'auth/user/password?scope=change-password',

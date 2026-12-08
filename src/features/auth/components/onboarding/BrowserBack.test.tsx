@@ -14,7 +14,7 @@ vi.mock('react-i18next', () => {
 
 const api = vi.hoisted(() => ({
   register: vi.fn(), sendOTP: vi.fn(), verifyOTP: vi.fn(), setPassword: vi.fn(),
-  signupSendOtp: vi.fn(), signupVerifyOtp: vi.fn(), signupComplete: vi.fn(),
+  signupSendOtp: vi.fn(), signupVerifyOtp: vi.fn(), signupComplete: vi.fn(), signupPracticeOptions: vi.fn(),
 }));
 vi.mock('@/features/auth/services/authApi', () => ({ authApi: api, fetchAndStoreUserPermissions: vi.fn() }));
 const flag = vi.hoisted(() => ({ on: true }));
@@ -39,6 +39,29 @@ vi.stubGlobal('ResizeObserver', class {
 });
 
 const MOBILE = '9876543210';
+const DEPARTMENTS = [
+  { id: 'dep-derm', name: 'Dermatology', specialities: [{ id: 'sp-derm', name: 'Dermatologist' }] },
+  { id: 'dep-heart', name: 'Cardiology', specialities: [{ id: 'sp-heart', name: 'Cardiologist' }] },
+  { id: 'dep-open', name: 'Unlisted', specialities: [] },
+];
+// jsdom lacks what the Select uses when it opens.
+Element.prototype.hasPointerCapture = () => false;
+Element.prototype.releasePointerCapture = () => {};
+Element.prototype.scrollIntoView = () => {};
+
+const choose = async (label: string, option: string) => {
+  await waitFor(() => expect(screen.getByLabelText(label)).toBeEnabled());
+  fireEvent.keyDown(screen.getByLabelText(label), { key: 'ArrowDown' });
+  fireEvent.keyDown(await screen.findByRole('option', { name: option }), { key: 'Enter' });
+};
+const fillPractice = async () => {
+  await choose('Department', 'Dermatology');
+  await choose('Speciality', 'Dermatologist');
+  fireEvent.change(screen.getByLabelText('Degree'), { target: { value: 'MBBS, MD' } });
+  fireEvent.change(screen.getByLabelText('Consultation fee'), { target: { value: '500' } });
+};
+const PRACTICE = { departmentId: 'dep-derm', specialityId: 'sp-derm', degree: 'MBBS, MD', fee: '500' };
+
 const onSwitchToLogin = vi.fn();
 const onRegister = vi.fn();
 
@@ -57,7 +80,7 @@ const renderRegistration = () =>
 /** Opens registration where a reload would, with the number already verified. The history entries are added the way they are at a real reload. */
 const renderAt = (step: 3 | 5, hospital: QuickHospitalData = filledClinic) => {
   saveSignupDraft({
-    step, userType: 'Doctor & Admin', mobile: MOBILE, hospital, fullName: 'Anita Sharma', email: 'anita@example.com',
+    step, userType: 'Doctor & Admin', mobile: MOBILE, hospital, practice: PRACTICE, fullName: 'Anita Sharma', email: 'anita@example.com',
     verified: true, signupToken: 'signup-token', tokenExpiresAt: Date.now() + 3600 * 1000,
   });
   return renderRegistration();
@@ -74,6 +97,7 @@ const stepOfEntry = () => (window.history.state as Record<string, unknown> | nul
 const verifyNumber = async () => {
   type(screen.getByLabelText('Your full name'), 'Anita Sharma');
   type(screen.getByLabelText('Mobile Number'), MOBILE);
+  await fillPractice();
   fireEvent.click(button('Continue'));
   type(await screen.findByLabelText('Enter OTP'), '123456');
   await screen.findAllByText('Set up your clinic');
@@ -90,6 +114,7 @@ describe('browser Back and Forward in the new sign-up', () => {
     window.history.pushState(null, '', '/login');
     api.signupSendOtp.mockResolvedValue({ success: true, isWhatsappSent: true, message: 'sent' });
     api.signupVerifyOtp.mockResolvedValue({ success: true, message: 'ok', signupToken: 'signup-token', expiresInSeconds: 3600 });
+    api.signupPracticeOptions.mockResolvedValue({ departments: DEPARTMENTS });
     api.signupComplete.mockResolvedValue({
       success: true, message: 'ok', alreadyCreated: false, tokenInvalid: false, userId: 'u1', accessToken: 'login-token', referralCodeApplied: false,
     });
@@ -112,7 +137,7 @@ describe('browser Back and Forward in the new sign-up', () => {
     await waitFor(() => expect(screen.getByText('Your mobile number is verified.')).toBeInTheDocument());
     expect(screen.getByLabelText('Your full name')).toHaveValue('Anita Sharma');
     expect(screen.getByLabelText('Mobile Number')).toBeDisabled();
-    expect(screen.getByRole('switch')).toBeEnabled();
+    expect(screen.getByRole('button', { name: /I only manage the clinic/ })).toBeEnabled();
     expect(stepOfEntry()).toBe(1);
     expect(onSwitchToLogin).not.toHaveBeenCalled();
     // Still nothing on the server.

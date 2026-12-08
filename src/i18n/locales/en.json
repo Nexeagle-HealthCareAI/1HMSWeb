@@ -3516,12 +3516,22 @@
   "onboarding": {
     "panel": {
       "title": "Set up in about a minute",
-      "subtitle": "Three short steps. You can change anything later in Settings."
+      "subtitle": "Three short steps. You can edit details later."
     },
     "steps": {
-      "you": { "label": "You", "sub": "Name and mobile" },
-      "clinic": { "label": "Clinic", "sub": "Clinic and location" },
-      "secure": { "label": "Secure", "sub": "Password and start" }
+      "you": {
+        "label": "You",
+        "sub": "Name and mobile",
+        "subDoctor": "Name, mobile and practice"
+      },
+      "clinic": {
+        "label": "Clinic",
+        "sub": "Clinic and location"
+      },
+      "secure": {
+        "label": "Secure",
+        "sub": "Password and start"
+      }
     },
     "stepOf": "Step {{current}} of {{total}}",
     "done": "Done",
@@ -3537,7 +3547,7 @@
       "tooManyCodes": "Too many codes were requested for this number. Please try again in {{minutes}} min.",
       "dailyLimit": "The daily limit of codes for this number is reached. Please try again in about {{hours}} hr.",
       "tokenExpired": "Your mobile number check has expired. Please verify your number again.",
-      "alreadyCreated": "Your account was created. Please sign in.",
+      "alreadyCreated": "Your account was created. Please login.",
       "passwordRule": "Use at least 8 characters with a letter and a number.",
       "tryAgain": "Please try again in a moment."
     },
@@ -3545,15 +3555,13 @@
     "backToLogin": "Back to login",
     "you": {
       "title": "Create your account",
-      "subtitleStart": "Enter your name and mobile number. We will send an OTP to verify it.",
+      "subtitleStart": "Your mobile number is your login. We'll verify it with an OTP.",
       "subtitleOtp": "Enter the 6-digit OTP for +91 {{mobile}}",
       "subtitleVerified": "Your mobile number is verified.",
       "nameLabel": "Your full name",
       "namePlaceholderDoctor": "e.g. Dr. Anita Sharma",
       "namePlaceholderAdmin": "e.g. Rahul Verma",
-      "roleLabel": "I also treat patients",
-      "roleHint": "Turn off if you only manage the clinic",
-      "roleLocked": "Can't be changed after the OTP is sent",
+      "roleLabel": "I am",
       "mobileLabel": "Mobile Number",
       "mobilePlaceholder": "10-digit mobile number",
       "change": "Change",
@@ -3563,16 +3571,52 @@
       "sentWhatsapp": "Sent on WhatsApp",
       "sentEmail": "Sent by email",
       "alreadyTitle": "This number is already registered",
-      "alreadyBody": "Sign in with your password or an OTP instead.",
+      "alreadyBody": "Login with your password or an OTP instead.",
       "deactivatedTitle": "This account is deactivated",
-      "signIn": "Sign in",
+      "signIn": "Login",
       "differentNumber": "Use a different number",
       "continue": "Continue",
       "needName": "Add your name to continue",
       "needMobile": "Enter your 10-digit mobile number",
       "terms": "By continuing you agree to the Terms and Privacy Policy.",
       "haveAccount": "Already have an account?",
-      "signInHere": "Sign in here"
+      "signInHere": "Login here",
+      "roleDoctor": "Admin + Doctor",
+      "roleDoctorHint": "I manage the clinic and treat patients",
+      "roleAdmin": "Admin",
+      "roleAdminHint": "I only manage the clinic",
+      "nameHintDoctor": "Shown on prescriptions and to patients",
+      "nameHintAdmin": "Shown to your team inside 1HMS",
+      "mobileHint": "We send the OTP to this number.",
+      "needDepartment": "Choose your department to continue",
+      "needSpeciality": "Choose your speciality to continue",
+      "needDegree": "Add your degree to continue",
+      "needFee": "Add your consultation fee to continue",
+      "willSend": "We will send an OTP to +91 {{mobile}}",
+      "verifyTitle": "Verify your mobile",
+      "changeNumber": "Change number",
+      "signingUpAs": "Signing up as",
+      "editDetails": "Edit details",
+      "verifyContinue": "Verify and continue",
+      "practice": {
+        "title": "Your practice",
+        "subtitle": "Patients see this when they book. You can edit this later.",
+        "department": "Department",
+        "selectDepartment": "Select department",
+        "speciality": "Speciality",
+        "selectSpeciality": "Select speciality",
+        "pickDepartmentFirst": "Pick department first",
+        "noSpeciality": "None listed",
+        "degree": "Degree",
+        "degreePlaceholder": "e.g. MBBS, MD",
+        "degreeHint": "Add all that apply",
+        "fee": "Consultation fee",
+        "feeHint": "Per visit, in rupees",
+        "loading": "Loading...",
+        "loadFailed": "Couldn't load the department list.",
+        "retry": "Try again",
+        "incomplete": "Please complete your practice details."
+      }
     },
     "clinic": {
       "title": "Set up your clinic",
@@ -3591,10 +3635,11 @@
       "types": {
         "clinic": "Clinic",
         "hospital": "Hospital",
-        "dental": "Dental clinic",
-        "eye": "Eye clinic",
-        "superSpeciality": "Super speciality hospital",
-        "nursing": "Nursing home",
+        "dental": "Dental Clinic",
+        "eye": "Eye Clinic",
+        "multiSpeciality": "Multispeciality Hospital",
+        "superSpeciality": "Super Speciality Hospital",
+        "nursing": "Nursing Home",
         "other": "Other"
       },
       "optional": "(optional)",
