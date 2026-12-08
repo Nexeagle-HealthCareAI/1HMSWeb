@@ -169,6 +169,28 @@ describe('registration, new Step 2', () => {
     expect(screen.getByText('Protect your account')).toBeInTheDocument();
   });
 
+  // Mapbox lists the smallest area first. For this spot its real answer had the neighbourhood before the town.
+  it.each([
+    ['the town, not the neighbourhood listed before it', [['locality', 'Railway Colony'], ['place', 'Kishanganj'], ['district', 'Kishanganj']], 'Kishanganj'],
+    ['the district when there is no town', [['locality', 'Some Village'], ['district', 'Purnia']], 'Purnia'],
+    ['the neighbourhood when nothing larger is given', [['locality', 'Some Village']], 'Some Village'],
+  ])('fills the city with %s', async (_, places, city) => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      json: async () => ({
+        features: [{
+          id: 'address.1', text: 'Hospital Road', place_name: 'Hospital Road, 855107, India',
+          context: [...places.map(([kind, text]) => ({ id: `${kind}.1`, text })), { id: 'region.1', text: 'Bihar' }],
+        }],
+      }),
+    }));
+    setGeolocation(success => success({ coords: { latitude: 26.0982, longitude: 87.945 } } as GeolocationPosition));
+    renderAt(3, { ...emptyQuickHospital(), name: 'City Care Clinic', type: 'Clinic' });
+
+    fireEvent.click(button('Use my current location'));
+
+    await waitFor(() => expect(field('City')).toHaveValue(city));
+  });
+
   it('opens the fields when location fails; a 6-digit pincode is needed and the pin is not (E7)', () => {
     setGeolocation((_, failure) => failure?.({} as GeolocationPositionError));
     renderAt(3, { ...emptyQuickHospital(), name: 'City Care Clinic', type: 'Clinic' });

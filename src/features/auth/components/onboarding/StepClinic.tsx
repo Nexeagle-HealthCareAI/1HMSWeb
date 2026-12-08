@@ -6,19 +6,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { MapLocationPicker } from '@/components/map/MapLocationPicker';
 import { reverseGeocode, type QuickHospitalData } from '@/features/auth/components/HospitalQuickSetup';
+import { CLINIC_TYPES } from '@/features/hospital/utils/hospitalTypes';
 import { FIELD_CLASS, MAIN_ACTION_CLASS, useFieldsInView } from './mobileForm';
-
-/** `value` is what the server stores; `key` names the label. */
-const CLINIC_TYPES = [
-  { value: 'Clinic', key: 'clinic' },
-  { value: 'Hospital', key: 'hospital' },
-  { value: 'Multispeciality Hospital', key: 'multiSpeciality' },
-  { value: 'Super Speciality Hospital', key: 'superSpeciality' },
-  { value: 'Dental Clinic', key: 'dental' },
-  { value: 'Eye Clinic', key: 'eye' },
-  { value: 'Nursing Home', key: 'nursing' },
-  { value: 'Other', key: 'other' },
-];
 
 /** Hidden for now. */
 const SHOW_SPECIALTY = false;
