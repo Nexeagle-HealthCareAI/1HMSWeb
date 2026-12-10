@@ -189,6 +189,10 @@ export interface AbdmProfileShareItem {
   // Set when a patient here already carries this ABHA number (a returning patient).
   existingPatientId?: string;
   existingPatientName?: string;
+  // The scan registered this patient itself, and the counter token sent back to the ABHA app.
+  registeredByScan?: boolean;
+  tokenNumber?: string;
+  tokenExpiresAt?: string;
 }
 
 export interface GetAbdmProfileSharesResponse {

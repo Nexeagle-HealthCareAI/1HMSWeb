@@ -259,12 +259,22 @@ export const CounterScanPanel: React.FC<Props> = ({ hospitalId, onHandled, mode 
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
                           <p className="font-semibold truncate">{item.fullName || 'Unnamed'}</p>
-                          {item.existingPatientId ? (
+                          {item.existingPatientId && item.registeredByScan ? (
+                            <Badge variant="outline" className="border-sky-200 bg-sky-100 text-sky-700">
+                              New &middot; registered {item.existingPatientId}
+                            </Badge>
+                          ) : item.existingPatientId ? (
                             <Badge variant="outline" className="border-emerald-200 bg-emerald-100 text-emerald-700">
                               Returning &middot; {item.existingPatientId}
                             </Badge>
                           ) : (
                             <Badge variant="outline" className="border-sky-200 bg-sky-100 text-sky-700">New patient</Badge>
+                          )}
+                          {item.tokenNumber && (
+                            <Badge variant="outline" className="border-violet-200 bg-violet-100 text-violet-700">
+                              Token {item.tokenNumber}
+                              {item.tokenExpiresAt ? ` · valid till ${receivedAtLocal(item.tokenExpiresAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : ''}
+                            </Badge>
                           )}
                           {item.statusCode === 'HANDLED' && <Badge variant="outline" className="text-muted-foreground">Handled</Badge>}
                         </div>
