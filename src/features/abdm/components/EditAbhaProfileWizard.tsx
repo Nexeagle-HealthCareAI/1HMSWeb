@@ -8,7 +8,7 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { UserCog, Loader2, CheckCircle2, Pencil, RefreshCw, QrCode, Download, PowerOff, CreditCard } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { abdmApi, type AbhaAccountSummary } from '../services/abdmApi';
-import { onlyDigits } from '../utils/aadhaar';
+import { onlyDigits, INVALID_MOBILE } from '../utils/aadhaar';
 
 type Step = 'verify' | 'otp' | 'edit';
 type LoginHint = 'mobile' | 'aadhaar' | 'abha-number';
@@ -151,7 +151,7 @@ export const EditAbhaProfileWizard: React.FC<Props> = ({ hospitalId, account, op
 
   const sendMobileUpdateOtp = async () => {
     const clean = newMobile.replace(/\D/g, '');
-    if (clean.length !== 10) { toast({ title: 'Enter a valid 10-digit mobile number', variant: 'destructive' }); return; }
+    if (clean.length !== 10) { toast({ title: INVALID_MOBILE, variant: 'destructive' }); return; }
     setBusy(true);
     try {
       const res = await abdmApi.requestUpdateMobileOtp(hospitalId, sessionTxnId, clean);

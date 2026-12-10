@@ -11,7 +11,7 @@ import { FileBadge2, Loader2, CheckCircle2, Download, Eye, AlertTriangle, Check,
 import { AbhaRegisterPatient } from './AbhaRegisterPatient';
 import { useToast } from '@/hooks/use-toast';
 import { abdmApi, type AbdmEnrollResponse } from '../services/abdmApi';
-import { INVALID_AADHAAR, MAX_RESENDS_MESSAGE, abhaAddressRules, isValidAadhaar, onlyDigits } from '../utils/aadhaar';
+import { INVALID_AADHAAR, MAX_RESENDS_MESSAGE, abhaAddressRules, isValidAadhaar, onlyDigits, INVALID_MOBILE } from '../utils/aadhaar';
 
 type Step = 'consent' | 'aadhaar' | 'aadhaar-otp' | 'mobile-otp' | 'existing' | 'address' | 'success';
 
@@ -184,7 +184,7 @@ export const CreateAbhaWizard: React.FC<Props> = ({ hospitalId, open, onOpenChan
 
   const sendAadhaarOtp = async (typed?: string, consent?: string) => {
     const clean = (typed ?? aadhaar).replace(/\D/g, '');
-    if (clean.length !== 12) { toast({ title: 'Enter a valid 12-digit Aadhaar number', variant: 'destructive' }); return; }
+    if (clean.length !== 12) { toast({ title: INVALID_AADHAAR, variant: 'destructive' }); return; }
     // The check digit too: a mistyped number never reaches ABDM (CRT_ABHA_104).
     if (!isValidAadhaar(clean)) { toast({ title: INVALID_AADHAAR, variant: 'destructive' }); return; }
     setBusy(true);
@@ -234,7 +234,7 @@ export const CreateAbhaWizard: React.FC<Props> = ({ hospitalId, open, onOpenChan
     const cleanOtp = (otpOverride ?? aadhaarOtp).replace(/\D/g, '');
     const cleanMobile = mobile.replace(/\D/g, '');
     if (cleanOtp.length !== 6) { toast({ title: 'Enter the 6-digit OTP', variant: 'destructive' }); return; }
-    if (cleanMobile.length !== 10) { toast({ title: 'Enter a valid 10-digit mobile number', variant: 'destructive' }); return; }
+    if (cleanMobile.length !== 10) { toast({ title: INVALID_MOBILE, variant: 'destructive' }); return; }
     setBusy(true);
     try {
       const res = await abdmApi.verifyAadhaarOtp(hospitalId, txnId, cleanOtp, cleanMobile);

@@ -9,7 +9,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { AbhaRegisterPatient } from './AbhaRegisterPatient';
 import { useToast } from '@/hooks/use-toast';
 import { abdmApi, type AbdmProfileResponse, type AbdmFindAbhaCandidate, type AbdmProfileShareItem } from '../services/abdmApi';
-import { INVALID_AADHAAR, MAX_RESENDS_MESSAGE, isAbhaAddress, isValidAadhaar, onlyDigits } from '../utils/aadhaar';
+import { INVALID_AADHAAR, MAX_RESENDS_MESSAGE, isAbhaAddress, isValidAadhaar, onlyDigits, INVALID_MOBILE } from '../utils/aadhaar';
 
 type Step = 'login' | 'pick' | 'otp' | 'confirm';
 type LoginHint = 'mobile' | 'aadhaar' | 'abha-number' | 'abha-address';
@@ -181,7 +181,7 @@ export const LinkExistingAbhaWizard: React.FC<Props> = ({ hospitalId, open, onOp
     if (!clean) { toast({ title: `Enter the ${HINT_LABEL[loginHint].toLowerCase()}`, variant: 'destructive' }); return false; }
     if (loginHint === 'aadhaar' && !isValidAadhaar(clean)) { toast({ title: INVALID_AADHAAR, variant: 'destructive' }); return false; }
     if (loginHint === 'mobile' && !/^[6-9]\d{9}$/.test(clean.replace(/\D/g, '').replace(/^(91|0)(?=\d{10}$)/, ''))) {
-      toast({ title: 'Enter a valid 10-digit mobile number', variant: 'destructive' }); return false;
+      toast({ title: INVALID_MOBILE, variant: 'destructive' }); return false;
     }
     if (loginHint === 'abha-number' && clean.replace(/\D/g, '').length !== 14) { toast({ title: 'Enter the 14-digit ABHA number', variant: 'destructive' }); return false; }
     if (loginHint === 'abha-address' && !isAbhaAddress(clean)) { toast({ title: 'Enter the ABHA address in full, like name@abdm', variant: 'destructive' }); return false; }
