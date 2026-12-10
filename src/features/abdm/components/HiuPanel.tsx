@@ -252,7 +252,7 @@ export const HiuPanel: React.FC<Props> = ({ hospitalId }) => {
                     {c.status === 'GRANTED' && <p className="text-xs text-muted-foreground mt-1">Kept until {dayTime(c.expiresAt)}</p>}
                     {c.status === 'DENIED' && <p className="text-xs text-muted-foreground mt-1">Declined {dayTime(c.updatedAt)}</p>}
                     {c.status === 'REVOKED' && <p className="text-xs text-muted-foreground mt-1">Withdrawn {dayTime(c.updatedAt)}</p>}
-                    {c.status === 'EXPIRED' && <p className="text-xs text-muted-foreground mt-1">Expired {dayTime(c.updatedAt)}</p>}
+                    {c.status === 'EXPIRED' && <p className="text-xs text-muted-foreground mt-1">Expired by {dayTime(c.updatedAt)}</p>}
                   </div>
                   {(c.status === 'REQUESTED' || c.status === 'GRANTED') && c.consentRequestId && (
                     <Button variant="outline" size="sm" onClick={() => check(c.consentRowId)} disabled={checkingId === c.consentRowId}>
