@@ -111,6 +111,7 @@ import { useAvailabilityRoster } from '@/features/doctor-calendar/hooks/useCalen
 import { DoctorCalendarPage } from '@/features/doctor-calendar/DoctorCalendarPage';
 import { useOnlineBookingPulse, type OnlineBookingAlert } from '../hooks/useOnlineBookingPulse';
 import { OnlineBookingAlerts } from './OnlineBookingAlerts';
+import { usePendingAbhaScan } from '@/features/abdm/store/pendingScan';
 import { AnimatedCount, LiveOnlineChip, NewPill, PulseRing } from './OnlineBookingLive';
 
 export const AppointmentDashboard = () => {
@@ -134,7 +135,9 @@ export const AppointmentDashboard = () => {
   const [selectedStatus, setSelectedStatus] = useState<string>('all');
   const [startDate, setStartDate] = useState<string>('');
   const [endDate, setEndDate] = useState<string>('');
-  const [showBooking, setShowBooking] = useState(false);
+  // A counter scan sent here from the ABHA board opens the booking pop-up at once; the patient form
+  // inside it takes the scan and fills itself.
+  const [showBooking, setShowBooking] = useState(() => usePendingAbhaScan.getState().peek() !== null);
   const [bookingRefreshToken, setBookingRefreshToken] = useState(0);
 
   // Sorting state
