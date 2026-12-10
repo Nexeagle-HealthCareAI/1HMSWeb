@@ -97,8 +97,12 @@ export interface SignupCompleteRequest {
   gstIn?: string;
   referralCode?: string;
   // The doctor's practice details (AdminDoctor only).
+  /** A standard department. Without it, `departmentName` is a department of the clinic's own. */
   departmentId?: string;
-  specializationId?: string;
+  departmentName?: string;
+  /** Standard specialities chosen, and the doctor's own typed ones. */
+  specializationIds?: string[];
+  customSpecialities?: string[];
   degree?: string;
   /** OPD consultation fee in whole rupees. */
   consultationFee?: number;

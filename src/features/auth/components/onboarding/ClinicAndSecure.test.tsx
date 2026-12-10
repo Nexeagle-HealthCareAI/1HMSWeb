@@ -44,27 +44,38 @@ vi.stubGlobal('ResizeObserver', class {
 
 const MOBILE = '9876543210';
 const DEPARTMENTS = [
-  { id: 'dep-derm', name: 'Dermatology', specialities: [{ id: 'sp-derm', name: 'Dermatologist' }] },
+  { id: 'dep-derm', name: 'Dermatology', specialities: [{ id: 'sp-derm', name: 'Dermatologist' }, { id: 'sp-cosm', name: 'Cosmetic Dermatology' }] },
   { id: 'dep-heart', name: 'Cardiology', specialities: [{ id: 'sp-heart', name: 'Cardiologist' }] },
+  { id: 'dep-care', name: 'Critical Care', specialities: [{ id: 'sp-icu', name: 'Intensivist' }] },
   { id: 'dep-open', name: 'Unlisted', specialities: [] },
 ];
-// jsdom lacks what the Select uses when it opens.
+// jsdom lacks what the list uses when it opens.
 Element.prototype.hasPointerCapture = () => false;
 Element.prototype.releasePointerCapture = () => {};
 Element.prototype.scrollIntoView = () => {};
 
-const choose = async (label: string, option: string) => {
+/** Types in a box and waits for its list. */
+const search = async (label: string, typed: string) => {
   await waitFor(() => expect(screen.getByLabelText(label)).toBeEnabled());
-  fireEvent.keyDown(screen.getByLabelText(label), { key: 'ArrowDown' });
-  fireEvent.keyDown(await screen.findByRole('option', { name: option }), { key: 'Enter' });
+  fireEvent.change(screen.getByLabelText(label), { target: { value: typed } });
+};
+/** Types, then clicks a row of the list. */
+const choose = async (label: string, typed: string, option: string | RegExp = typed) => {
+  await search(label, typed);
+  fireEvent.mouseDown(await screen.findByRole('option', { name: option }));
+};
+/** Types text that is kept as typed, and presses Enter. */
+const addTyped = async (label: string, typed: string) => {
+  await search(label, typed);
+  fireEvent.keyDown(screen.getByLabelText(label), { key: 'Enter' });
 };
 const fillPractice = async () => {
-  await choose('Department', 'Dermatology');
-  await choose('Speciality', 'Dermatologist');
+  await choose('Department', 'derm', 'Dermatology');
+  await choose('Speciality', 'dermato', 'Dermatologist');
   fireEvent.change(screen.getByLabelText('Degree'), { target: { value: 'MBBS, MD' } });
   fireEvent.change(screen.getByLabelText('Consultation fee'), { target: { value: '500' } });
 };
-const PRACTICE = { departmentId: 'dep-derm', specialityId: 'sp-derm', degree: 'MBBS, MD', fee: '500' };
+const PRACTICE = { departmentId: 'dep-derm', departmentName: '', specialities: [{ id: 'sp-derm', name: 'Dermatologist' }], departmentKept: '', degree: 'MBBS, MD', fee: '500' };
 
 const onRegister = vi.fn();
 const onSwitchToLogin = vi.fn();
@@ -243,7 +254,7 @@ describe('registration, new Step 3', () => {
     expect(await screen.findByText('Your workspace is ready')).toBeInTheDocument();
     expect(api.signupComplete).toHaveBeenCalledTimes(1);
     expect(api.signupComplete.mock.calls[0][0]).toMatchObject({
-      departmentId: 'dep-derm', specializationId: 'sp-derm', degree: 'MBBS, MD', consultationFee: 500,
+      departmentId: 'dep-derm', specializationIds: ['sp-derm'], degree: 'MBBS, MD', consultationFee: 500,
       signupToken: 'signup-token', fullName: 'Anita Sharma', role: 'AdminDoctor', email: 'anita@example.com', password: 'clinic2026',
       hospitalName: 'City Care Clinic', hospitalType: 'Clinic', contact: MOBILE, pincode: '855107', latitude: 26.0982, longitude: 87.945,
     });
@@ -270,6 +281,39 @@ describe('registration, new Step 3', () => {
     expect(fetchAndStoreUserPermissions).toHaveBeenCalledWith('u1', 'login-token');
     expect(signedInWhileLoading).toBe(false);
     expect(useAuthStore.getState().isAuthenticated).toBe(true);
+  });
+
+  it('sends a standard department with several specialities, and a typed department with its own specialities', async () => {
+    saveSignupDraft({
+      step: 5, userType: 'Doctor & Admin', mobile: MOBILE, hospital: filledClinic, fullName: 'Anita Sharma', email: '',
+      practice: { ...PRACTICE, specialities: [{ id: 'sp-derm', name: 'Dermatologist' }, { id: null, name: 'Hair transplant' }] },
+      verified: true, signupToken: 'signup-token', tokenExpiresAt: Date.now() + 3600 * 1000,
+    });
+    const first = render(<QueryClientProvider client={new QueryClient()}><Registration onRegister={onRegister} onSwitchToLogin={onSwitchToLogin} /></QueryClientProvider>);
+    fillAccount();
+    fireEvent.click(button('Start'));
+    await waitFor(() => expect(api.signupComplete).toHaveBeenCalledTimes(1));
+    expect(api.signupComplete.mock.calls[0][0]).toMatchObject({
+      departmentId: 'dep-derm', specializationIds: ['sp-derm'], customSpecialities: ['Hair transplant'],
+    });
+    expect(api.signupComplete.mock.calls[0][0].departmentName).toBeUndefined();
+    first.unmount();
+
+    api.signupComplete.mockClear();
+    clearSignupDraft();
+    saveSignupDraft({
+      step: 5, userType: 'Doctor & Admin', mobile: MOBILE, hospital: filledClinic, fullName: 'Anita Sharma', email: '',
+      practice: { departmentId: '', departmentName: 'Ayurveda', specialities: [{ id: null, name: 'Panchakarma' }], departmentKept: '', degree: 'BAMS', fee: '300' },
+      verified: true, signupToken: 'signup-token', tokenExpiresAt: Date.now() + 3600 * 1000,
+    });
+    render(<QueryClientProvider client={new QueryClient()}><Registration onRegister={onRegister} onSwitchToLogin={onSwitchToLogin} /></QueryClientProvider>);
+    fillAccount();
+    fireEvent.click(button('Start'));
+    await waitFor(() => expect(api.signupComplete).toHaveBeenCalledTimes(1));
+    const sent = api.signupComplete.mock.calls[0][0];
+    expect(sent).toMatchObject({ departmentName: 'Ayurveda', customSpecialities: ['Panchakarma'], degree: 'BAMS', consultationFee: 300 });
+    expect(sent.departmentId).toBeUndefined();
+    expect(sent.specializationIds).toBeUndefined();
   });
 
   it('shows the referral result after saving', async () => {

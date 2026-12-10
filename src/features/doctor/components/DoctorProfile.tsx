@@ -59,6 +59,8 @@ export const DoctorProfile: React.FC<DoctorProfileProps> = ({
 
   // Fetch departments from API
   const { data: departmentsResponse, isLoading: departmentsLoading, error: departmentsError } = useDepartmentApi.getGlobalDepartments();
+  // The clinic's own departments (typed at sign-up or added later) are not in the shared list; they come with the hospital's.
+  const { data: hospitalDepartmentsResponse } = useDepartmentApi.getDepartmentsByHospitalId(hospitalId || '');
 
   // Doctor API hooks
   const {
@@ -107,13 +109,18 @@ export const DoctorProfile: React.FC<DoctorProfileProps> = ({
   const departmentOptions = useMemo(() => {
     if (!departmentsResponse?.departments) return [];
 
-    return departmentsResponse.departments
+    const shared = departmentsResponse.departments
       .filter((dept) => dept.isActive && dept.departmentID && dept.name?.trim())
       .map((dept) => ({
         id: String(dept.departmentID),
         name: dept.name,
       }));
-  }, [departmentsResponse]);
+    const known = new Set(shared.map((dept) => dept.id));
+    const own = (hospitalDepartmentsResponse?.departments ?? [])
+      .filter((dept) => dept.isActive && dept.departmentID && !known.has(String(dept.departmentID)) && dept.name?.trim())
+      .map((dept) => ({ id: String(dept.departmentID), name: dept.name }));
+    return [...shared, ...own];
+  }, [departmentsResponse, hospitalDepartmentsResponse]);
 
   const selectedDepartment = departmentOptions.find((dept) => dept.id === profileData.department) || null;
   const selectedDepartmentName = selectedDepartment?.name || profileData.primaryDepartment || '';

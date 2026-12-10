@@ -38,27 +38,38 @@ vi.stubGlobal('ResizeObserver', class {
 
 const MOBILE = '9876543210';
 const DEPARTMENTS = [
-  { id: 'dep-derm', name: 'Dermatology', specialities: [{ id: 'sp-derm', name: 'Dermatologist' }] },
+  { id: 'dep-derm', name: 'Dermatology', specialities: [{ id: 'sp-derm', name: 'Dermatologist' }, { id: 'sp-cosm', name: 'Cosmetic Dermatology' }] },
   { id: 'dep-heart', name: 'Cardiology', specialities: [{ id: 'sp-heart', name: 'Cardiologist' }] },
+  { id: 'dep-care', name: 'Critical Care', specialities: [{ id: 'sp-icu', name: 'Intensivist' }] },
   { id: 'dep-open', name: 'Unlisted', specialities: [] },
 ];
-// jsdom lacks what the Select uses when it opens.
+// jsdom lacks what the list uses when it opens.
 Element.prototype.hasPointerCapture = () => false;
 Element.prototype.releasePointerCapture = () => {};
 Element.prototype.scrollIntoView = () => {};
 
-const choose = async (label: string, option: string) => {
+/** Types in a box and waits for its list. */
+const search = async (label: string, typed: string) => {
   await waitFor(() => expect(screen.getByLabelText(label)).toBeEnabled());
-  fireEvent.keyDown(screen.getByLabelText(label), { key: 'ArrowDown' });
-  fireEvent.keyDown(await screen.findByRole('option', { name: option }), { key: 'Enter' });
+  fireEvent.change(screen.getByLabelText(label), { target: { value: typed } });
+};
+/** Types, then clicks a row of the list. */
+const choose = async (label: string, typed: string, option: string | RegExp = typed) => {
+  await search(label, typed);
+  fireEvent.mouseDown(await screen.findByRole('option', { name: option }));
+};
+/** Types text that is kept as typed, and presses Enter. */
+const addTyped = async (label: string, typed: string) => {
+  await search(label, typed);
+  fireEvent.keyDown(screen.getByLabelText(label), { key: 'Enter' });
 };
 const fillPractice = async () => {
-  await choose('Department', 'Dermatology');
-  await choose('Speciality', 'Dermatologist');
+  await choose('Department', 'derm', 'Dermatology');
+  await choose('Speciality', 'dermato', 'Dermatologist');
   fireEvent.change(screen.getByLabelText('Degree'), { target: { value: 'MBBS, MD' } });
   fireEvent.change(screen.getByLabelText('Consultation fee'), { target: { value: '500' } });
 };
-const PRACTICE = { departmentId: 'dep-derm', specialityId: 'sp-derm', degree: 'MBBS, MD', fee: '500' };
+const PRACTICE = { departmentId: 'dep-derm', departmentName: '', specialities: [{ id: 'sp-derm', name: 'Dermatologist' }], departmentKept: '', degree: 'MBBS, MD', fee: '500' };
 
 const onSwitchToLogin = vi.fn();
 
@@ -220,9 +231,9 @@ describe('registration, new Step 1', () => {
 
     expect(screen.getByText('Choose your department to continue')).toBeInTheDocument();
     expect(screen.getByLabelText('Speciality')).toBeDisabled();
-    await choose('Department', 'Dermatology');
+    await choose('Department', 'derm', 'Dermatology');
     expect(screen.getByText('Choose your speciality to continue')).toBeInTheDocument();
-    await choose('Speciality', 'Dermatologist');
+    await choose('Speciality', 'dermato', 'Dermatologist');
     expect(screen.getByText('Add your degree to continue')).toBeInTheDocument();
     type(screen.getByLabelText('Degree'), 'MBBS');
     expect(screen.getByText('Add your consultation fee to continue')).toBeInTheDocument();
@@ -250,27 +261,166 @@ describe('registration, new Step 1', () => {
     fireEvent.click(doctorRole());
     expect(screen.getByLabelText('Degree')).toHaveValue('MBBS, MD');
     expect(screen.getByLabelText('Consultation fee')).toHaveValue('500');
-    expect(screen.getByLabelText('Department')).toHaveTextContent('Dermatology');
+    expect(screen.getByLabelText('Department')).toHaveValue('Dermatology');
   });
 
-  it('clears the speciality when the department changes', async () => {
+  it('clears the specialities when the department changes', async () => {
     renderRegistration();
     await fillDetails();
+    expect(screen.getByText('Dermatologist')).toBeInTheDocument();
 
-    await choose('Department', 'Cardiology');
+    await choose('Department', 'cardio', 'Cardiology');
 
-    expect(screen.getByLabelText('Speciality')).toHaveTextContent('Select speciality');
+    expect(screen.queryByText('Dermatologist')).toBeNull();
+    expect(screen.getByLabelText('Speciality')).toHaveAttribute('placeholder', 'Type or pick a speciality');
+    expect(screen.getByLabelText('Department')).toHaveValue('Cardiology');
     expect(continueButton()).toBeDisabled();
   });
 
-  it('does not ask for a speciality when the department lists none', async () => {
+  it('finds a department as you type: "car" shows Cardiology and Critical Care, not Dermatology', async () => {
+    renderRegistration();
+    await search('Department', 'car');
+
+    expect(await screen.findByRole('option', { name: 'Cardiology' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'Critical Care' })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: 'Dermatology' })).toBeNull();
+    // Names that start with the text come first.
+    expect(screen.getAllByRole('option')[0]).toHaveTextContent('Cardiology');
+    // One box only: no second search field and no "Add" row.
+    expect(screen.queryByPlaceholderText(/^Search /)).toBeNull();
+    expect(screen.queryByRole('option', { name: /^Add / })).toBeNull();
+  });
+
+  it('keeps a department that is not in the list as typed, for the clinic only, with its own specialities', async () => {
+    renderRegistration();
+    type(nameField(), 'Anita Sharma');
+    type(mobileField(), MOBILE);
+    await search('Department', 'Ayurveda');
+
+    expect(screen.getByLabelText('Department')).toHaveValue('Ayurveda');
+    // Typing says what Enter will do; Enter accepts it and moves on to the specialities.
+    expect(screen.getByText('Press Enter to add "Ayurveda" as your clinic\'s own department.')).toBeInTheDocument();
+    fireEvent.keyDown(screen.getByLabelText('Department'), { key: 'Enter' });
+    expect(screen.getByText('"Ayurveda" will be added as your clinic\'s own department.')).toBeInTheDocument();
+    expect(screen.queryByText(/Press Enter to add "Ayurveda"/)).toBeNull();
+    await waitFor(() => expect(screen.getByLabelText('Speciality')).toHaveFocus());
+
+    // It has no list of its own, so the specialities are typed. Enter adds one.
+    await search('Speciality', 'Panchakarma');
+    expect(screen.getByText('Press Enter to add "Panchakarma" as your own speciality.')).toBeInTheDocument();
+    fireEvent.keyDown(screen.getByLabelText('Speciality'), { key: 'Enter' });
+    await addTyped('Speciality', 'Kerala  massage');
+    const chips = screen.getByRole('list', { name: 'Chosen specialities' });
+    expect(chips).toHaveTextContent('Panchakarma');
+    expect(chips).toHaveTextContent('Kerala massage');
+    expect(chips).toHaveTextContent('your own');
+    expect(screen.getByLabelText('Speciality')).toHaveValue('');
+
+    // Typing on in the department box keeps what was added under it.
+    await search('Department', 'Ayurveda clinic');
+    expect(screen.getByRole('list', { name: 'Chosen specialities' })).toHaveTextContent('Panchakarma');
+
+    fireEvent.change(screen.getByLabelText('Degree'), { target: { value: 'BAMS' } });
+    fireEvent.change(screen.getByLabelText('Consultation fee'), { target: { value: '300' } });
+    expect(continueButton()).toBeEnabled();
+  });
+
+  it('keeps several specialities as removable chips and does not offer a chosen one again', async () => {
     renderRegistration();
     await fillDetails();
+    await choose('Speciality', 'cosm', 'Cosmetic Dermatology');
 
-    await choose('Department', 'Unlisted');
+    const chips = screen.getByRole('list', { name: 'Chosen specialities' });
+    expect(chips).toHaveTextContent('Dermatologist');
+    expect(chips).toHaveTextContent('Cosmetic Dermatology');
+    expect(chips).not.toHaveTextContent('your own');
+    await search('Speciality', 'derm');
+    expect(screen.queryByRole('option', { name: 'Dermatologist' })).toBeNull();
 
-    expect(screen.getByLabelText('Speciality')).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Dermatologist' }));
+    expect(screen.getByRole('list', { name: 'Chosen specialities' })).not.toHaveTextContent('Dermatologist');
     expect(continueButton()).toBeEnabled();
+  });
+
+  it('uses the standard entry when the typed text is the same name, ignoring capitals', async () => {
+    renderRegistration();
+    await search('Department', 'DERMATOLOGY');
+    expect(screen.getByLabelText('Department')).toHaveValue('Dermatology');
+    expect(screen.queryByText(/clinic's own department/)).toBeNull();
+
+    await addTyped('Speciality', 'dermatologist');
+    const chips = screen.getByRole('list', { name: 'Chosen specialities' });
+    expect(chips).toHaveTextContent('Dermatologist');
+    expect(chips).not.toHaveTextContent('your own');
+  });
+
+  it('offers "Did you mean Cardiology?" for a spelling slip, but keeps a different name as the clinic\'s own', async () => {
+    renderRegistration();
+    await fillDetails();
+    await search('Department', 'Cardiolgy');
+    // A yes / no question, and the person cannot continue until it is answered.
+    expect(screen.getByText('Did you mean "Cardiology"?')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Yes, use it' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'No, keep "Cardiolgy"' })).toBeInTheDocument();
+    expect(screen.queryByText(/will be added as your clinic/)).toBeNull();
+    expect(continueButton()).toBeDisabled();
+    expect(screen.getByText('Choose your department to continue')).toBeInTheDocument();
+
+    // Yes: the listed department is used.
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, use it' }));
+    expect(screen.getByLabelText('Department')).toHaveValue('Cardiology');
+    expect(screen.queryByText(/Did you mean/)).toBeNull();
+
+    // No: a real department that is just close to a listed one is kept as the clinic's own, and the question is not asked again.
+    await search('Department', 'Cardiolgy');
+    fireEvent.click(screen.getByRole('button', { name: 'No, keep "Cardiolgy"' }));
+    expect(screen.getByText('"Cardiolgy" will be added as your clinic\'s own department.')).toBeInTheDocument();
+    expect(screen.queryByText(/Did you mean/)).toBeNull();
+    await addTyped('Speciality', 'Heart care');
+    expect(continueButton()).toBeEnabled();
+    // Editing the text asks again.
+    await search('Department', 'Cardiolgyy');
+    expect(screen.getByText('Did you mean "Cardiology"?')).toBeInTheDocument();
+
+    await search('Department', 'Ayurveda');
+    expect(screen.queryByRole('button', { name: /Did you mean/ })).toBeNull();
+    expect(screen.getByText(`Press Enter to add "Ayurveda" as your clinic's own department.`)).toBeInTheDocument();
+  });
+
+  it('offers the listed speciality for a spelling slip, and adds a different name as the doctor\'s own', async () => {
+    renderRegistration();
+    await choose('Department', 'derm', 'Dermatology');
+    await search('Speciality', 'Cosmetic Dermatolgy');
+    // Enter does not add the misspelling: the question is answered first.
+    fireEvent.keyDown(screen.getByLabelText('Speciality'), { key: 'Enter' });
+    expect(screen.queryByRole('list', { name: 'Chosen specialities' })).toBeNull();
+    expect(screen.getByText('Did you mean "Cosmetic Dermatology"?')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, use it' }));
+    expect(screen.getByRole('list', { name: 'Chosen specialities' })).toHaveTextContent('Cosmetic Dermatology');
+    expect(screen.getByRole('list', { name: 'Chosen specialities' })).not.toHaveTextContent('your own');
+
+    // "No" keeps a close name as the doctor's own.
+    await search('Speciality', 'Dermatologst');
+    fireEvent.click(screen.getByRole('button', { name: 'No, keep "Dermatologst"' }));
+    expect(screen.getByRole('list', { name: 'Chosen specialities' })).toHaveTextContent('Dermatologst');
+    await addTyped('Speciality', 'Hair transplant');
+    expect(screen.queryByText(/Did you mean/)).toBeNull();
+    expect(screen.getByRole('list', { name: 'Chosen specialities' })).toHaveTextContent('Hair transplant');
+    expect(screen.getByRole('list', { name: 'Chosen specialities' })).toHaveTextContent('your own');
+  });
+
+  it('empties the specialities when the department is cleared, and picks again with the keyboard', async () => {
+    renderRegistration();
+    await fillDetails();
+    fireEvent.mouseDown(screen.getByRole('button', { name: 'Clear' }));
+    expect(screen.getByLabelText('Department')).toHaveValue('');
+    expect(screen.queryByText('Dermatologist')).toBeNull();
+
+    const box = screen.getByLabelText('Department');
+    await search('Department', 'derm');
+    fireEvent.keyDown(box, { key: 'ArrowDown' });
+    fireEvent.keyDown(box, { key: 'Enter' });
+    expect(box).toHaveValue('Dermatology');
   });
 
   it('offers to try again when the department list cannot be loaded, without blocking Admin', async () => {

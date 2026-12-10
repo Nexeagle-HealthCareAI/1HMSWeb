@@ -31,7 +31,7 @@ import { StepSecure, SetupDone, getInviteCode } from '@/features/auth/components
 import { signupSendMessage, translateServerMessage } from '@/features/auth/components/onboarding/serverMessages';
 import type { LoginNotice } from '@/features/auth/components/SecureLogin';
 import { useStepHistory, type SignupStep } from '@/features/auth/hooks/useStepHistory';
-import { emptyPractice, getMissingPractice, toPracticePayload, usePracticeOptions } from '@/features/auth/components/onboarding/practice';
+import { getMissingPractice, normalizePractice, toPracticePayload, usePracticeOptions } from '@/features/auth/components/onboarding/practice';
 
 interface RegistrationProps {
   onRegister: (userRole?: string) => void;
@@ -70,7 +70,7 @@ export const Registration: React.FC<RegistrationProps> = ({ onRegister, onSwitch
   // The new first step starts with "I also treat patients" switched on.
   const [userType, setUserType] = useState(draft?.userType || signupDraft?.userType || (newOnboarding ? 'Doctor & Admin' : ''));
   // New Step 1, "Admin + Doctor" only: the doctor's practice details and the lists they are picked from.
-  const [practice, setPractice] = useState(() => signupDraft?.practice ?? emptyPractice());
+  const [practice, setPractice] = useState(() => normalizePractice(signupDraft?.practice));
   const practiceOptions = usePracticeOptions(newOnboarding);
   const treatsPatients = userType !== 'Admin Only';
   const practiceMissing = newOnboarding && treatsPatients ? getMissingPractice(practice, practiceOptions.departments) : null;
