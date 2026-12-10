@@ -166,6 +166,16 @@ export const LinkExistingAbhaWizard: React.FC<Props> = ({ hospitalId, open, onOp
     return true;
   };
 
+  // After an Aadhaar OTP, ABDM answers ABDM-1114 when no ABHA is registered for that Aadhaar
+  // (VRFY_ABHA_403): say so in NHA's words and offer to create one with this Aadhaar.
+  const noAbhaForAadhaar = (message?: string | null): boolean => {
+    if (loginHint !== 'aadhaar' || !message || !/ABDM-1114|No ABHA user registered/i.test(message)) return false;
+    setNotFound({ message: 'No ABHA user registered with this Aadhaar Number.', aadhaar: loginId.replace(/\D/g, '') });
+    setOtp('');
+    setStep('login');
+    return true;
+  };
+
   const handleOpenChange = (v: boolean) => {
     if (!v) reset();
     onOpenChange(v);
@@ -282,11 +292,16 @@ export const LinkExistingAbhaWizard: React.FC<Props> = ({ hospitalId, open, onOp
       const res = loginHint === 'abha-address'
         ? await abdmApi.verifyLoginOtp(hospitalId, txnId, clean, 'abha-address', { loginId: loginId.trim(), otpSystem })
         : await abdmApi.verifyLoginOtp(hospitalId, txnId, clean, otpSystem === 'aadhaar' ? 'aadhaar' : 'mobile');
-      if (!res.success) { fail(res.message); return; }
+      if (!res.success) {
+        if (!noAbhaForAadhaar(res.message)) fail(res.message);
+        return;
+      }
       setProfile(res);
       setStep('confirm');
     } catch (e: any) {
-      fail((e?.response?.data?.Message ?? e?.response?.data?.message) || e?.message);
+      const message = (e?.response?.data?.Message ?? e?.response?.data?.message) || e?.message;
+      if (noAbha(e) || noAbhaForAadhaar(message)) { setStep('login'); return; }
+      fail(message);
     } finally {
       setBusy(false);
     }
@@ -357,7 +372,7 @@ export const LinkExistingAbhaWizard: React.FC<Props> = ({ hospitalId, open, onOp
               <Label>Identify by</Label>
               <RadioGroup
                 value={loginHint}
-                onValueChange={v => { setLoginHint(v as LoginHint); setLoginId(''); if (choosesOtp(v as LoginHint)) setFindMode(false); }}
+                onValueChange={v => { setLoginHint(v as LoginHint); setLoginId(''); setNotFound(null); if (choosesOtp(v as LoginHint)) setFindMode(false); }}
                 className="flex flex-wrap gap-x-4 gap-y-2"
               >
                 <div className="flex items-center gap-2">
