@@ -24,6 +24,8 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useProfileCompletion } from '@/hooks/useProfileCompletion';
 import { DoctorProfile } from '@/features/doctor/components/DoctorProfile';
 import { PersonalAddressFinder } from '@/features/profile/components/PersonalAddressFinder';
+import { ContactChangeDialog } from '@/features/profile/components/ContactChangeDialog';
+import type { ContactChannel } from '@/features/profile/services/userProfileApi';
 import { useUserDetails, useUpdateUserDetails } from '@/hooks/useUserProfileApi';
 import { useAuthApi } from '@/hooks/useApi';
 import { ProfilePictureUploader } from '@/components/shared';
@@ -153,6 +155,9 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
   const roleFromStore = useAuthStore((state) => state.userRole);
   const effectiveRole = roleFromStore || userType;
   const isDoctorUser = effectiveRole === 'Doctor' || effectiveRole === 'AdminDoctor';
+  // Admins and admin-doctors give the current password when changing their mobile number or e-mail; everyone else needs only the code.
+  const isAdminUser = effectiveRole === 'Admin' || effectiveRole === 'AdminDoctor';
+  const [contactChange, setContactChange] = useState<ContactChannel | null>(null);
   const employeeIdFromStore = useAuthStore((state) => state.employeeId);
   const userId = useAuthStore((state) => state.userId);
   const { uploadProfilePicture, removeProfilePicture } = useMediaUploadApi;
@@ -1165,15 +1170,19 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                                   <Label htmlFor="email">
                                     {t('profilePage.personal.basic.email.label')} <span className="text-red-500" aria-hidden="true">*</span>
                                   </Label>
-                                  <Input
-                                    id="email"
-                                    type="email"
-                                    value={profileData.personal.email}
-                                    onChange={(e) => handleInputChange('personal', 'email', e.target.value)}
-                                    onBlur={() => validateBasicField('email')}
-                                    disabled={!isEditing}
-                                    className="mt-1"
-                                  />
+                                  <div className="mt-1 flex gap-2">
+                                    <Input
+                                      id="email"
+                                      type="email"
+                                      value={profileData.personal.email}
+                                      readOnly
+                                      disabled
+                                      className="flex-1"
+                                    />
+                                    <Button type="button" variant="outline" onClick={() => setContactChange('email')}>
+                                      {t('profilePage.contactChange.change', 'Change')}
+                                    </Button>
+                                  </div>
                                   {basicErrors.email && (
                                     <p className="text-xs text-amber-600 mt-1">{basicErrors.email}</p>
                                   )}
@@ -1182,17 +1191,21 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                                   <Label htmlFor="phone">
                                     {t('profilePage.personal.basic.phone.label')} <span className="text-red-500" aria-hidden="true">*</span>
                                   </Label>
-                                  <Input
-                                    id="phone"
-                                    type="tel"
-                                    inputMode="numeric"
-                                    pattern="[0-9]*"
-                                    value={profileData.personal.phone}
-                                    onChange={(e) => handleInputChange('personal', 'phone', e.target.value)}
-                                    onBlur={() => validateBasicField('phone')}
-                                    disabled={!isEditing}
-                                    className="mt-1"
-                                  />
+                                  <div className="mt-1 flex gap-2">
+                                    <Input
+                                      id="phone"
+                                      type="tel"
+                                      inputMode="numeric"
+                                      pattern="[0-9]*"
+                                      value={profileData.personal.phone}
+                                      readOnly
+                                      disabled
+                                      className="flex-1"
+                                    />
+                                    <Button type="button" variant="outline" onClick={() => setContactChange('mobile')}>
+                                      {t('profilePage.contactChange.change', 'Change')}
+                                    </Button>
+                                  </div>
                                   {basicErrors.phone && (
                                     <p className="text-xs text-amber-600 mt-1">{basicErrors.phone}</p>
                                   )}
@@ -1543,6 +1556,24 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {contactChange && (
+        <ContactChangeDialog
+          open
+          onOpenChange={(open) => { if (!open) setContactChange(null); }}
+          channel={contactChange}
+          currentValue={contactChange === 'mobile' ? profileData.personal.phone : profileData.personal.email}
+          isAdmin={isAdminUser}
+          onChanged={() => {
+            queryClient.invalidateQueries({ queryKey: ['user', 'details', userId] });
+            toast({
+              title: contactChange === 'mobile'
+                ? t('profilePage.contactChange.mobileDone', 'Mobile number updated')
+                : t('profilePage.contactChange.emailDone', 'E-mail updated'),
+            });
+          }}
+        />
+      )}
     </div>
     </>
   );

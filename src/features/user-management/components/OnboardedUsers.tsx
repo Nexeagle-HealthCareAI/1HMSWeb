@@ -1,5 +1,6 @@
 // ...validation helpers removed...
 import React, { useState } from 'react';
+import { canEditMember } from '@/features/user-management/utils/memberEditRules';
 import { useTranslation } from 'react-i18next';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -33,12 +34,18 @@ import { ShareLoginDialog, ShareLoginTarget } from './ShareLoginDialog';
 import { QuickAddUserForm } from './QuickAddUserForm';
 import { cn } from '@/lib/utils';
 
+const ADMIN_ROLE_NAMES = ['admin', 'admindoctor'];
+/** True for an administrator or admin-doctor, the two roles the server will not let another admin edit. */
+export const isAdminMember = (u: { roles?: { roleName?: string }[] }) =>
+  (u.roles ?? []).some((r) => ADMIN_ROLE_NAMES.includes((r.roleName ?? '').trim().toLowerCase()));
+
 export const OnboardedUsers: React.FC = () => {
   const { t } = useTranslation();
   const { getAllUsers, deactivateUser, reactivateUser } = useUserManagementApi();
   const authStore = useAuthStore.getState();
   const hospitalId = authStore.getHospitalId();
   const currentUserId = authStore.getUserId();
+
 
   const { data: allUsersResponse, isLoading, error } = getAllUsers(hospitalId || '');
   const users = allUsersResponse?.users || [];
@@ -412,7 +419,11 @@ export const OnboardedUsers: React.FC = () => {
                               <Eye className="mr-2 h-4 w-4" />
                               <span>{t('userManagement.onboardedUsers.actions.viewTooltip')}</span>
                             </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => { setEditUser(user); setIsEditDialogOpen(true); }}>
+                            <DropdownMenuItem
+                              disabled={!canEditMember(user, currentUserId)}
+                              title={canEditMember(user, currentUserId) ? undefined : t('userManagement.onboardedUsers.actions.editAdminBlocked', 'Administrators edit their own details')}
+                              onClick={() => { setEditUser(user); setIsEditDialogOpen(true); }}
+                            >
                               <Pencil className="mr-2 h-4 w-4" />
                               <span>Edit User</span>
                             </DropdownMenuItem>

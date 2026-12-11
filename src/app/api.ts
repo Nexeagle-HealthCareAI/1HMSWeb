@@ -97,6 +97,9 @@ export const API_ENDPOINTS = {
     PERMISSIONS: 'user/permissions',
     GET_DETAILS: (userId: string) => `user/get-user-details?userId=${userId}`,
     UPDATE_DETAILS: 'user/update-user-details',
+    // Changing your own mobile number or e-mail: the new value is saved only after the code sent to it is entered.
+    CONTACT_CHANGE_REQUEST: 'user/contact-change/request',
+    CONTACT_CHANGE_CONFIRM: 'user/contact-change/confirm',
     UPLOAD_PROFILE_PICTURE: 'user/profile-picture/upload',
     GET_PROFILE_PICTURE: (userId: string) => `user/profile-picture/${userId}`,
     REMOVE_PROFILE_PICTURE: 'user/profile-picture/remove',
