@@ -23,6 +23,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 
 import { useProfileCompletion } from '@/hooks/useProfileCompletion';
 import { DoctorProfile } from '@/features/doctor/components/DoctorProfile';
+import { PersonalAddressFinder } from '@/features/profile/components/PersonalAddressFinder';
 import { useUserDetails, useUpdateUserDetails } from '@/hooks/useUserProfileApi';
 import { useAuthApi } from '@/hooks/useApi';
 import { ProfilePictureUploader } from '@/components/shared';
@@ -1264,6 +1265,13 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                                 {t('profilePage.personal.address.title')}
                               </h4>
                               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                {isEditing && (
+                                  <PersonalAddressFinder
+                                    onFill={(patch) => {
+                                      (Object.entries(patch) as [string, string][]).forEach(([field, value]) => handleInputChange('personal', field, value));
+                                    }}
+                                  />
+                                )}
                                 <div>
                                   <Label htmlFor="address1">
                                     {t('profilePage.personal.address.address1.label')} <span className="text-red-500" aria-hidden="true">*</span>

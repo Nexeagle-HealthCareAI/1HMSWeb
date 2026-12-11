@@ -3037,6 +3037,18 @@
       },
       "address": {
         "title": "Address & Contact",
+        "finder": {
+          "useLocation": "Use my current location",
+          "findOnMap": "Find on map",
+          "hideMap": "Hide map",
+          "searchPlaceholder": "Search your address...",
+          "filling": "Filling the address from the pin...",
+          "filled": "Filled from the map. Please check the details.",
+          "line2Hint": "Add your flat or floor in Address Line 2.",
+          "blocked": "Please allow location in your browser, or search by typing.",
+          "unavailable": "Your device cannot share its location. Search by typing instead.",
+          "notFound": "We could not read an address for that spot. Move the pin or type it in."
+        },
         "address1": {
           "label": "Address Line 1"
         },
