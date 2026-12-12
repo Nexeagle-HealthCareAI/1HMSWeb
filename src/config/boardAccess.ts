@@ -16,6 +16,7 @@ import {
   ClipboardList,
   Megaphone,
   BookOpen,
+  FileCheck2,
 } from 'lucide-react';
 
 /**
@@ -63,6 +64,10 @@ export interface BoardAccessRule {
 export const BOARD_ACCESS: BoardAccessRule[] = [
   { id: 'admin', path: '/admin', permissionKeys: ['admin_panel'], navLabel: 'Admin Panel', navIcon: Shield, showInSidebar: true },
   { id: 'configuration', path: '/configuration', permissionKeys: ['admin_panel'] },
+  // NHCX claims. Until the claims list exists (phase 4), the rail entry opens the claims settings. Administrators edit;
+  // the billing desk sees them read-only (the API enforces admin_panel on every change).
+  { id: 'claims-settings', path: '/claims/settings', permissionKeys: ['admin_panel', 'billing'], navLabel: 'Claims', navIcon: FileCheck2, showInSidebar: true },
+  { id: 'claims-settings-payers', path: '/claims/settings/payers', permissionKeys: ['admin_panel', 'billing'] },
   { id: 'settings', path: '/settings', permissionKeys: ['admin_panel'], showInMobileNav: true },
   { id: 'subscription', path: '/subscription', permissionKeys: ['admin_panel'], navLabel: 'Subscription', navIcon: Crown, showInSidebar: true },
   { id: 'chain', path: '/chain', permissionKeys: ['admin_panel'] },
