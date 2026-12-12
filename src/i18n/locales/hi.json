@@ -21,8 +21,8 @@
     "approveAndSave": "मंज़ूर करें और सेव करें",
     "saveWithReason": "इस कारण के साथ सेव करें",
     "mobileTitle": "मोबाइल नंबर बदलें?",
-    "mobileMessage": "मरीज़ का ऐप एक्सेस और संदेश नए नंबर पर चले जाएंगे।",
-    "mobileConfirm": "नंबर बदलें"
+    "mobileMessage": "अभी: {{old}}। नया: {{new}}। संदेश और मरीज़ ऐप में साइन-इन अब से नए नंबर पर होंगे।",
+    "mobileConfirm": "हाँ, नंबर बदलें"
   },
   "hospitalBranding": {
     "title": "अस्पताल जानकारी",

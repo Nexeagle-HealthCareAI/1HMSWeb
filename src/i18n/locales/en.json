@@ -21,8 +21,8 @@
     "approveAndSave": "Approve and save",
     "saveWithReason": "Save with this reason",
     "mobileTitle": "Change the mobile number?",
-    "mobileMessage": "The patient's app access and messages will move to the new number.",
-    "mobileConfirm": "Change number"
+    "mobileMessage": "Now: {{old}}. New: {{new}}. Messages and patient app sign-in will use the new number from now on.",
+    "mobileConfirm": "Yes, change number"
   },
   "hospitalBranding": {
     "title": "Hospital Branding",

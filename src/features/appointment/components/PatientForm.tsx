@@ -1710,13 +1710,17 @@ export const PatientForm: React.FC<PatientFormProps> = ({
           <DialogHeader>
             <DialogTitle>{t('patientChange.mobileTitle', { defaultValue: 'Change the mobile number?' })}</DialogTitle>
             <DialogDescription>
-              {t('patientChange.mobileMessage', { defaultValue: "The patient's app access and messages will move to the new number." })}
+              {t('patientChange.mobileMessage', {
+                old: formatPhoneNumber(editAppointment?.patientMobile || ''),
+                new: formatPhoneNumber(formData.phone),
+                defaultValue: 'Now: {{old}}. New: {{new}}. Messages and patient app sign-in will use the new number from now on.',
+              })}
             </DialogDescription>
           </DialogHeader>
           <div className="flex justify-end gap-2">
             <Button variant="outline" onClick={() => setShowMobileConfirm(false)}>{t('patientChange.cancel', { defaultValue: 'Cancel' })}</Button>
             <Button onClick={() => { mobileConfirmedRef.current = true; setShowMobileConfirm(false); void handleSubmit({ preventDefault() {} } as React.FormEvent); }}>
-              {t('patientChange.mobileConfirm', { defaultValue: 'Change number' })}
+              {t('patientChange.mobileConfirm', { defaultValue: 'Yes, change number' })}
             </Button>
           </div>
         </DialogContent>
