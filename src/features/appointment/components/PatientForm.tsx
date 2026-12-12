@@ -4,6 +4,8 @@ import { PatientMoreDetails } from './PatientMoreDetails';
 import { useTranslation } from 'react-i18next';
 import { User, Phone, Calendar, Clock, MapPin, DollarSign, CreditCard, Search, Loader2, X, CheckCircle2, AlertTriangle, Pencil, ArrowLeft, Lock } from 'lucide-react';
 import { AbhaStrip, type AbhaVerified } from '@/features/abdm/components/AbhaStrip';
+import { PatientChangeDialog, patientChangeFromError, type PatientChangeConflict } from './PatientChangeDialog';
+import { abhaLooksLikePatient } from '../utils/abhaMatch';
 import { usePendingAbhaScan } from '@/features/abdm/store/pendingScan';
 import { abdmApi } from '@/features/abdm/services/abdmApi';
 import { abhaPrefill, lockedByAbha, type AbhaProfileLike, type AbhaSource } from '@/features/abdm/utils/abhaPrefill';
@@ -247,6 +249,15 @@ export const PatientForm: React.FC<PatientFormProps> = ({
 
   const handleAbhaVerified = (profile: AbhaProfileLike, source: AbhaSource) => {
     if (!profile.abhaNumber) return;
+    // Edit: an ABHA may be linked to this visit's own patient only, never to someone else.
+    if (editAppointment && !abhaLooksLikePatient(profile, { name: formData.name, gender: formData.gender })) {
+      toast({
+        title: t('patientChange.abhaOtherTitle', { defaultValue: 'This ABHA belongs to someone else' }),
+        description: t('patientChange.abhaOtherDesc', { defaultValue: 'Its name or gender does not match this patient. If this is the wrong patient, cancel the visit and book it again for the right person.' }),
+        variant: 'destructive',
+      });
+      return;
+    }
     const fill = abhaPrefill(profile);
     // An existing patient keeps the details on their record; only the ABHA number is attached.
     const fresh = !formData.patientId;
@@ -307,6 +318,10 @@ export const PatientForm: React.FC<PatientFormProps> = ({
   // (cancelled already excluded by the server). If one falls on the selected appointment date,
   // it's a duplicate booking — we warn but still allow staff to proceed.
   const [showDupConfirm, setShowDupConfirm] = useState(false);
+  // Edit: the server asked for a reason, an admin's approval, or refused because the ABHA holds the details.
+  const [patientChange, setPatientChange] = useState<PatientChangeConflict | null>(null);
+  const [showMobileConfirm, setShowMobileConfirm] = useState(false);
+  const mobileConfirmedRef = useRef(false);
   const localDayKey = (iso: string) => {
     const d = new Date(iso);
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -637,6 +652,12 @@ export const PatientForm: React.FC<PatientFormProps> = ({
     if (!validateForm()) {
       return;
     }
+    // Edit: a new mobile number moves the patient's app access and messages, so say so once before saving.
+    if (editAppointment && !mobileConfirmedRef.current
+        && formatPhoneNumber(formData.phone) !== formatPhoneNumber(editAppointment.patientMobile || '')) {
+      setShowMobileConfirm(true);
+      return;
+    }
     // Warn (but don't block) when this patient already has a non-cancelled appointment
     // with this doctor on the same day.
     if (sameDayDuplicate) {
@@ -646,7 +667,7 @@ export const PatientForm: React.FC<PatientFormProps> = ({
     await performBooking();
   };
 
-  const performBooking = async () => {
+  const performBooking = async (change?: { reason: string; idSeen: boolean }) => {
     if (isSubscriptionReadOnly) {
       blockAction(editAppointment ? 'Editing appointments' : 'Booking appointments');
       return;
@@ -728,6 +749,7 @@ export const PatientForm: React.FC<PatientFormProps> = ({
         userId: getUserId() || '',
         referredByReferrerId,
         ...(editAppointment ? { appointmentId: editAppointment.appointmentId } : {}),
+        ...(editAppointment && change ? { patientChangeReason: change.reason, patientChangeIdentityDocumentSeen: change.idSeen } : {}),
       };
 
       // Call the API using the hook
@@ -800,6 +822,11 @@ export const PatientForm: React.FC<PatientFormProps> = ({
         referrerType: finalReferrerType,
       });
     } catch (error) {
+      const conflict = editAppointment ? patientChangeFromError(error) : null;
+      if (conflict) {
+        setPatientChange(conflict);
+        return;
+      }
       console.error('Failed to register appointment:', error);
       // The error is already handled by the hook, but we can show it here if needed
       if (bookingError) {
@@ -912,6 +939,7 @@ export const PatientForm: React.FC<PatientFormProps> = ({
       onVerified={handleAbhaVerified}
       onClear={() => { setAbhaVerified(null); setFormData(prev => ({ ...prev, abhaId: '' })); }}
       search={patientSearch}
+      title={editAppointment ? t('patientForm.abhaStrip.titleEdit', { defaultValue: 'Patient & ABHA (Health ID)' }) : undefined}
     />
   );
 
@@ -1668,6 +1696,35 @@ export const PatientForm: React.FC<PatientFormProps> = ({
           </Button>
         </div>
       </DialogContent>
+
+      {/* Edit: a correction to the patient that needs a reason, an admin's approval, or is locked by the ABHA */}
+      <PatientChangeDialog
+        conflict={patientChange}
+        onCancel={() => setPatientChange(null)}
+        onConfirm={(reason, idSeen) => { setPatientChange(null); void performBooking({ reason, idSeen }); }}
+      />
+
+      {/* Edit: the mobile number is changing */}
+      <Dialog open={showMobileConfirm} onOpenChange={setShowMobileConfirm}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>{t('patientChange.mobileTitle', { defaultValue: 'Change the mobile number?' })}</DialogTitle>
+            <DialogDescription>
+              {t('patientChange.mobileMessage', {
+                old: formatPhoneNumber(editAppointment?.patientMobile || ''),
+                new: formatPhoneNumber(formData.phone),
+                defaultValue: 'Now: {{old}}. New: {{new}}. Messages and patient app sign-in will use the new number from now on.',
+              })}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={() => setShowMobileConfirm(false)}>{t('patientChange.cancel', { defaultValue: 'Cancel' })}</Button>
+            <Button onClick={() => { mobileConfirmedRef.current = true; setShowMobileConfirm(false); void handleSubmit({ preventDefault() {} } as React.FormEvent); }}>
+              {t('patientChange.mobileConfirm', { defaultValue: 'Yes, change number' })}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {/* Same-day duplicate appointment warning (warn, but allow) */}
       {/* We use a separate Dialog here so it overlays above the Sheet safely */}
