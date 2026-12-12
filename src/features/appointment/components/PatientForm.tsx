@@ -654,7 +654,7 @@ export const PatientForm: React.FC<PatientFormProps> = ({
     setIsSubmitting(true);
     try {
       // Generate patient ID automatically before sending request
-      const generatedPatientId = formData.patientId || generatePatientId();
+      const generatedPatientId = editAppointment?.patientId || formData.patientId || generatePatientId();
 
       // Resolve the referrer: inline-create a new one if the user typed one, else use the picked id.
       let referredByReferrerId = formData.referrerId || undefined;
@@ -814,7 +814,14 @@ export const PatientForm: React.FC<PatientFormProps> = ({
   // Existing-patient search. It sits on the left of the Patient Search & ABHA strip on every booking screen.
   const patientSearch = (
     <div className="relative" ref={searchContainerRef}>
-      {formData.patientId ? (
+      {editAppointment ? (
+        // Edit corrects this visit's patient. Another patient cannot be picked here.
+        <div className="flex items-center gap-1.5 min-w-0 h-10 px-3 rounded-xl border border-emerald-300 bg-emerald-50/90 dark:bg-emerald-950/30 dark:border-emerald-700 shadow-sm text-emerald-800 dark:text-emerald-300">
+          <CheckCircle2 className="h-4 w-4 shrink-0" />
+          <span className="font-semibold text-sm truncate">{formData.name}</span>
+          <span className="text-xs font-mono shrink-0">{editAppointment.patientId}</span>
+        </div>
+      ) : formData.patientId ? (
         <div className="flex items-center justify-between gap-2 h-10 px-3 rounded-xl border border-emerald-300 bg-emerald-50/90 dark:bg-emerald-950/30 dark:border-emerald-700 shadow-sm">
           <div className="flex items-center gap-1.5 min-w-0 text-emerald-800 dark:text-emerald-300">
             <CheckCircle2 className="h-4 w-4 shrink-0" />
@@ -1068,13 +1075,14 @@ export const PatientForm: React.FC<PatientFormProps> = ({
                           onChange={(e) => {
                             if (abhaLock.name) return;
                             const val = e.target.value;
-                            setFormData(prev => ({ ...prev, name: val, patientId: '' }));
+                            // A new booking drops the picked patient when the name is retyped; Edit never does.
+                            setFormData(prev => ({ ...prev, name: val, patientId: editAppointment ? prev.patientId : '' }));
                           }}
                           placeholder={t('patientForm.personal.namePlaceholder')}
                           autoComplete="off"
                           className={`h-10 text-sm md:text-base mt-1.5 ${reqClass(formData.name, !!errors.name)} ${formData.patientId ? 'pr-10' : ''} ${abhaLock.name ? 'bg-muted cursor-not-allowed' : ''}`}
                         />
-                        {formData.patientId && (
+                        {formData.patientId && !editAppointment && (
                           <button
                             type="button"
                             onClick={() => {
