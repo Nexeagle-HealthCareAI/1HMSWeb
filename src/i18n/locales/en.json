@@ -1,4 +1,29 @@
 {
+  "patientChange": {
+    "abhaOtherTitle": "This ABHA belongs to someone else",
+    "abhaOtherDesc": "Its name or gender does not match this patient. If this is the wrong patient, cancel the visit and book it again for the right person.",
+    "abhaLockedTitle": "Details come from the ABHA",
+    "needsAdminTitle": "This needs an admin",
+    "approveTitle": "Approve this change",
+    "reasonTitle": "Why is this being changed?",
+    "patient": "Patient",
+    "visits_one": "{{count}} visit on record",
+    "visits_other": "{{count}} visits on record",
+    "now": "Now",
+    "change": "Changing to",
+    "name": "Name",
+    "age": "Age",
+    "gender": "Gender",
+    "reasonLabel": "Reason (kept in the change log)",
+    "idSeen": "I have seen an identity document for this patient",
+    "close": "Close",
+    "cancel": "Cancel",
+    "approveAndSave": "Approve and save",
+    "saveWithReason": "Save with this reason",
+    "mobileTitle": "Change the mobile number?",
+    "mobileMessage": "The patient's app access and messages will move to the new number.",
+    "mobileConfirm": "Change number"
+  },
   "hospitalBranding": {
     "title": "Hospital Branding",
     "subtitle": "Add your hospital details",
@@ -2523,6 +2548,7 @@
       }
     },
     "abhaStrip": {
+      "titleEdit": "Patient & ABHA (Health ID)",
       "title": "Patient Search & ABHA (Health ID)",
       "scan": "Scan ABHA QR",
       "verify": "Verify ABHA",

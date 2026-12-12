@@ -27,13 +27,15 @@ interface Props {
   // When given, the strip becomes one "Patient Search & ABHA" block: this node on the left, the ABHA
   // actions or the ABHA status on the right. Without it the strip is the older ABHA-only banner.
   search?: React.ReactNode;
+  // Overrides the block's heading (Edit calls it "Patient & ABHA" because no other patient can be picked there).
+  title?: string;
 }
 
 /**
  * The ABHA strip at the top of the Book-an-appointment patient form. Three ways in:
  * pick a patient who scanned the counter QR, verify an existing ABHA by OTP, or create one.
  */
-export const AbhaStrip: React.FC<Props> = ({ hospitalId, abhaId, verified, onVerified, onClear, search }) => {
+export const AbhaStrip: React.FC<Props> = ({ hospitalId, abhaId, verified, onVerified, onClear, search, title }) => {
   const { t } = useTranslation();
   const [scans, setScans] = useState<AbdmProfileShareItem[]>([]);
   const [loadingScans, setLoadingScans] = useState(false);
@@ -154,7 +156,7 @@ export const AbhaStrip: React.FC<Props> = ({ hospitalId, abhaId, verified, onVer
         aria-label="Patient search and ABHA"
         className="rounded-2xl border border-brand-200 dark:border-brand-800 bg-brand-50 dark:bg-brand-950/20 px-4 py-3 space-y-2"
       >
-        <p className="text-sm font-bold text-brand-900 dark:text-brand-300">{t('patientForm.abhaStrip.title', { defaultValue: 'Patient Search & ABHA (Health ID)' })}</p>
+        <p className="text-sm font-bold text-brand-900 dark:text-brand-300">{title ?? t('patientForm.abhaStrip.title', { defaultValue: 'Patient Search & ABHA (Health ID)' })}</p>
         <div className="flex flex-col xl:flex-row xl:items-center gap-3">
           {/* Side by side from 1280 px: the search takes what is left (never less than the full placeholder needs), the actions keep their natural width. */}
           <div className="min-w-0 xl:flex-1 xl:min-w-[430px]">{search}</div>

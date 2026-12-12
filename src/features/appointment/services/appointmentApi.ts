@@ -183,6 +183,9 @@ export interface PatientVitalsResponse {
 }
 
 export interface RegisterAppointmentRequest {
+  // Edit only: the reason for a major correction to the patient, or an admin's approval (see the API's PatientDetailChangeGuard).
+  patientChangeReason?: string;
+  patientChangeIdentityDocumentSeen?: boolean;
   patient: {
     fullName: string;
     mobile: string;
