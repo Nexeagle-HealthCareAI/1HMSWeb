@@ -749,7 +749,7 @@ export const PatientForm: React.FC<PatientFormProps> = ({
         userId: getUserId() || '',
         referredByReferrerId,
         ...(editAppointment ? { appointmentId: editAppointment.appointmentId } : {}),
-        ...(editAppointment && change ? { patientChangeReason: change.reason, patientChangeIdentityDocumentSeen: change.idSeen } : {}),
+        ...(change ? { patientChangeReason: change.reason, patientChangeIdentityDocumentSeen: change.idSeen } : {}),
       };
 
       // Call the API using the hook
@@ -822,7 +822,8 @@ export const PatientForm: React.FC<PatientFormProps> = ({
         referrerType: finalReferrerType,
       });
     } catch (error) {
-      const conflict = editAppointment ? patientChangeFromError(error) : null;
+      // Edit, or a booking for a patient picked from the list: the server may ask for a reason or an admin's approval.
+      const conflict = patientChangeFromError(error);
       if (conflict) {
         setPatientChange(conflict);
         return;
