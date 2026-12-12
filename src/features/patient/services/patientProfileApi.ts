@@ -1,6 +1,16 @@
 import { apiClient } from '@/services/axiosClient';
 import { API_ENDPOINTS } from '@/app/api';
 
+// The server sends the age with its unit (Y, M or D). The form works in whole years: a baby of 6 months shows as 0.
+export const ageInYears = (p: { ageYears?: number | null; age?: number | null; ageUnit?: string | null }): number => {
+  if (p.ageYears != null) return p.ageYears;
+  if (p.age == null) return 0;
+  const unit = (p.ageUnit || 'Y').toUpperCase();
+  if (unit.startsWith('M')) return Math.floor(p.age / 12);
+  if (unit.startsWith('D')) return 0;
+  return p.age;
+};
+
 // Patient Profile Types
 export interface PatientProfileData {
   registrationId: string;
@@ -9,6 +19,9 @@ export interface PatientProfileData {
   fullName: string;
   mobile: string;
   ageYears: number;
+  // As saved on the patient: the server sends the age and its unit (Y, M or D). ageYears is worked out from them.
+  age?: number | null;
+  ageUnit?: string | null;
   sex: string;
   addressLine1: string;
   city: string;
@@ -38,6 +51,9 @@ export interface UpdatePatientProfileData {
   fullName: string;
   mobile: string;
   ageYears: number;
+  // Sent only when the age was changed in the form (the server reads age and ageUnit, not ageYears).
+  age?: number;
+  ageUnit?: string;
   sex: string;
   addressLine1: string;
   city: string;
@@ -56,6 +72,9 @@ export interface UpdatePatientProfileData {
   alternateMobile?: string;
   guardianName?: string;
   guardianRelation?: string;
+  // Set when the server asked for a reason (or an admin's approval) for a correction to name, age or gender.
+  patientChangeReason?: string;
+  patientChangeIdentityDocumentSeen?: boolean;
 }
 
 export interface UpdatePatientProfileResponse {
@@ -70,7 +89,8 @@ export const patientProfileApi = {
    */
   getPatientProfile: async (hospitalId: string, patientId: string): Promise<PatientProfileData> => {
     const endpoint = API_ENDPOINTS.PATIENTS.GET_PROFILE_DETAILS(hospitalId, patientId);
-    return apiClient.get<PatientProfileData>(endpoint);
+    const data = await apiClient.get<PatientProfileData>(endpoint);
+    return { ...data, ageYears: ageInYears(data) };
   },
 
   /**
@@ -82,7 +102,9 @@ export const patientProfileApi = {
     data: UpdatePatientProfileData
   ): Promise<UpdatePatientProfileResponse> => {
     const endpoint = API_ENDPOINTS.PATIENTS.UPDATE_PROFILE_DETAILS(hospitalId, patientId);
-    return apiClient.put<UpdatePatientProfileResponse>(endpoint, data);
+    // The server reads age and ageUnit. ageYears is only for the form, so it is not sent.
+    const { ageYears: _ageYears, ...body } = data;
+    return apiClient.put<UpdatePatientProfileResponse>(endpoint, body);
   },
 
   /**

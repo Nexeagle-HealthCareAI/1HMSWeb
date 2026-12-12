@@ -252,8 +252,8 @@ export const PatientForm: React.FC<PatientFormProps> = ({
     // Edit: an ABHA may be linked to this visit's own patient only, never to someone else.
     if (editAppointment && !abhaLooksLikePatient(profile, { name: formData.name, gender: formData.gender })) {
       toast({
-        title: t('patientChange.abhaOtherTitle', { defaultValue: 'This ABHA belongs to someone else' }),
-        description: t('patientChange.abhaOtherDesc', { defaultValue: 'Its name or gender does not match this patient. If this is the wrong patient, cancel the visit and book it again for the right person.' }),
+        title: t('patientChange.abhaOtherTitle', { defaultValue: 'This ABHA does not match this patient' }),
+        description: t('patientChange.abhaOtherDesc', { defaultValue: 'Its name or gender does not match this patient. If this is the wrong patient, please cancel the visit and book it again for the right person.' }),
         variant: 'destructive',
       });
       return;
@@ -1713,7 +1713,7 @@ export const PatientForm: React.FC<PatientFormProps> = ({
               {t('patientChange.mobileMessage', {
                 old: formatPhoneNumber(editAppointment?.patientMobile || ''),
                 new: formatPhoneNumber(formData.phone),
-                defaultValue: 'Now: {{old}}. New: {{new}}. Messages and patient app sign-in will use the new number from now on.',
+                defaultValue: 'Now: {{old}}. New: {{new}}. Messages and patient app sign-in will use the new number from now on. Please check that it is right.',
               })}
             </DialogDescription>
           </DialogHeader>

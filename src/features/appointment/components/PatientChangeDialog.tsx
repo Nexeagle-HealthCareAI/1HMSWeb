@@ -51,11 +51,11 @@ export const PatientChangeDialog: React.FC<Props> = ({ conflict, onCancel, onCon
   const fields = conflict.majorFields ?? [];
   const title = blocked
     ? (conflict.code === 'ABHA_LOCKED'
-        ? t('patientChange.abhaLockedTitle', { defaultValue: 'Details come from the ABHA' })
-        : t('patientChange.needsAdminTitle', { defaultValue: 'This needs an admin' }))
+        ? t('patientChange.abhaLockedTitle', { defaultValue: 'These details come from the ABHA' })
+        : t('patientChange.needsAdminTitle', { defaultValue: "An admin's approval is needed" }))
     : needsId
-      ? t('patientChange.approveTitle', { defaultValue: 'Approve this change' })
-      : t('patientChange.reasonTitle', { defaultValue: 'Why is this being changed?' });
+      ? t('patientChange.approveTitle', { defaultValue: 'Please approve this change' })
+      : t('patientChange.reasonTitle', { defaultValue: 'Please tell us why this is being changed' });
   const canSave = reason.trim().length >= 5 && (!needsId || idSeen);
 
   return (
@@ -84,7 +84,7 @@ export const PatientChangeDialog: React.FC<Props> = ({ conflict, onCancel, onCon
         {needsReason && (
           <div className="space-y-2">
             <label className="text-sm font-medium" htmlFor="patient-change-reason">
-              {t('patientChange.reasonLabel', { defaultValue: 'Reason (kept in the change log)' })}
+              {t('patientChange.reasonLabel', { defaultValue: 'Please give a reason (it is kept in the change log)' })}
             </label>
             <Textarea id="patient-change-reason" value={reason} onChange={(e) => setReason(e.target.value)} rows={3} maxLength={500} />
           </div>

@@ -1,10 +1,14 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { patientProfileApi, PatientProfileData, UpdatePatientProfileData } from '../services/patientProfileApi';
 import { useToast } from '@/hooks/use-toast';
+import { patientChangeFromError, type PatientChangeConflict } from '@/features/appointment/components/PatientChangeDialog';
 
 export const usePatientProfile = (hospitalId: string, patientId: string) => {
   const [isEditing, setIsEditing] = useState(false);
+  // The server asked for a reason or an admin's approval for a correction to name, age or gender.
+  const [patientChange, setPatientChange] = useState<PatientChangeConflict | null>(null);
+  const lastSaveRef = useRef<UpdatePatientProfileData | null>(null);
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
@@ -40,6 +44,11 @@ export const usePatientProfile = (hospitalId: string, patientId: string) => {
       setIsEditing(false);
     },
     onError: (error: any) => {
+      const conflict = patientChangeFromError(error);
+      if (conflict) {
+        setPatientChange(conflict);
+        return;
+      }
       toast({
         title: "Error",
         description: error.response?.data?.message || "Failed to update patient profile",
@@ -57,8 +66,18 @@ export const usePatientProfile = (hospitalId: string, patientId: string) => {
   };
 
   const handleSave = (data: UpdatePatientProfileData) => {
+    lastSaveRef.current = data;
     updateMutation.mutate(data);
   };
+
+  const confirmPatientChange = (reason: string, identityDocumentSeen: boolean) => {
+    setPatientChange(null);
+    if (lastSaveRef.current) {
+      updateMutation.mutate({ ...lastSaveRef.current, patientChangeReason: reason, patientChangeIdentityDocumentSeen: identityDocumentSeen });
+    }
+  };
+
+  const dismissPatientChange = () => setPatientChange(null);
 
   return {
     patientProfile,
@@ -69,6 +88,9 @@ export const usePatientProfile = (hospitalId: string, patientId: string) => {
     handleEdit,
     handleCancel,
     handleSave,
+    patientChange,
+    confirmPatientChange,
+    dismissPatientChange,
     refetch,
   };
 };
