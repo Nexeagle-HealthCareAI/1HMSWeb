@@ -151,9 +151,12 @@ export const PatientProfileModal: React.FC<PatientProfileModalProps> = ({
     if (isSubscriptionReadOnly) { blockAction('Editing patient profiles'); return; }
     // Combine Full Name and Reference Name
     const combinedName = referenceName ? `${formData.fullName} - ${referenceName}` : formData.fullName;
+    // The age is sent only when it was changed here, so saving other details never rewrites a baby's age in months as 0 years.
+    const ageChanged = !!patientProfile && formData.ageYears !== patientProfile.ageYears;
     handleSave({
       ...formData,
-      fullName: combinedName
+      fullName: combinedName,
+      ...(ageChanged ? { age: formData.ageYears, ageUnit: 'Y' } : {}),
     });
   };
 
