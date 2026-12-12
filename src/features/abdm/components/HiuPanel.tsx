@@ -11,7 +11,7 @@ import { FileDown, FileText, Loader2, RefreshCw, Search, Send } from 'lucide-rea
 import { useToast } from '@/hooks/use-toast';
 import {
   ABDM_PURPOSES, ABDM_RECORD_TYPES, abdmHiuApi, abdmHiuStatusText, defaultAskDates,
-  type AbdmHiuConsent, type AbdmHiuConsentStatus, type AbdmReceivedRecord, type AbdmReceivedRecordSummary,
+  type AbdmHiuConsent, type AbdmHiuConsentStatus, type AbdmHiuPatient, type AbdmReceivedRecord, type AbdmReceivedRecordSummary,
 } from '../services/abdmHiuApi';
 import { openAttachment, summariseFhirBundle } from '../utils/fhirSummary';
 import { abdmUtc } from '../services/abdmApi';
@@ -52,6 +52,7 @@ export const HiuPanel: React.FC<Props> = ({ hospitalId }) => {
   const [patientDraft, setPatientDraft] = useState('');
   const [patientId, setPatientId] = useState('');
   const [consents, setConsents] = useState<AbdmHiuConsent[]>([]);
+  const [patient, setPatient] = useState<AbdmHiuPatient | null>(null);
   const [records, setRecords] = useState<AbdmReceivedRecordSummary[]>([]);
   const [loading, setLoading] = useState(false);
 
@@ -96,6 +97,7 @@ export const HiuPanel: React.FC<Props> = ({ hospitalId }) => {
     try {
       const [c, r] = await Promise.all([abdmHiuApi.getConsents(hospitalId, id), abdmHiuApi.getRecords(hospitalId, id)]);
       setConsents(c.consents || []);
+      setPatient(c.patient ?? null);
       setRecords(r.records || []);
     } catch (e) {
       toast({ title: 'Could not load', description: errorText(e), variant: 'destructive' });
@@ -233,7 +235,14 @@ export const HiuPanel: React.FC<Props> = ({ hospitalId }) => {
 
           <Card className="shadow-sm">
             <CardHeader className="pb-3 flex flex-row items-center justify-between gap-3">
-              <CardTitle className="text-base">Requests for {patientId}</CardTitle>
+              <div className="min-w-0">
+                <CardTitle className="text-base">Requests for {patientId}</CardTitle>
+                {patient && (
+                  <p className="text-xs text-muted-foreground mt-1">
+                    {[patient.name, patient.abhaNumber ? `ABHA number ${patient.abhaNumber}` : null, patient.abhaAddress].filter(Boolean).join(' · ')}
+                  </p>
+                )}
+              </div>
               <Button variant="ghost" size="sm" className="gap-1.5" onClick={() => load(patientId)} disabled={loading}>
                 <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" /> Refresh
               </Button>
@@ -246,13 +255,17 @@ export const HiuPanel: React.FC<Props> = ({ hospitalId }) => {
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-semibold">{c.hiTypes.map(t => ABDM_RECORD_TYPES.find(x => x.code === t)?.label ?? t).join(', ') || 'Records'}</p>
                     <p className="text-xs text-muted-foreground">
+                      {[c.purposeText, c.patientAbhaAddress ? `for ${c.patientAbhaAddress}` : null].filter(Boolean).join(' · ')}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
                       {day(c.dateFrom)} to {day(c.dateTo)} · asked {dayTime(c.createdAt)}{c.fromFacility ? ` · from ${c.fromFacility}` : ''}
                     </p>
                     {c.status === 'FAILED' && c.failureReason && <p className="text-xs text-red-700 mt-1">{c.failureReason}</p>}
-                    {c.status === 'GRANTED' && <p className="text-xs text-muted-foreground mt-1">Kept until {dayTime(c.expiresAt)}</p>}
+                    {c.status === 'REQUESTED' && <p className="text-xs text-muted-foreground mt-1">Keep until {dayTime(c.expiresAt)}</p>}
+                    {c.status === 'GRANTED' && <p className="text-xs text-muted-foreground mt-1">Approved {dayTime(c.updatedAt)} · kept until {dayTime(c.expiresAt)}</p>}
                     {c.status === 'DENIED' && <p className="text-xs text-muted-foreground mt-1">Declined {dayTime(c.updatedAt)}</p>}
                     {c.status === 'REVOKED' && <p className="text-xs text-muted-foreground mt-1">Withdrawn {dayTime(c.updatedAt)}</p>}
-                    {c.status === 'EXPIRED' && <p className="text-xs text-muted-foreground mt-1">Expired {dayTime(c.updatedAt)}</p>}
+                    {c.status === 'EXPIRED' && <p className="text-xs text-muted-foreground mt-1">Expired by {dayTime(c.updatedAt)}</p>}
                   </div>
                   {(c.status === 'REQUESTED' || c.status === 'GRANTED') && c.consentRequestId && (
                     <Button variant="outline" size="sm" onClick={() => check(c.consentRowId)} disabled={checkingId === c.consentRowId}>

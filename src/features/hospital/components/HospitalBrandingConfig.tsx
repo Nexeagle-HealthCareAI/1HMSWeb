@@ -32,6 +32,7 @@ import { useToast } from '@/hooks/use-toast';
 import { MapLocationPicker } from '@/components/map/MapLocationPicker';
 import { useHospitalApi } from '@/hooks/useApi';
 import { hospitalApi, HospitalData } from '../services/hospitalApi';
+import { hospitalTypeOptions, normalizeHospitalType } from '../utils/hospitalTypes';
 import { useAuthStore } from '@/store/authStore';
 import { buildHospitalBookingQrPosterA4 } from '@/printTemplates/hospitalBookingQrPosterA4';
 
@@ -129,49 +130,8 @@ export const HospitalBrandingConfig: React.FC<HospitalBrandingConfigProps> = ({
     [translate, i18n.language]
   );
 
-  // The hospitalTypes array uses translation keys with a fallback to English labels.
-  // If you see a key like 'hospitalBranding.hospitalTypes.polyclinic' in the dropdown, check your translation files.
-  // The second argument to t() ensures a human-friendly label is always shown.
-  const hospitalTypes = useMemo(() => {
-    const lang = i18n.language;
-    const types = [
-      'clinic',
-      'polyclinic',
-      'nursingHome',
-      'generalHospital',
-      'multispecialityHospital',
-      'superSpecialityHospital',
-      'other'
-    ] as const;
-
-    const englishFallback: Record<typeof types[number], string> = {
-      clinic: 'Clinic',
-      polyclinic: 'Polyclinic',
-      nursingHome: 'Nursing Home',
-      generalHospital: 'General Hospital',
-      multispecialityHospital: 'Multispeciality Hospital',
-      superSpecialityHospital: 'Super Speciality Hospital',
-      other: 'Other'
-    };
-
-    const hindiFallback: Record<typeof types[number], string> = {
-      clinic: 'क्लिनिक',
-      polyclinic: 'पॉलीक्लिनिक',
-      nursingHome: 'नर्सिंग होम',
-      generalHospital: 'जनरल हॉस्पिटल',
-      multispecialityHospital: 'मल्टी स्पेशियलिटी हॉस्पिटल',
-      superSpecialityHospital: 'सुपर स्पेशियलिटी हॉस्पिटल',
-      other: 'अन्य'
-    };
-
-    return types.map((type) => {
-      const fallback = lang === 'hi' ? hindiFallback[type] : englishFallback[type];
-      const label = t(`hospitalBranding.hospitalTypes.${type}`, {
-        defaultValue: fallback
-      });
-      return { value: type, label };
-    });
-  }, [t, i18n.language]);
+  // The same list as sign-up; an older saved type is kept as an extra choice.
+  const hospitalTypes = useMemo(() => hospitalTypeOptions(branding.type, t), [branding.type, t]);
 
   const timeZones = useMemo(
     () => [
@@ -299,7 +259,7 @@ export const HospitalBrandingConfig: React.FC<HospitalBrandingConfigProps> = ({
     if (hospitalData && hospitalData.hospitalId && hospitalData.name && !isEditMode) {
       const updatedBranding: HospitalBranding = {
         name: hospitalData.name || '',
-        type: hospitalData.type || '',
+        type: normalizeHospitalType(hospitalData.type),
         email: hospitalData.email || '',
         contact: hospitalData.contact || '',
         alternateContact: hospitalData.alternateContact || '',
