@@ -275,6 +275,8 @@ export const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
     { id: 'patients', name: t('header.patients') || 'Patients', icon: Users, path: '/patients' },
     { id: 'ipd-workspace', name: t('mainNav.ipd'), icon: Hotel, path: '/ipd-workspace' },
     { id: 'billing', name: t('header.billing') || 'Billing', icon: IndianRupee, path: '/billing' },
+    // NHCX cashless claims; opens the claims settings until the claims list arrives.
+    { id: 'claims-settings', name: 'Claims', icon: FileCheck2, path: '/claims/settings' },
     { id: 'abdm', name: t('mainNav.abdm'), icon: FileBadge2, path: '/abdm' },
     { id: 'pathology', name: t('mainNav.pathology'), icon: FlaskConical, path: '/pathology' },
     { id: 'pharmacy-retail', name: t('mainNav.pharmacy'), icon: Pill, path: '/pharmacy-retail' },
