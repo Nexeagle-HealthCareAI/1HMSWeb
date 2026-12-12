@@ -396,7 +396,7 @@ const KeysCard: React.FC<{ hospitalId: string; canEdit: boolean }> = ({ hospital
 
 // ---------------------------------------------------------------- card 4
 
-const ParticipantsCard: React.FC<{ hospitalId: string; canEdit: boolean }> = ({ hospitalId, canEdit }) => {
+const ParticipantsCard: React.FC<{ hospitalId: string; canEdit: boolean; gatewayOpen: boolean }> = ({ hospitalId, canEdit, gatewayOpen }) => {
   const { toast } = useToast();
   const [role, setRole] = useState<'PAYER' | 'TPA'>('PAYER');
   const [search, setSearch] = useState('');
@@ -454,7 +454,9 @@ const ParticipantsCard: React.FC<{ hospitalId: string; canEdit: boolean }> = ({ 
             </div>
             <p className="text-sm text-muted-foreground flex flex-wrap items-center gap-2">
               {s.lastRefreshed ? <>Last updated {formatWhen(s.lastRefreshed)}.{s.stale && <Chip tone="warn">More than a day old</Chip>}</>
-                : 'Not fetched yet. The list fills on the first insurer search, or with Refresh now.'}
+                : !gatewayOpen ? 'Not fetched yet. The list fills once NHCX is switched on for this server.'
+                  : canEdit ? 'Not fetched yet. The list fills on the first insurer search, or with Refresh now.'
+                  : 'Not fetched yet. The list fills on the first insurer search.'}
             </p>
           </>
         )}
@@ -535,7 +537,7 @@ export const ClaimsSettingsPage: React.FC = () => {
               <KeysCard hospitalId={hospitalId} canEdit={settings.canEdit} />
             </>
           )}
-          <ParticipantsCard hospitalId={hospitalId} canEdit={settings.canEdit && settings.gatewayOpen} />
+          <ParticipantsCard hospitalId={hospitalId} canEdit={settings.canEdit && settings.gatewayOpen} gatewayOpen={settings.gatewayOpen} />
           <div className="grid gap-5 md:grid-cols-2">
             <Card>
               <CardHeader>
