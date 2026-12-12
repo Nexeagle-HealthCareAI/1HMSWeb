@@ -56,6 +56,9 @@ export interface UpdatePatientProfileData {
   alternateMobile?: string;
   guardianName?: string;
   guardianRelation?: string;
+  // Set when the server asked for a reason (or an admin's approval) for a correction to name, age or gender.
+  patientChangeReason?: string;
+  patientChangeIdentityDocumentSeen?: boolean;
 }
 
 export interface UpdatePatientProfileResponse {
