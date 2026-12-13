@@ -52,9 +52,9 @@ export const PatientChangeDialog: React.FC<Props> = ({ conflict, onCancel, onCon
   const title = blocked
     ? (conflict.code === 'ABHA_LOCKED'
         ? t('patientChange.abhaLockedTitle', { defaultValue: 'These details come from the ABHA' })
-        : t('patientChange.needsAdminTitle', { defaultValue: "An admin's approval is needed" }))
+        : t('patientChange.needsAdminTitle', { defaultValue: "A staff member's confirmation is needed" }))
     : needsId
-      ? t('patientChange.approveTitle', { defaultValue: 'Please approve this change' })
+      ? t('patientChange.approveTitle', { defaultValue: 'Please confirm this change' })
       : t('patientChange.reasonTitle', { defaultValue: 'Please tell us why this is being changed' });
   const canSave = reason.trim().length >= 5 && (!needsId || idSeen);
 
@@ -102,7 +102,7 @@ export const PatientChangeDialog: React.FC<Props> = ({ conflict, onCancel, onCon
           </Button>
           {!blocked && (
             <Button disabled={!canSave} onClick={() => onConfirm(reason.trim(), idSeen)}>
-              {needsId ? t('patientChange.approveAndSave', { defaultValue: 'Approve and save' }) : t('patientChange.saveWithReason', { defaultValue: 'Save with this reason' })}
+              {needsId ? t('patientChange.approveAndSave', { defaultValue: 'Confirm and save' }) : t('patientChange.saveWithReason', { defaultValue: 'Save with this reason' })}
             </Button>
           )}
         </DialogFooter>

@@ -27,11 +27,11 @@ describe('PatientChangeDialog', () => {
     expect(onConfirm).toHaveBeenCalledWith('wrong gender typed', false);
   });
 
-  it('asks an admin for the reason AND the identity document', () => {
+  it('asks the staff member for the reason AND the identity document', () => {
     const onConfirm = vi.fn();
     render(<PatientChangeDialog conflict={{ ...base, code: 'APPROVAL_DETAILS_REQUIRED', majorFields: ['name', 'age', 'gender'] }} onCancel={() => {}} onConfirm={onConfirm} />);
     fireEvent.change(screen.getByLabelText(/reason/i), { target: { value: 'wrong patient booked' } });
-    const approve = screen.getByRole('button', { name: /approve and save/i });
+    const approve = screen.getByRole('button', { name: /confirm and save/i });
     expect(approve).toBeDisabled();
     fireEvent.click(screen.getByRole('checkbox'));
     expect(approve).toBeEnabled();
@@ -39,11 +39,11 @@ describe('PatientChangeDialog', () => {
     expect(onConfirm).toHaveBeenCalledWith('wrong patient booked', true);
   });
 
-  it('offers no save when reception needs an admin, or the ABHA holds the details', () => {
+  it('offers no save when the person is not staff, or the ABHA holds the details', () => {
     const { rerender } = render(<PatientChangeDialog conflict={{ ...base, code: 'APPROVAL_REQUIRED' }} onCancel={() => {}} onConfirm={() => {}} />);
-    expect(screen.queryByRole('button', { name: /save|approve/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /save|confirm/i })).toBeNull();
     rerender(<PatientChangeDialog conflict={{ ...base, code: 'ABHA_LOCKED' }} onCancel={() => {}} onConfirm={() => {}} />);
-    expect(screen.queryByRole('button', { name: /save|approve/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /save|confirm/i })).toBeNull();
     expect(screen.getAllByRole('button', { name: /close/i }).length).toBeGreaterThan(0);
   });
 });
