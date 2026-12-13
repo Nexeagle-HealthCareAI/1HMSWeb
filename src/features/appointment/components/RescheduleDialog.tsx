@@ -16,6 +16,7 @@ import { appointmentApi, type AppointmentDetail } from '../services/appointmentA
 import { useAuthStore } from '@/store/authStore';
 import { format } from 'date-fns';
 import { toast } from '@/hooks/use-toast';
+import { serverMessage } from '../utils/serverMessage';
 
 interface RescheduleDialogProps {
   appointment: AppointmentDetail;
@@ -141,11 +142,11 @@ export const RescheduleDialog: React.FC<RescheduleDialogProps> = ({
         voidExistingChargesAndRefund: hasPaidBalance ? refundOnReschedule : undefined,
       } as any);
 
-      setSuccessMessage(
-        response?.billRefunded
-          ? `Appointment rescheduled. ₹${(response.refundAmount ?? 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })} was refunded (receipt ${response.refundReceiptNo ?? '—'}).`
-          : null
-      );
+      const refundText = response?.billRefunded
+        ? `Appointment rescheduled. ₹${(response.refundAmount ?? 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })} was refunded (receipt ${response.refundReceiptNo ?? '—'}).`
+        : null;
+      const noteText = response?.warnings?.length ? `Please note: ${response.warnings.map((w) => w.message).join(' ')}` : null;
+      setSuccessMessage([refundText, noteText].filter(Boolean).join(' ') || null);
       // Replaced toast with modal view
       setShowSuccess(true);
 
@@ -154,7 +155,7 @@ export const RescheduleDialog: React.FC<RescheduleDialogProps> = ({
       toast({
         variant: "destructive",
         title: "Reschedule Failed",
-        description: "Could not reschedule appointment. Please try again."
+        description: serverMessage(error, "Could not reschedule appointment. Please try again.")
       });
     } finally {
       setIsSubmitting(false);

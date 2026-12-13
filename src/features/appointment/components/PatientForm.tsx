@@ -6,6 +6,7 @@ import { User, Phone, Calendar, Clock, MapPin, DollarSign, CreditCard, Search, L
 import { AbhaStrip, type AbhaVerified } from '@/features/abdm/components/AbhaStrip';
 import { PatientChangeDialog, patientChangeFromError, type PatientChangeConflict } from './PatientChangeDialog';
 import { abhaLooksLikePatient } from '../utils/abhaMatch';
+import { isMoveRefusal, serverMessage } from '../utils/serverMessage';
 import { usePendingAbhaScan } from '@/features/abdm/store/pendingScan';
 import { abdmApi } from '@/features/abdm/services/abdmApi';
 import { abhaPrefill, lockedByAbha, type AbhaProfileLike, type AbhaSource } from '@/features/abdm/utils/abhaPrefill';
@@ -763,6 +764,10 @@ export const PatientForm: React.FC<PatientFormProps> = ({
         throw new Error('Hospital ID is required to book appointment');
       }
       const response = await bookAppointment(appointmentRequest, hospitalId);
+      // Saved, with a heads-up (for example the time already has another patient).
+      if (response.warnings?.length) {
+        toast({ title: t('patientForm.savedWithNote', { defaultValue: 'Saved. Please note:' }), description: response.warnings.map((w) => w.message).join(' ') });
+      }
       // The scan has done its job: take it off the counter's waiting list. Best effort.
       if (abhaActive && abhaVerified?.profileShareId) {
         void abdmApi.handleProfileShare(hospitalId, abhaVerified.profileShareId).catch(() => { /* stays on the list; staff can mark it handled */ });
@@ -829,6 +834,12 @@ export const PatientForm: React.FC<PatientFormProps> = ({
         return;
       }
       console.error('Failed to register appointment:', error);
+      // A move the rules do not allow: the server's sentence says why and what to do, so show it as it is.
+      if (isMoveRefusal(error)) {
+        toast({ title: t('patientForm.moveRefused', { defaultValue: 'This visit cannot be moved' }), description: serverMessage(error), variant: 'destructive' });
+        clearError();
+        return;
+      }
       // The error is already handled by the hook, but we can show it here if needed
       if (bookingError) {
         alert(`Failed to book appointment: ${bookingError}. Please try again.`);

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { appointmentApi, RegisterAppointmentRequest, RegisterAppointmentResponse } from '../services/appointmentApi';
 import { offlineMutation } from '@/offline';
+import { serverMessage } from '../utils/serverMessage';
 
 interface BookResult extends RegisterAppointmentResponse {
   queuedOffline?: boolean;
@@ -49,7 +50,7 @@ export const useAppointmentBooking = (): UseAppointmentBookingReturn => {
 
       return { ...data, queuedOffline: queued };
     } catch (err) {
-      const errorMessage = err instanceof Error ? err.message : 'Failed to book appointment';
+      const errorMessage = serverMessage(err, 'Failed to book appointment');
       setError(errorMessage);
       throw err;
     } finally {

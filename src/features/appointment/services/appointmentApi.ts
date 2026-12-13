@@ -234,6 +234,8 @@ export interface RegisterAppointmentResponse {
   billRefunded?: boolean;
   refundAmount?: number;
   refundReceiptNo?: string;
+  // Heads-ups that do not stop the change, such as a slot that already has patients.
+  warnings?: { code: string; message: string }[];
 }
 
 export interface PatientSearchRequest {
