@@ -7,6 +7,8 @@ import { AbhaStrip, type AbhaVerified } from '@/features/abdm/components/AbhaStr
 import { PatientChangeDialog, patientChangeFromError, type PatientChangeConflict } from './PatientChangeDialog';
 import { abhaLooksLikePatient } from '../utils/abhaMatch';
 import { isMoveRefusal, serverMessage } from '../utils/serverMessage';
+import { EditDoctorDateTile } from './EditDoctorDateTile';
+import { format as formatDateFns, isSameDay as sameDay } from 'date-fns';
 import { usePendingAbhaScan } from '@/features/abdm/store/pendingScan';
 import { abdmApi } from '@/features/abdm/services/abdmApi';
 import { abhaPrefill, lockedByAbha, type AbhaProfileLike, type AbhaSource } from '@/features/abdm/utils/abhaPrefill';
@@ -197,7 +199,7 @@ export const PatientForm: React.FC<PatientFormProps> = ({
   onCancel,
   editAppointment,
   doctorDateTile,
-  submitBlockedReason
+  submitBlockedReason,
 }) => {
   const { t, i18n } = useTranslation();
   const [formData, setFormData] = useState<PatientFormState>(createInitialFormState());
@@ -322,6 +324,8 @@ export const PatientForm: React.FC<PatientFormProps> = ({
   // Edit: the server asked for a reason, an admin's approval, or refused because the ABHA holds the details.
   const [patientChange, setPatientChange] = useState<PatientChangeConflict | null>(null);
   const [showMobileConfirm, setShowMobileConfirm] = useState(false);
+  // Edit: the new date picked in the Doctor and date tile. A move never touches billing (decision D-33).
+  const [rescheduleDate, setRescheduleDate] = useState<Date | null>(null);
   const mobileConfirmedRef = useRef(false);
   const localDayKey = (iso: string) => {
     const d = new Date(iso);
@@ -418,7 +422,7 @@ export const PatientForm: React.FC<PatientFormProps> = ({
         isActive: true,
       });
     }
-    if (!hospitalId || !editAppointment.patientId) return;
+    if (!hospitalId || !editAppointment.patientId) { setEditReady(true); return; }
     let active = true;
     patientProfileApi.getPatientProfile(hospitalId, editAppointment.patientId)
       .then(profile => {
@@ -446,10 +450,33 @@ export const PatientForm: React.FC<PatientFormProps> = ({
           hasInsurance: !!(editAppointment.insuranceId || profile.insuranceId) || prev.hasInsurance,
         }));
       })
-      .catch(() => { /* non-fatal — core fields already seeded from editAppointment */ });
+      .catch(() => { /* non-fatal — core fields already seeded from editAppointment */ })
+      .finally(() => { if (active) setEditReady(true); });
     return () => { active = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editAppointment?.appointmentId, hospitalId]);
+
+  // Edit: the form as loaded, so Save stays off until something changes ("No changes yet.").
+  const [editReady, setEditReady] = useState(false);
+  const [editBaseline, setEditBaseline] = useState<string | null>(null);
+  useEffect(() => {
+    if (editAppointment && editReady && editBaseline === null) setEditBaseline(JSON.stringify(formData));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editReady]);
+  const movingToDate = editAppointment && rescheduleDate && !sameDay(rescheduleDate, new Date(editAppointment.startAt)) ? rescheduleDate : null;
+  const editIsDirty = !editAppointment || !!movingToDate || (editBaseline !== null && JSON.stringify(formData) !== editBaseline);
+
+  // First tile of the row: the booking pop-up supplies Doctor and date; in Edit it is the same tile with the Reschedule option
+  // (decision D-32: the doctor is fixed, a wrong doctor is fixed by Cancel and Book again).
+  const firstTile = doctorDateTile ?? (editAppointment ? (
+    <EditDoctorDateTile
+      doctorName={doctor.name}
+      currentStart={new Date(editAppointment.startAt)}
+      statusCode={editAppointment.finalStatusCode}
+      newDate={rescheduleDate}
+      onNewDate={setRescheduleDate}
+    />
+  ) : null);
 
   const pendingValidationErrors = useMemo(() => collectValidationErrors(formData), [formData]);
   const isFormReady = Object.keys(pendingValidationErrors).length === 0;
@@ -753,6 +780,15 @@ export const PatientForm: React.FC<PatientFormProps> = ({
         ...(change ? { patientChangeReason: change.reason, patientChangeIdentityDocumentSeen: change.idSeen } : {}),
       };
 
+      // Edit with a new date: no start time is sent, so the server gives the first free time of that day (as the old Reschedule did).
+      // The patient details and the date go in one Save: the server checks the patient rules first, and nothing is saved until a
+      // reason that is asked for has been given.
+      const movingTo = movingToDate;
+      const sendWithMove = !!movingTo;
+      const requestToSend: RegisterAppointmentRequest = sendWithMove
+        ? { ...appointmentRequest, apptDate: formatDateFns(movingTo!, 'yyyy-MM-dd'), startAt: undefined }
+        : appointmentRequest;
+
       // Call the API using the hook
       console.log('Selected slot details:', {
         date: selectedSlot.date,
@@ -763,7 +799,16 @@ export const PatientForm: React.FC<PatientFormProps> = ({
       if (!hospitalId) {
         throw new Error('Hospital ID is required to book appointment');
       }
-      const response = await bookAppointment(appointmentRequest, hospitalId);
+      const response = await bookAppointment(requestToSend, hospitalId);
+      if (sendWithMove) {
+        toast({
+          title: t('editTile.moved', { defaultValue: 'Visit rescheduled' }),
+          description: [
+            t('editTile.movedTo', { date: formatDateFns(movingTo!, 'EEE d MMM'), defaultValue: 'Moved to {{date}}.' }),
+            response.tokenNumber ? t('editTile.newToken', { token: response.tokenNumber, defaultValue: 'New token: {{token}}.' }) : '',
+          ].filter(Boolean).join(' '),
+        });
+      }
       // Saved, with a heads-up (for example the time already has another patient).
       if (response.warnings?.length) {
         toast({ title: t('patientForm.savedWithNote', { defaultValue: 'Saved. Please note:' }), description: response.warnings.map((w) => w.message).join(' ') });
@@ -784,7 +829,10 @@ export const PatientForm: React.FC<PatientFormProps> = ({
       // record the payment if marked paid. Non-blocking — the appointment is already booked.
       // Offline: skip — the backend auto-creates the consult charge when the queued booking
       // replays; the payment must be collected once back online (never queue money offline).
-      if (showConsult && !isReachable()) {
+      // A moved visit does not touch billing: money back means Cancel and Book again (decision D-33).
+      if (sendWithMove) {
+        // nothing to bill
+      } else if (showConsult && !isReachable()) {
         toast({
           title: 'Saved offline',
           description: "The consultation fee will be added automatically once you're back online. You can collect payment then.",
@@ -991,7 +1039,7 @@ export const PatientForm: React.FC<PatientFormProps> = ({
                     {editAppointment ? t('patientForm.editTitle', { defaultValue: 'Edit Appointment' }) : t('patientForm.title')}
                   </DialogTitle>
                   <DialogDescription className="text-xs md:text-sm text-gray-600 dark:text-gray-300 mt-0.5">
-                    {t('patientForm.description')}
+                    {editAppointment ? t('patientForm.editDescription', { defaultValue: 'Update patient details or reschedule the date and time.' }) : t('patientForm.description')}
                   </DialogDescription>
                 </div>
               </div>
@@ -1010,6 +1058,7 @@ export const PatientForm: React.FC<PatientFormProps> = ({
           </div>
 
           {/* Appointment Details. Patient Search now lives in the strip under the header. */}
+          {!editAppointment && (
           <div className="px-3 pb-3 pt-2 sm:p-0 sm:mt-3 flex flex-col lg:flex-row lg:items-start gap-2 lg:gap-3">
             <div className="overflow-x-auto pb-1 -mx-3 px-3 sm:mx-0 sm:px-0 no-scrollbar lg:flex-1 lg:min-w-0">
               <p className="text-xs font-medium text-muted-foreground mb-1">{t('bookingPopup.currentSelection', { defaultValue: 'Current selection' })}</p>
@@ -1032,6 +1081,7 @@ export const PatientForm: React.FC<PatientFormProps> = ({
             </div>
 
           </div>
+          )}
         </DialogHeader>
 
         {/* Scrollable Form Content */}
@@ -1041,7 +1091,7 @@ export const PatientForm: React.FC<PatientFormProps> = ({
           {abhaStrip}
           {/* Main Form */}
           <div className="w-full">
-            <form id="patient-form" onSubmit={handleSubmit} className={doctorDateTile ? 'flex flex-wrap items-start gap-4' : 'grid grid-cols-1 xl:grid-cols-12 gap-4 md:gap-5 items-start'}>
+            <form id="patient-form" onSubmit={handleSubmit} className={firstTile ? 'flex flex-wrap items-start gap-4' : 'grid grid-cols-1 xl:grid-cols-12 gap-4 md:gap-5 items-start'}>
               {/* Duplicate-patient warning (new patient only) */}
               {!formData.patientId && dupMatches.length > 0 && !dupDismissed && (() => {
                 const abhaVerified = dupMatches.some(m => m.confidence === 'ABHA_VERIFIED');
@@ -1077,13 +1127,13 @@ export const PatientForm: React.FC<PatientFormProps> = ({
                 );
               })()}
               {/* Booking pop-up (F6): first tile = Doctor and date, supplied by the pop-up */}
-              {doctorDateTile && (
+              {firstTile && (
                 <Card className="xl:col-span-3 flex-[1_1_300px] min-w-0 p-4 md:p-5 rounded-2xl border border-border/60 dark:bg-gray-800/60 shadow-sm hover:shadow-md transition-shadow">
-                  {doctorDateTile}
+                  {firstTile}
                 </Card>
               )}
               {/* Personal & Contact Information - Single Row */}
-              <Card className={`xl:col-span-5 ${doctorDateTile ? 'flex-[1.35_1_340px] min-w-0' : ''} p-4 md:p-5 rounded-2xl border border-border/60 dark:bg-gray-800/60 shadow-sm hover:shadow-md transition-shadow mt-0`}>
+              <Card className={`xl:col-span-5 ${firstTile ? 'flex-[1.35_1_340px] min-w-0' : ''} p-4 md:p-5 rounded-2xl border border-border/60 dark:bg-gray-800/60 shadow-sm hover:shadow-md transition-shadow mt-0`}>
                 <div className="mb-2 md:mb-4 flex items-center justify-between gap-2">
                   <h3 className="font-bold text-base md:text-lg text-foreground dark:text-white flex items-center gap-2">
                     <User className="h-4 w-4 md:h-5 md:w-5 text-healthcare-primary" />
@@ -1460,9 +1510,9 @@ export const PatientForm: React.FC<PatientFormProps> = ({
               </Card>
 
               {/* Right column in the pop-up: Address, then Consultation & Payment under it */}
-              <div className={doctorDateTile ? 'flex-[1_1_260px] min-w-0 flex flex-col gap-4' : 'contents'}>
+              <div className={firstTile ? 'flex-[1_1_260px] min-w-0 flex flex-col gap-4' : 'contents'}>
               {/* Address Information */}
-              <Card className={`xl:col-span-4 ${doctorDateTile ? 'w-full min-w-0' : ''} p-4 md:p-5 rounded-2xl border border-border/60 dark:bg-gray-800/60 shadow-sm hover:shadow-md transition-shadow`}>
+              <Card className={`xl:col-span-4 ${firstTile ? 'w-full min-w-0' : ''} p-4 md:p-5 rounded-2xl border border-border/60 dark:bg-gray-800/60 shadow-sm hover:shadow-md transition-shadow`}>
                   <h3 className="font-bold text-base md:text-lg text-foreground mb-3 md:mb-4 flex items-center gap-2">
                     <MapPin className="h-4 w-4 md:h-5 md:w-5 text-healthcare-primary" />
                     {t('patientForm.address.title')}
@@ -1580,7 +1630,7 @@ export const PatientForm: React.FC<PatientFormProps> = ({
                 </Card>
 
               {/* Consultation & Payment column (Emergency Contact now lives in "More details") */}
-              <div className={doctorDateTile ? 'w-full grid grid-cols-1 gap-4 items-start empty:hidden' : 'xl:col-span-3 flex flex-col gap-4 md:gap-5'}>
+              <div className={firstTile ? 'w-full grid grid-cols-1 gap-4 items-start empty:hidden' : 'xl:col-span-3 flex flex-col gap-4 md:gap-5'}>
                 {/* Consultation & Payment — shown when there is consult history or a fee to collect */}
                 {(timeline || showConsult) && (
                 <Card className="p-4 md:p-5 rounded-2xl border border-border/60 shadow-sm hover:shadow-md transition-shadow">
@@ -1682,6 +1732,9 @@ export const PatientForm: React.FC<PatientFormProps> = ({
 
         {/* Sticky Footer */}
         <div className={`p-3 pb-[120px] sm:pb-4 md:p-4 border-t bg-background/95 shrink-0 flex justify-end gap-3 md:gap-4 mt-auto ${!isLowBandwidthMode ? 'backdrop-blur supports-[backdrop-filter]:bg-background/85' : ''}`}>
+          {editAppointment && !editIsDirty && (
+            <p className="mr-auto self-center text-sm text-muted-foreground">{t('editTile.noChanges', { defaultValue: 'No changes yet.' })}</p>
+          )}
           {submitBlockedReason && (
             <p role="alert" className="mr-auto self-center text-sm font-medium text-amber-700 dark:text-amber-400">{submitBlockedReason}</p>
           )}
@@ -1696,7 +1749,7 @@ export const PatientForm: React.FC<PatientFormProps> = ({
           <Button
             type="submit"
             form="patient-form"
-            disabled={isSubmitting || isBookingLoading || !isFormReady || isSubscriptionReadOnly || !!submitBlockedReason}
+            disabled={isSubmitting || isBookingLoading || !isFormReady || isSubscriptionReadOnly || !!submitBlockedReason || !editIsDirty}
             className="flex-1 md:flex-none md:min-w-[280px] h-10 md:h-11 md:text-base bg-gradient-to-r from-brand-600 to-brand-700 hover:from-brand-700 hover:to-brand-800 gap-2 shadow-lg shadow-brand-500/30"
           >
             {(isSubmitting || isBookingLoading) && <Loader2 className="h-4 w-4 animate-spin" />}

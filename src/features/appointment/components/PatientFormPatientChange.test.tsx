@@ -18,7 +18,7 @@ vi.mock('@/features/patient/services/patientProfileApi', () => ({ patientProfile
 import { PatientForm } from './PatientForm';
 
 const editAppointment = {
-  appointmentId: 'a1', patientId: 'PTID00001111', patientFullName: 'Mira Sharma', patientMobile: '9000000001',
+  appointmentId: 'a1', patientId: 'PTID00001111', patientFullName: 'Mira Sharma', patientMobile: '9000000001', startAt: '2099-01-01T10:30:00', finalStatusCode: 'FUTURE', doctorName: 'Dr Mehta',
   patientAge: 5, patientAgeUnit: 'Y', patientSex: 'Female', reason: 'Follow up', paymentMode: '',
 };
 

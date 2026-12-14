@@ -1,4 +1,17 @@
 {
+  "editTile": {
+    "reschedule": "Reschedule",
+    "blockedDone": "This visit is already finished or cancelled, so it cannot be moved. Please book a new visit instead.",
+    "blockedStarted": "The doctor has already started this visit, so it cannot be moved. Please ask the doctor to finish it, or cancel it and book a new visit.",
+    "newDate": "New date",
+    "summary": "The visit moves to {{date}}. The time is the first free time of that day, shown after saving.",
+    "keepDate": "Keep the current date",
+    "differentDoctor": "Different doctor? Cancel and rebook.",
+    "noChanges": "No changes yet.",
+    "moved": "Visit rescheduled",
+    "movedTo": "Moved to {{date}}.",
+    "newToken": "New token: {{token}}."
+  },
   "patientChange": {
     "abhaOtherTitle": "This ABHA does not match this patient",
     "abhaOtherDesc": "Its name or gender does not match this patient. If this is the wrong patient, please cancel the visit and book it again for the right person.",
@@ -2547,6 +2560,7 @@
         "Other": "Other"
       }
     },
+    "editDescription": "Update patient details or reschedule the date and time.",
     "abhaStrip": {
       "titleEdit": "Patient & ABHA (Health ID)",
       "title": "Patient Search & ABHA (Health ID)",

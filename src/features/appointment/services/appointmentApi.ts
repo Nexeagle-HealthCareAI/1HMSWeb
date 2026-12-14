@@ -212,7 +212,8 @@ export interface RegisterAppointmentRequest {
   };
   doctorId: string;
   apptDate: string;
-  startAt: string;
+  // Omitted when only the date changes: the server then gives the first free time of that day.
+  startAt?: string;
   reason: string;
   slotTimeInMinutes: number;
   userId: string;
