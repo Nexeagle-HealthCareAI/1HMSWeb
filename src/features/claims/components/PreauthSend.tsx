@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { FileText, Loader2, Paperclip, Plus, Save, Send, Trash2, X } from 'lucide-react';
+import { FileText, HelpCircle, Loader2, Paperclip, Plus, Save, Send, Trash2, Undo2, X } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -11,7 +11,7 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/
 import { Chip, type Tone } from './claimsUi';
 import {
   ANSWER_TYPE, claimsApi, PREAUTH_STATUS, ROLES, STAGE_CHIP, rupees,
-  type FormItem, type LegForm, type PreauthSend,
+  type FormItem, type LegForm, type PreauthCancel, type PreauthSend,
 } from '../services/claimsApi';
 
 type Act = (run: () => Promise<{ message: string }>, failTitle: string) => Promise<boolean>;
@@ -388,6 +388,7 @@ export const SendCard: React.FC<{ s: PreauthSend; ask: Ask; submit: (reply?: str
           <p>{s.acknowledged ? 'The insurer has received it and is deciding.' : 'Sent; waiting for the insurer. This page checks every minute, or press Refresh.'}</p>
         )}
         {s.status === 'error' && <p className="text-red-600 whitespace-pre-line">{s.errorMessage || 'The exchange failed.'}</p>}
+        {s.status === 'cancelling' && <p>Withdrawal sent; waiting for the insurer to confirm. This page checks every minute.</p>}
         {s.status === 'cancelled' && <p>The insurer accepted the withdrawal; this pre-authorisation is withdrawn.</p>}
         {s.errorMessage && s.status !== 'error' && <p className="text-amber-700 whitespace-pre-line">{s.errorMessage}</p>}
 
@@ -449,6 +450,102 @@ export const SendCard: React.FC<{ s: PreauthSend; ask: Ask; submit: (reply?: str
           <p className="rounded-lg border p-3">{s.payerName || 'The insurer'} asks its questions separately; they arrive on the Messages tab and are answered there.</p>
         )}
         {s.submittedAt && <p className="text-xs text-muted-foreground">Last sent {when(s.submittedAt)}</p>}
+      </CardContent>
+    </Card>
+  );
+};
+
+// ---------------------------------------------------------------- S9 withdraw and ask where it stands
+
+const ANSWER_WORDS = (a: string | null) => (a ? a.replace(/[-_]/g, ' ') : '-');
+
+export const WithdrawCard: React.FC<{ hospitalId: string; caseId: string; status: string | null; version: number; busy: boolean; ask: Ask; act: Act }> =
+  ({ hospitalId, caseId, status, version, busy, ask, act }) => {
+  const q = useQuery({
+    queryKey: ['claim-cancel', hospitalId, caseId, version, status],
+    queryFn: () => claimsApi.cancelCard(hospitalId, caseId),
+    placeholderData: prev => prev,
+    enabled: !!hospitalId && !!caseId,
+    refetchInterval: query => (query.state.data?.enquiries.some(e => e.status === 'asking') ? 60_000 : false),
+  });
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState('');
+  const [note, setNote] = useState('');
+  const c: PreauthCancel | undefined = q.data;
+  if (!c) return null;
+  const showStatus = c.canAskStatus || c.enquiries.length > 0;
+  if (!c.canCancel && !showStatus && !c.cancelReason && !c.autoCancelAt) return null;
+
+  const needNote = reason === 'other';
+  const send = () => ask({
+    title: 'Withdraw this pre-authorisation?',
+    body: 'The insurer is asked to cancel it. If it agrees, the case carries on under a new claim number and a fresh pre-authorisation can be sent later.',
+    action: 'Withdraw',
+    run: () => void act(() => claimsApi.cancel(hospitalId, caseId, reason, note), 'Not sent').then(ok => { if (ok) { setOpen(false); setReason(''); setNote(''); } }),
+  });
+
+  return (
+    <Card>
+      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 space-y-0">
+        <CardTitle className="text-base">Withdraw or check</CardTitle>
+        <div className="flex gap-2">
+          {c.canAskStatus && (
+            <Button variant="outline" size="sm" disabled={busy} onClick={() => void act(() => claimsApi.askStatus(hospitalId, caseId), 'Not sent')}>
+              <HelpCircle className="h-4 w-4 mr-2" />Ask where it stands
+            </Button>
+          )}
+          {c.canCancel && !open && <Button variant="outline" size="sm" disabled={busy} onClick={() => setOpen(true)}><Undo2 className="h-4 w-4 mr-2" />Withdraw</Button>}
+        </div>
+      </CardHeader>
+      <CardContent className="space-y-4 text-sm">
+        {c.autoCancelAt && (
+          <p className="text-amber-700">If the patient is not admitted by {when(c.autoCancelAt)}, this pre-authorisation is withdrawn on its own ({c.autoCancelHours} hours after the approval). Link the admission on the Overview tab to keep it.</p>
+        )}
+        {c.cancelReason && (
+          <dl className="grid gap-3 sm:grid-cols-3">
+            <div><dt className="text-xs font-semibold uppercase text-muted-foreground">Withdrawal asked</dt><dd>{when(c.cancelRequestedAt)}{c.automatic ? ' (automatic)' : ''}</dd></div>
+            <div><dt className="text-xs font-semibold uppercase text-muted-foreground">Reason</dt><dd>{c.cancelReasonLabel || c.cancelReason}</dd></div>
+            <div><dt className="text-xs font-semibold uppercase text-muted-foreground">Note</dt><dd className="whitespace-pre-line">{c.cancelNote || '-'}</dd></div>
+            {c.withdrawnNumber && <div><dt className="text-xs font-semibold uppercase text-muted-foreground">Withdrawn under</dt><dd>{c.withdrawnNumber}{c.withdrawnRef ? `, insurer ref ${c.withdrawnRef}` : ''}</dd></div>}
+          </dl>
+        )}
+        {open && (
+          <div className="rounded-lg border p-3 space-y-3">
+            <div><Label>Why is it being withdrawn? <span className="text-red-600">*</span></Label>
+              <Select value={reason} onValueChange={setReason}>
+                <SelectTrigger className="mt-1"><SelectValue placeholder="Choose a reason" /></SelectTrigger>
+                <SelectContent>{Object.entries(c.reasons).map(([k, v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}</SelectContent>
+              </Select></div>
+            <div><Label htmlFor="cancel-note">Note for the insurer{needNote && <span className="text-red-600"> *</span>}</Label>
+              <Textarea id="cancel-note" rows={3} className="mt-1" value={note} onChange={e => setNote(e.target.value)} />
+              {needNote && <p className="text-xs text-muted-foreground mt-1">With “Other reason” the note is the only thing the insurer can read.</p>}</div>
+            <div className="flex justify-end gap-2">
+              <Button variant="ghost" size="sm" onClick={() => setOpen(false)}>Keep it</Button>
+              <Button size="sm" variant="destructive" disabled={busy || !reason || (needNote && !note.trim())} onClick={send}>Withdraw</Button>
+            </div>
+          </div>
+        )}
+        {!c.canCancel && c.cancelRefusal && status !== 'cancelled' && status !== 'cancelling' && c.cancelReason == null && (
+          <p className="text-xs text-muted-foreground">{c.cancelRefusal}</p>
+        )}
+        {c.enquiries.length > 0 && (
+          <div className="space-y-2">
+            <div className="font-semibold">Where it stands</div>
+            {c.enquiries.map(e => (
+              <div key={e.id} className="rounded-lg border p-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs text-muted-foreground">Asked {when(e.requestedAt)}</span>
+                  {e.status === 'asking' && <Chip tone="info">Waiting for the insurer</Chip>}
+                  {e.status === 'answered' && <Chip tone="ok">{ANSWER_WORDS(e.answer)}</Chip>}
+                  {e.status === 'error' && <Chip tone="bad">Not answered</Chip>}
+                </div>
+                {e.detail && <div className="mt-1">{e.detail}</div>}
+                {e.errorMessage && <div className="mt-1 text-red-600">{e.errorMessage}</div>}
+              </div>
+            ))}
+          </div>
+        )}
+        {!c.canAskStatus && c.statusRefusal && status === 'submitting' && <p className="text-xs text-muted-foreground">{c.statusRefusal}</p>}
       </CardContent>
     </Card>
   );

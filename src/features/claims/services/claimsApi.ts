@@ -179,6 +179,19 @@ export interface FormItem { linkId: string | null; type: string | null; text: st
 export interface LegForm { id: number | null; url: string; title: string; kind: string | null; stage: 'pre' | 'post'; missing: boolean; consent: boolean; items: FormItem[]; answers: Record<string, string> }
 export interface DocumentRow { id: number; filename: string; contentType: string; label: string | null; code: string | null; stage: string; size: number; uploadedAt: string; source: string; sentAt: string | null; sentKind: string | null }
 export interface NamedDocument { code: string; display: string | null; forCode: string | null; stage: string; attached: DocumentRow | null }
+export interface EnquiryRow {
+  id: number; kind: string; stage: string | null; status: string; requestedAt: string; answeredAt: string | null;
+  answer: string | null; detail: string | null; errorMessage: string | null;
+}
+
+/** The withdrawal and "where it stands" part of the pre-authorisation (S9). */
+export interface PreauthCancel {
+  canCancel: boolean; cancelRefusal: string | null; canAskStatus: boolean; statusRefusal: string | null;
+  cancelReason: string | null; cancelReasonLabel: string | null; cancelNote: string | null; cancelRequestedAt: string | null;
+  withdrawnNumber: string | null; withdrawnRef: string | null; automatic: boolean; autoCancelHours: number; autoCancelAt: string | null;
+  enquiries: EnquiryRow[]; reasons: Record<string, string>;
+}
+
 export interface PreauthSend {
   status: string | null; nextKind: string | null; nextLabel: string | null; refusal: string | null; detailsSaved: boolean;
   submittedAt: string | null; settledAt: string | null; errorMessage: string | null; preauthRef: string | null; outcome: string | null;
@@ -268,6 +281,11 @@ export const claimsApi = {
   sendCard: (hospitalId: string, id: string) => ipdApiClient.get<PreauthSend>(`/claims/${id}/preauth/send`, p(hospitalId)),
   submit: (hospitalId: string, id: string, reply?: string) =>
     ipdApiClient.post<Done>(`/claims/${id}/preauth/submit`, { reply }, { ...p(hospitalId), timeout: 120_000 }),
+  cancelCard: (hospitalId: string, id: string) => ipdApiClient.get<PreauthCancel>(`/claims/${id}/preauth/cancel`, p(hospitalId)),
+  cancel: (hospitalId: string, id: string, reason: string, note: string) =>
+    ipdApiClient.post<Done>(`/claims/${id}/preauth/cancel`, { reason, note }, { ...p(hospitalId), timeout: 120_000 }),
+  askStatus: (hospitalId: string, id: string) =>
+    ipdApiClient.post<Done>(`/claims/${id}/preauth/status`, {}, { ...p(hospitalId), timeout: 120_000 }),
   benefitsCheck: (hospitalId: string, id: string) =>
     ipdApiClient.post<Done>(`/claims/${id}/benefits-check`, {}, { ...p(hospitalId), timeout: 60_000 }),
 };

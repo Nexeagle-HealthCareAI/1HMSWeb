@@ -10,7 +10,7 @@ const api: Record<string, Fn> = {
   fetchPlan: vi.fn(), searchPlan: vi.fn(), preauth: vi.fn(), addLine: vi.fn(), updateLines: vi.fn(), removeLine: vi.fn(),
   authRequirements: vi.fn(), benefitsCheck: vi.fn(), details: vi.fn(), saveDetails: vi.fn(), icd10: vi.fn(), doctors: vi.fn(),
   legForms: vi.fn(), saveForm: vi.fn(), documents: vi.fn(), attach: vi.fn(), dismiss: vi.fn(), removeDocument: vi.fn(), openDocument: vi.fn(),
-  sendCard: vi.fn(), submit: vi.fn(),
+  sendCard: vi.fn(), submit: vi.fn(), cancelCard: vi.fn(), cancel: vi.fn(), askStatus: vi.fn(),
 };
 vi.mock('../services/claimsApi', async () => {
   const real = await vi.importActual<typeof import('../services/claimsApi')>('../services/claimsApi');
@@ -136,8 +136,14 @@ describe('Claims desk', () => {
     eligibleAmount: null, enhancementNo: null, submissionKind: null, replyText: null, queryNote: null, items: null, payerErrors: [], payerNotes: [],
     letters: null, added: [], acknowledged: false, queryMode: 'resubmit', payerName: 'Test Insurer', linesTotal: 18600, lineCount: 1, ...o,
   });
+  const cancelCard = (o: Record<string, unknown> = {}) => ({
+    canCancel: false, cancelRefusal: null, canAskStatus: false, statusRefusal: null, cancelReason: null, cancelReasonLabel: null, cancelNote: null,
+    cancelRequestedAt: null, withdrawnNumber: null, withdrawnRef: null, automatic: false, autoCancelHours: 72, autoCancelAt: null, enquiries: [],
+    reasons: { patientrequest: 'Patient requested cancellation', other: 'Other reason' }, ...o,
+  });
   const withDraft = () => {
     api.sendCard.mockResolvedValue(sendCard());
+    api.cancelCard.mockResolvedValue(cancelCard());
     api.details.mockResolvedValue({ admissionDate: null, dischargeDate: null, savedAt: null, estimate: null, today: '2026-12-15', diagnoses: [], team: [] });
     api.doctors.mockResolvedValue([{ id: 'd1', name: 'Dr Test', specialty: 'General Medicine', hprId: null }]);
     api.legForms.mockResolvedValue({ forms: [], rulingAsked: false, proofRequired: false });
@@ -236,5 +242,37 @@ describe('Claims desk', () => {
     expect(api.removeLine).not.toHaveBeenCalled();
     fireEvent.click(await screen.findByRole('button', { name: 'Remove' , hidden: false }));
     await waitFor(() => expect(api.removeLine).toHaveBeenCalledWith('h1', 'c1', 9));
+  });
+
+  it('offers the withdrawal and the status question on a sent pre-authorisation, and shows the answers', async () => {
+    withDraft();
+    api.sendCard.mockResolvedValue(sendCard({ status: 'submitting', nextKind: null, nextLabel: null, requestedAmount: 18600 }));
+    api.cancelCard.mockResolvedValue(cancelCard({
+      canCancel: true, canAskStatus: true,
+      enquiries: [{ id: 1, kind: 'status', stage: 'preauth', status: 'answered', requestedAt: '2026-12-14T08:00:00Z', answeredAt: '2026-12-14T08:01:00Z',
+        answer: 'preauth-pending', detail: 'Under review', errorMessage: null }],
+    }));
+    api.preauth.mockResolvedValue(desk());
+    api.askStatus.mockResolvedValue({ success: true, message: 'Status enquiry sent to the payer.' });
+    wrap(<PreauthTab hospitalId="h1" caseId="c1" onChanged={() => {}} />, '/');
+    expect(await screen.findByText('preauth pending')).toBeInTheDocument();
+    expect(screen.getByText('Under review')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Ask where it stands/ }));
+    await waitFor(() => expect(api.askStatus).toHaveBeenCalledWith('h1', 'c1'));
+
+    fireEvent.click(screen.getByRole('button', { name: /^Withdraw$/ }));
+    expect(await screen.findByText('Why is it being withdrawn?', { exact: false })).toBeInTheDocument();
+    const go = screen.getAllByRole('button', { name: /^Withdraw$/ }).at(-1)!;
+    expect(go).toBeDisabled();
+    expect(api.cancel).not.toHaveBeenCalled();
+  });
+
+  it('warns before an approval is withdrawn on its own', async () => {
+    withDraft();
+    api.sendCard.mockResolvedValue(sendCard({ status: 'approved', nextKind: null, nextLabel: null, approvedAmount: 15000 }));
+    api.cancelCard.mockResolvedValue(cancelCard({ canCancel: true, autoCancelAt: '2026-12-17T08:00:00Z' }));
+    api.preauth.mockResolvedValue(desk());
+    wrap(<PreauthTab hospitalId="h1" caseId="c1" onChanged={() => {}} />, '/');
+    expect(await screen.findByText(/withdrawn on its own \(72 hours after the approval\)/)).toBeInTheDocument();
   });
 });

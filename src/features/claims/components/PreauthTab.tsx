@@ -18,7 +18,7 @@ import {
   type BenefitMatch, type LineInput, type PlanRow, type PlanSummary, type PreauthDesk, type RulingRequirement,
 } from '../services/claimsApi';
 import { errorMessage } from '../services/claimsSettingsApi';
-import { DetailsCard, DocumentsCard, FormsCard, SendCard } from './PreauthSend';
+import { DetailsCard, DocumentsCard, FormsCard, SendCard, WithdrawCard } from './PreauthSend';
 
 const when = (s?: string | null) => (s ? new Date(s).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) : '-');
 const TEN_MINUTES = 10 * 60 * 1000;
@@ -635,6 +635,9 @@ export const PreauthTab: React.FC<{ hospitalId: string; caseId: string; onChange
   return (
     <div className="space-y-5">
       {send.data?.status && sendCard}
+      {send.data?.status && (
+        <WithdrawCard hospitalId={hospitalId} caseId={caseId} status={send.data.status} version={version} busy={busy} ask={a => setAsk(a)} act={act} />
+      )}
       {!ready && <PlanCard plan={view.plan} busy={busy} confirm={setAsk} onFetch={refresh => void act(() => claimsApi.fetchPlan(hospitalId, caseId, refresh), 'Not sent')} />}
       {ready && view.plan && <PlanFacts plan={view.plan} />}
       {(ready || view.modes.customLines) && (
