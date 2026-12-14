@@ -2407,7 +2407,11 @@
     "timeOffPeriodsLabel": "समय बंद अवधि"
   },
   "bookingPopup": {
-    "currentSelection": "वर्तमान चयन"
+    "currentSelection": "वर्तमान चयन",
+    "doctorAndDate": "डॉक्टर और तारीख़",
+    "today": "आज",
+    "pickDate": "तारीख़ चुनें",
+    "pickDateAria": "कैलेंडर से दूसरी तारीख़ चुनें"
   },
   "patientForm": {
     "title": "अपॉइंटमेंट बुक करें",
@@ -2581,6 +2585,7 @@
         "Other": "अन्य"
       }
     },
+    "editTitle": "अपॉइंटमेंट संपादित करें",
     "editDescription": "मरीज़ का विवरण अपडेट करें या तारीख़ और समय बदलें।",
     "abhaStrip": {
       "titleEdit": "मरीज़ और ABHA (हेल्थ आईडी)",

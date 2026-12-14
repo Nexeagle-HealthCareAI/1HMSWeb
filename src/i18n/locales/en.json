@@ -2386,7 +2386,11 @@
     }
   },
   "bookingPopup": {
-    "currentSelection": "Current selection"
+    "currentSelection": "Current selection",
+    "doctorAndDate": "Doctor and date",
+    "today": "Today",
+    "pickDate": "Pick date",
+    "pickDateAria": "Pick another date from the calendar"
   },
   "patientForm": {
     "title": "Book Appointment",
@@ -2560,6 +2564,7 @@
         "Other": "Other"
       }
     },
+    "editTitle": "Edit Appointment",
     "editDescription": "Update patient details or reschedule the date and time.",
     "abhaStrip": {
       "titleEdit": "Patient & ABHA (Health ID)",
