@@ -60,6 +60,11 @@ const ProfilePage = lazy(() => import('@/features/profile/components/ProfilePage
 const TokenDetailsPage = lazy(() => import('@/features/appointment/pages/TokenDetailsPage').then(module => ({ default: module.default })));
 const NotFoundPage = lazy(() => import('@/components/shared/NotFoundPage').then(module => ({ default: module.default })));
 const PrescriptionVerificationPage = lazy(() => import('@/features/patient/pages/PrescriptionVerificationPage').then(module => ({ default: module.default })));
+const ClaimsListPage = lazy(() => import('@/features/claims/pages/ClaimsListPage').then(module => ({ default: module.ClaimsListPage })));
+const NewClaimPage = lazy(() => import('@/features/claims/pages/NewClaimPage').then(module => ({ default: module.NewClaimPage })));
+const ValidatingPage = lazy(() => import('@/features/claims/pages/ValidatingPage').then(module => ({ default: module.ValidatingPage })));
+const ClaimCasePage = lazy(() => import('@/features/claims/pages/ClaimCasePage').then(module => ({ default: module.ClaimCasePage })));
+const DiscoveryPage = lazy(() => import('@/features/claims/pages/DiscoveryPage').then(module => ({ default: module.DiscoveryPage })));
 const ClaimsSettingsPage = lazy(() => import('@/features/claims/pages/ClaimsSettingsPage').then(module => ({ default: module.ClaimsSettingsPage })));
 const PayerConfigPage = lazy(() => import('@/features/claims/pages/PayerConfigPage').then(module => ({ default: module.PayerConfigPage })));
 const SettingsPage = lazy(() => import('@/features/settings/pages/SettingsPage').then(module => ({ default: module.SettingsPage })));
@@ -362,6 +367,56 @@ export const AppRoutes: React.FC = () => {
                 <RouteGuard requiredPermissions={getRequiredPermissions('/configuration')}>
                   <MainLayout>
                     <AdminConfigModule />
+                  </MainLayout>
+                </RouteGuard>
+              }
+            />
+            <Route
+              path="/claims"
+              element={
+                <RouteGuard requiredPermissions={getRequiredPermissions('/claims')}>
+                  <MainLayout>
+                    <ClaimsListPage />
+                  </MainLayout>
+                </RouteGuard>
+              }
+            />
+            <Route
+              path="/claims/new"
+              element={
+                <RouteGuard requiredPermissions={getRequiredPermissions('/claims/new')}>
+                  <MainLayout>
+                    <NewClaimPage />
+                  </MainLayout>
+                </RouteGuard>
+              }
+            />
+            <Route
+              path="/claims/discover"
+              element={
+                <RouteGuard requiredPermissions={getRequiredPermissions('/claims/discover')}>
+                  <MainLayout>
+                    <DiscoveryPage />
+                  </MainLayout>
+                </RouteGuard>
+              }
+            />
+            <Route
+              path="/claims/:id/validating"
+              element={
+                <RouteGuard requiredPermissions={getRequiredPermissions('/claims/:id/validating')}>
+                  <MainLayout>
+                    <ValidatingPage />
+                  </MainLayout>
+                </RouteGuard>
+              }
+            />
+            <Route
+              path="/claims/:id"
+              element={
+                <RouteGuard requiredPermissions={getRequiredPermissions('/claims/:id')}>
+                  <MainLayout>
+                    <ClaimCasePage />
                   </MainLayout>
                 </RouteGuard>
               }
