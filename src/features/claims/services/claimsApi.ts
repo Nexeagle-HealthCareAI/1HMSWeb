@@ -179,6 +179,14 @@ export interface FormItem { linkId: string | null; type: string | null; text: st
 export interface LegForm { id: number | null; url: string; title: string; kind: string | null; stage: 'pre' | 'post'; missing: boolean; consent: boolean; items: FormItem[]; answers: Record<string, string> }
 export interface DocumentRow { id: number; filename: string; contentType: string; label: string | null; code: string | null; stage: string; size: number; uploadedAt: string; source: string; sentAt: string | null; sentKind: string | null }
 export interface NamedDocument { code: string; display: string | null; forCode: string | null; stage: string; attached: DocumentRow | null }
+/** One beneficiary verification attempt (D31), never with its token. */
+export interface BioAttempt {
+  id: number; stage: string; method: string; status: string; createdAt: string; verifiedAt: string | null;
+  tokenValid: boolean; refreshable: boolean; tokenExpiresAt: string | null; refreshExpiresAt: string | null; message: string | null;
+}
+export interface BioView { required: boolean; stage: string; attempts: BioAttempt[]; preauth: BioAttempt | null; discharge: BioAttempt | null; refusal: string | null }
+export interface BioStep { attempt: BioAttempt; qrUrl: string | null; captureStatus: string | null; message: string }
+
 export interface EnquiryRow {
   id: number; kind: string; stage: string | null; status: string; requestedAt: string; answeredAt: string | null;
   answer: string | null; detail: string | null; errorMessage: string | null;
@@ -281,6 +289,17 @@ export const claimsApi = {
   sendCard: (hospitalId: string, id: string) => ipdApiClient.get<PreauthSend>(`/claims/${id}/preauth/send`, p(hospitalId)),
   submit: (hospitalId: string, id: string, reply?: string) =>
     ipdApiClient.post<Done>(`/claims/${id}/preauth/submit`, { reply }, { ...p(hospitalId), timeout: 120_000 }),
+  biometric: (hospitalId: string, id: string, stage: string) => ipdApiClient.get<BioView>(`/claims/${id}/biometric`, p(hospitalId, { stage })),
+  bioInit: (hospitalId: string, id: string, stage: string, method: string) =>
+    ipdApiClient.post<BioStep>(`/claims/${id}/biometric/init`, { stage, method }, { ...p(hospitalId), timeout: 60_000 }),
+  bioCapture: (hospitalId: string, id: string, attemptId: number) =>
+    ipdApiClient.post<BioStep>(`/claims/${id}/biometric/${attemptId}/capture`, {}, { ...p(hospitalId), timeout: 60_000 }),
+  bioVerify: (hospitalId: string, id: string, attemptId: number, body: { pid?: string; aadhaarEncrypted?: string; mobile?: string }) =>
+    ipdApiClient.post<BioStep>(`/claims/${id}/biometric/${attemptId}/verify`, body, { ...p(hospitalId), timeout: 60_000 }),
+  bioRefresh: (hospitalId: string, id: string, attemptId: number) =>
+    ipdApiClient.post<BioStep>(`/claims/${id}/biometric/${attemptId}/refresh`, {}, { ...p(hospitalId), timeout: 60_000 }),
+  abhaCertificate: (hospitalId: string) =>
+    ipdApiClient.get<{ publicKey: string; algorithm: string }>('/claims/abha/certificate', p(hospitalId)),
   cancelCard: (hospitalId: string, id: string) => ipdApiClient.get<PreauthCancel>(`/claims/${id}/preauth/cancel`, p(hospitalId)),
   cancel: (hospitalId: string, id: string, reason: string, note: string) =>
     ipdApiClient.post<Done>(`/claims/${id}/preauth/cancel`, { reason, note }, { ...p(hospitalId), timeout: 120_000 }),

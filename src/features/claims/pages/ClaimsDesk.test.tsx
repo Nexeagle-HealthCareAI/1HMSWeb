@@ -11,6 +11,7 @@ const api: Record<string, Fn> = {
   authRequirements: vi.fn(), benefitsCheck: vi.fn(), details: vi.fn(), saveDetails: vi.fn(), icd10: vi.fn(), doctors: vi.fn(),
   legForms: vi.fn(), saveForm: vi.fn(), documents: vi.fn(), attach: vi.fn(), dismiss: vi.fn(), removeDocument: vi.fn(), openDocument: vi.fn(),
   sendCard: vi.fn(), submit: vi.fn(), cancelCard: vi.fn(), cancel: vi.fn(), askStatus: vi.fn(),
+  biometric: vi.fn(), bioInit: vi.fn(), bioCapture: vi.fn(), bioVerify: vi.fn(), bioRefresh: vi.fn(), abhaCertificate: vi.fn(),
 };
 vi.mock('../services/claimsApi', async () => {
   const real = await vi.importActual<typeof import('../services/claimsApi')>('../services/claimsApi');
@@ -141,9 +142,13 @@ describe('Claims desk', () => {
     cancelRequestedAt: null, withdrawnNumber: null, withdrawnRef: null, automatic: false, autoCancelHours: 72, autoCancelAt: null, enquiries: [],
     reasons: { patientrequest: 'Patient requested cancellation', other: 'Other reason' }, ...o,
   });
+  const bioView = (o: Record<string, unknown> = {}) => ({ required: false, stage: 'Preauth', attempts: [], preauth: null, discharge: null, refusal: null, ...o });
+  const attempt = (o: Record<string, unknown> = {}) => ({ id: 5, stage: 'Preauth', method: 'fingerprint', status: 'initiated', createdAt: '2026-12-14T08:00:00Z',
+    verifiedAt: null, tokenValid: false, refreshable: false, tokenExpiresAt: null, refreshExpiresAt: null, message: null, ...o });
   const withDraft = () => {
     api.sendCard.mockResolvedValue(sendCard());
     api.cancelCard.mockResolvedValue(cancelCard());
+    api.biometric.mockResolvedValue(bioView());
     api.details.mockResolvedValue({ admissionDate: null, dischargeDate: null, savedAt: null, estimate: null, today: '2026-12-15', diagnoses: [], team: [] });
     api.doctors.mockResolvedValue([{ id: 'd1', name: 'Dr Test', specialty: 'General Medicine', hprId: null }]);
     api.legForms.mockResolvedValue({ forms: [], rulingAsked: false, proofRequired: false });
@@ -274,5 +279,41 @@ describe('Claims desk', () => {
     api.preauth.mockResolvedValue(desk());
     wrap(<PreauthTab hospitalId="h1" caseId="c1" onChanged={() => {}} />, '/');
     expect(await screen.findByText(/withdrawn on its own \(72 hours after the approval\)/)).toBeInTheDocument();
+  });
+
+  it('authenticates the beneficiary with a pasted PID block where the insurer requires proof of presence', async () => {
+    withDraft();
+    api.biometric.mockResolvedValue(bioView({ required: true }));
+    api.preauth.mockResolvedValue(desk());
+    api.bioInit.mockResolvedValue({ attempt: attempt(), qrUrl: null, captureStatus: null, message: 'Fingerprint: capture on the device, then verify.' });
+    api.bioVerify.mockResolvedValue({ attempt: attempt({ status: 'verified' }), qrUrl: null, captureStatus: null, message: 'Beneficiary verified by fingerprint.' });
+    wrap(<PreauthTab hospitalId="h1" caseId="c1" onChanged={() => {}} />, '/');
+    expect(await screen.findByText('Required by this insurer')).toBeInTheDocument();
+    expect(screen.getByText('Not verified: the consent form stands in on the send')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Authenticate the beneficiary' }));
+    await waitFor(() => expect(api.bioInit).toHaveBeenCalledWith('h1', 'c1', 'Preauth', 'FINGERPRINT'));
+    const box = await screen.findByLabelText(/PID block from the device/);
+    const verify = screen.getByRole('button', { name: /Verify/ });
+    expect(verify).toBeDisabled();
+    fireEvent.change(box, { target: { value: '<PidData/>' } });
+    fireEvent.click(verify);
+    await waitFor(() => expect(api.bioVerify).toHaveBeenCalledWith('h1', 'c1', 5, { pid: '<PidData/>' }));
+  });
+
+  it('shows a live token without the token itself, and keeps the card away where proof is not needed', async () => {
+    withDraft();
+    api.biometric.mockResolvedValue(bioView({ required: true, preauth: attempt({ status: 'verified', verifiedAt: '2026-12-14T08:00:00Z', tokenValid: true, refreshable: true, tokenExpiresAt: '2026-12-14T08:30:00Z' }),
+      attempts: [attempt({ status: 'verified' }), attempt({ id: 4, status: 'failed', message: 'K-547: Invalid PID' })] }));
+    api.preauth.mockResolvedValue(desk());
+    const { unmount } = wrap(<PreauthTab hospitalId="h1" caseId="c1" onChanged={() => {}} />, '/');
+    expect(await screen.findByText('Verified, token live')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Refresh token/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Authenticate again' })).toBeInTheDocument();
+    unmount();
+
+    api.biometric.mockResolvedValue(bioView());
+    wrap(<PreauthTab hospitalId="h1" caseId="c1" onChanged={() => {}} />, '/');
+    await screen.findAllByText(/Pre-authorisation/);
+    expect(screen.queryByText('Beneficiary verification')).not.toBeInTheDocument();
   });
 });

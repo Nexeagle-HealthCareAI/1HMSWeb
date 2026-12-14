@@ -19,6 +19,7 @@ import {
 } from '../services/claimsApi';
 import { errorMessage } from '../services/claimsSettingsApi';
 import { DetailsCard, DocumentsCard, FormsCard, SendCard, WithdrawCard } from './PreauthSend';
+import { BeneficiaryCard } from './BeneficiaryCard';
 
 const when = (s?: string | null) => (s ? new Date(s).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) : '-');
 const TEN_MINUTES = 10 * 60 * 1000;
@@ -606,7 +607,8 @@ export const PreauthTab: React.FC<{ hospitalId: string; caseId: string; onChange
       toast({ title: res.message });
       return true;
     } catch (e) {
-      toast({ title: failTitle, description: errorMessage(e, 'Something went wrong.'), variant: 'destructive' });
+      const own = e instanceof Error && !(e as { isAxiosError?: boolean }).isAxiosError ? e.message : 'Something went wrong.';
+      toast({ title: failTitle, description: errorMessage(e, own), variant: 'destructive' });
       return false;
     } finally {
       setBusy(false);
@@ -634,6 +636,7 @@ export const PreauthTab: React.FC<{ hospitalId: string; caseId: string; onChange
 
   return (
     <div className="space-y-5">
+      <BeneficiaryCard hospitalId={hospitalId} caseId={caseId} stage="Preauth" busy={busy} act={act} version={version} />
       {send.data?.status && sendCard}
       {send.data?.status && (
         <WithdrawCard hospitalId={hospitalId} caseId={caseId} status={send.data.status} version={version} busy={busy} ask={a => setAsk(a)} act={act} />
