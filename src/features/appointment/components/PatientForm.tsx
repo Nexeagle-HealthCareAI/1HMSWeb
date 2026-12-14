@@ -845,7 +845,9 @@ export const PatientForm: React.FC<PatientFormProps> = ({
             hospitalId,
             appointmentId: response.appointmentId,
           });
-          if (r.posted || r.alreadyCharged) {
+          // Editing a visit that was billed before: nothing new happened to the bill, so do not say "charge added" (or "unpaid" for a paid visit).
+          const nothingNewOnTheBill = !!editAppointment && !r.posted && !r.paymentRecorded;
+          if ((r.posted || r.alreadyCharged) && !nothingNewOnTheBill) {
             const amount = r.consultFee.toLocaleString('en-IN', { minimumFractionDigits: 2 });
             toast({
               title: r.paymentRecorded ? t('patientForm.consultToast.collectedTitle') : t('patientForm.consultToast.addedTitle'),
