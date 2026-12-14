@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Loader2, RefreshCw, Send } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -14,11 +14,12 @@ import { Chip, type Tone } from '../components/claimsUi';
 import { Avatar, MemberCards } from '../components/MemberCards';
 import { claimsApi, rupees, STAGE_LABEL, STATUS, SUB_STAGE, type CaseView } from '../services/claimsApi';
 import { errorMessage } from '../services/claimsSettingsApi';
+import { PlanRowView, PreauthTab } from '../components/PreauthTab';
 
 // Tabs arrive phase by phase; until one is built it is not shown, and no next action points at it.
 const TABS: { key: string; label: string; built: boolean }[] = [
   { key: 'eligibility', label: 'Overview', built: true },
-  { key: 'preauth', label: 'Pre-authorisation', built: false },
+  { key: 'preauth', label: 'Pre-authorisation', built: true },
   { key: 'claim', label: 'Claim', built: false },
   { key: 'communication', label: 'Messages', built: false },
   { key: 'payments', label: 'Payments', built: false },
@@ -63,6 +64,19 @@ const Overview: React.FC<{ c: CaseView; hospitalId: string; reload: () => Promis
       toast({ title: 'Not done', description: errorMessage(e, 'The member could not be chosen.'), variant: 'destructive' });
     } finally {
       setBusy(false);
+    }
+  };
+
+  const fetchPlan = async (refresh: boolean) => {
+    setBusy(true);
+    try {
+      const res = await claimsApi.fetchPlan(hospitalId, c.id, refresh);
+      toast({ title: res.message });
+    } catch (e) {
+      toast({ title: 'Not sent', description: errorMessage(e, 'The request could not be sent.'), variant: 'destructive' });
+    } finally {
+      setBusy(false);
+      await reload();
     }
   };
 
@@ -130,7 +144,7 @@ const Overview: React.FC<{ c: CaseView; hospitalId: string; reload: () => Promis
         </CardHeader>
         <CardContent className="space-y-4">
           {c.errorMessage && <p className="text-sm text-red-600">{c.errorMessage}</p>}
-          {c.status === 'checking' && <p className="text-sm text-muted-foreground">Waiting for the insurer's answer. Press Refresh above to look again.</p>}
+          {c.status === 'checking' && <p className="text-sm text-muted-foreground">Waiting for the insurer's answer. This page checks every minute, or press Refresh above.</p>}
           {c.disposition && <p className="text-sm">{c.disposition}</p>}
           {(c.sumInsured !== null || c.used !== null) && (
             <div className="grid grid-cols-3 gap-3">
@@ -143,6 +157,7 @@ const Overview: React.FC<{ c: CaseView; hospitalId: string; reload: () => Promis
             </div>
           )}
           {c.checkedAt && <p className="text-xs text-muted-foreground">Last asked {new Date(c.checkedAt).toLocaleString('en-IN')}</p>}
+          {c.inForce && <PlanRowView plan={c.plan} busy={busy} onFetch={fetchPlan} />}
         </CardContent>
       </Card>
 
@@ -167,7 +182,21 @@ export const ClaimCasePage: React.FC = () => {
   const { id = '' } = useParams();
   const hospitalId = useAuthStore(s => s.hospitalId) || '';
   const [tab, setTab] = useState('eligibility');
-  const q = useQuery({ queryKey: ['claim', hospitalId, id], queryFn: () => claimsApi.get(hospitalId, id), enabled: !!hospitalId && !!id });
+  const client = useQueryClient();
+  // While something is with the insurer the case re-reads itself (the integrator chose every 60 seconds); Refresh stays.
+  const q = useQuery({
+    queryKey: ['claim', hospitalId, id],
+    queryFn: () => claimsApi.get(hospitalId, id),
+    enabled: !!hospitalId && !!id,
+    refetchInterval: query => {
+      const v = query.state.data;
+      return v && (v.status === 'checking' || v.plan?.status === 'fetching') ? Math.max(15, v.responsePollSeconds) * 1000 : false;
+    },
+  });
+  const refreshAll = () => {
+    void q.refetch();
+    void client.invalidateQueries({ queryKey: ['claim-preauth', hospitalId, id] });
+  };
   const c = q.data;
 
   if (c && c.provisional && c.purpose !== 'discovery') return <Navigate to={`/claims/${id}/validating`} replace />;
@@ -189,7 +218,7 @@ export const ClaimCasePage: React.FC = () => {
               <Chip tone="info">{c.claimNo}</Chip>
               <Chip tone={tone}>{STAGE_LABEL[c.stage] ?? c.stage}: {subLabel}</Chip>
               {c.openQueries > 0 && <Chip tone="warn">{c.openQueries === 1 ? '1 question from the insurer' : `${c.openQueries} questions from the insurer`}</Chip>}
-              <Button variant="outline" size="sm" onClick={() => q.refetch()} disabled={q.isFetching}>
+              <Button variant="outline" size="sm" onClick={refreshAll} disabled={q.isFetching}>
                 <RefreshCw className={`h-4 w-4 mr-2 ${q.isFetching ? 'animate-spin' : ''}`} />Refresh
               </Button>
             </div>
@@ -215,7 +244,8 @@ export const ClaimCasePage: React.FC = () => {
             </div>
           )}
 
-          {tab === 'eligibility' && <Overview c={c} hospitalId={hospitalId} reload={() => q.refetch()} />}
+          {tab === 'eligibility' && <Overview c={c} hospitalId={hospitalId} reload={async () => { await q.refetch(); void client.invalidateQueries({ queryKey: ['claim-preauth', hospitalId, id] }); }} />}
+          {tab === 'preauth' && <PreauthTab hospitalId={hospitalId} caseId={c.id} onChanged={() => void q.refetch()} />}
         </>
       )}
     </div>
