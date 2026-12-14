@@ -331,17 +331,20 @@ export const PatientForm: React.FC<PatientFormProps> = ({
     const d = new Date(iso);
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   };
+  // The day the visit will be on after saving: the selected slot for a new booking; in Edit, only a chosen new
+  // date counts (a visit that stays where it is is not a duplicate of anything).
+  const dayToCheck = editAppointment ? (rescheduleDate ? localDayKey(rescheduleDate.toISOString()) : null) : (selectedSlot?.date ?? null);
   const sameDayDuplicate = useMemo(() => {
-    if (!timeline?.history?.length || !selectedSlot?.date) return null;
+    if (!timeline?.history?.length || !dayToCheck) return null;
     return timeline.history.find(
       h => h.apptDate
-        && localDayKey(h.apptDate) === selectedSlot.date
+        && localDayKey(h.apptDate) === dayToCheck
         && (h.statusCode ?? '').toUpperCase() !== 'CANCELLED'
         // Editing an appointment naturally finds itself in its own doctor timeline — that's
         // not a duplicate, it's the record being edited.
         && h.appointmentId !== editAppointment?.appointmentId
     ) ?? null;
-  }, [timeline, selectedSlot?.date, editAppointment?.appointmentId]);
+  }, [timeline, dayToCheck, editAppointment?.appointmentId]);
 
   useEffect(() => {
     if (!doctor?.id) { setConsultCtx({ autoConsult: false, fee: 0 }); return; }
