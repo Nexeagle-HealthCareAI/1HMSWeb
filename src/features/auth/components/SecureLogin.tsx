@@ -33,12 +33,20 @@ const DEMO_LOGIN_EMAIL = import.meta.env.VITE_DEMO_LOGIN_EMAIL as string | undef
 const DEMO_LOGIN_PASSWORD = import.meta.env.VITE_DEMO_LOGIN_PASSWORD as string | undefined;
 const DEMO_LOGIN_HOSTNAME = '1hms-dev.nexeagle.com';
 
+/** Sign-up found that the account already exists (a lost answer after the final save): the login opens with the number filled in and a line of explanation. */
+export interface LoginNotice {
+  /** The mobile number to fill in. */
+  identifier: string;
+  message: string;
+}
+
 interface LoginProps {
   onLogin: () => void;
   onSwitchToRegister: () => void;
+  notice?: LoginNotice | null;
 }
 
-export const SecureLogin: React.FC<LoginProps> = ({ onLogin, onSwitchToRegister }) => {
+export const SecureLogin: React.FC<LoginProps> = ({ onLogin, onSwitchToRegister, notice }) => {
   const { setUser, setToken } = useAuthStore();
   const { invalidateAuth } = useInvalidateQueries();
   const queryClient = useQueryClient();
@@ -1042,8 +1050,14 @@ export const SecureLogin: React.FC<LoginProps> = ({ onLogin, onSwitchToRegister 
       isLoading={loginMutation.isPending}
       loadingMessage="Signing you in..."
     >
+      {notice && (
+        <p role="status" className="mb-4 rounded-lg border border-green-200 bg-green-50 p-3 text-sm text-green-800 dark:border-green-900 dark:bg-green-950/40 dark:text-green-200">
+          {notice.message}
+        </p>
+      )}
       {loginType === 'password' ? (
         <PasswordLoginForm
+          initialUserid={notice?.identifier}
           onLogin={handlePasswordLogin}
           onSwitchToOTP={() => setLoginType('otp')}
           onForgotPassword={() => setShowForgotPassword(true)}
@@ -1053,6 +1067,7 @@ export const SecureLogin: React.FC<LoginProps> = ({ onLogin, onSwitchToRegister 
         />
       ) : (
         <OTPLoginForm
+          initialMobile={notice?.identifier}
           onSendOTP={handleSendOTP}
           onVerifyOTP={handleVerifyOTP}
           onSwitchToPassword={() => setLoginType('password')}

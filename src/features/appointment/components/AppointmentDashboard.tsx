@@ -75,7 +75,6 @@ import {
 import { BookingPopup } from './BookingPopup';
 import { TokenPrintModal } from './TokenPrintModal';
 import { VitalsForm } from './VitalsForm';
-import { RescheduleDialog } from './RescheduleDialog';
 import { ConfirmPreAppointmentDialog } from './ConfirmPreAppointmentDialog';
 import { PatientForm } from './PatientForm';
 import { format as dateFnsFormat } from 'date-fns';
@@ -111,6 +110,7 @@ import { useAvailabilityRoster } from '@/features/doctor-calendar/hooks/useCalen
 import { DoctorCalendarPage } from '@/features/doctor-calendar/DoctorCalendarPage';
 import { useOnlineBookingPulse, type OnlineBookingAlert } from '../hooks/useOnlineBookingPulse';
 import { OnlineBookingAlerts } from './OnlineBookingAlerts';
+import { usePendingAbhaScan } from '@/features/abdm/store/pendingScan';
 import { AnimatedCount, LiveOnlineChip, NewPill, PulseRing } from './OnlineBookingLive';
 
 export const AppointmentDashboard = () => {
@@ -134,7 +134,9 @@ export const AppointmentDashboard = () => {
   const [selectedStatus, setSelectedStatus] = useState<string>('all');
   const [startDate, setStartDate] = useState<string>('');
   const [endDate, setEndDate] = useState<string>('');
-  const [showBooking, setShowBooking] = useState(false);
+  // A counter scan sent here from the ABHA board opens the booking pop-up at once; the patient form
+  // inside it takes the scan and fills itself.
+  const [showBooking, setShowBooking] = useState(() => usePendingAbhaScan.getState().peek() !== null);
   const [bookingRefreshToken, setBookingRefreshToken] = useState(0);
 
   // Sorting state
@@ -174,8 +176,6 @@ export const AppointmentDashboard = () => {
   const [doctorFeeMap, setDoctorFeeMap] = useState<Record<string, number>>({});
   const [labAttachmentModal, setLabAttachmentModal] = useState<{ open: boolean; patientId?: string; patientName?: string; appointmentId?: string; doctorId?: string }>({ open: false });
   const [labAttachments, setLabAttachments] = useState<Record<string, string[]>>({});
-  const [showRescheduleDialog, setShowRescheduleDialog] = useState(false);
-  const [appointmentToReschedule, setAppointmentToReschedule] = useState<AppointmentDetail | null>(null);
   const [showConfirmPreAppointmentDialog, setShowConfirmPreAppointmentDialog] = useState(false);
   const [appointmentToConfirm, setAppointmentToConfirm] = useState<AppointmentDetail | null>(null);
   const [showEditAppointment, setShowEditAppointment] = useState(false);
@@ -239,17 +239,6 @@ export const AppointmentDashboard = () => {
   const handleLabAttachmentsChange = (next: string[]) => {
     if (!labAttachmentModal.patientId) return;
     setLabAttachments((prev) => ({ ...prev, [labAttachmentModal.patientId]: next }));
-  };
-
-  const handleRescheduleClick = (appointment: AppointmentDetail) => {
-    if (isSubscriptionReadOnly) { blockAction('Rescheduling appointments'); return; }
-    setAppointmentToReschedule(appointment);
-    setShowRescheduleDialog(true);
-  };
-
-  const handleRescheduleSuccess = () => {
-    // Refresh list after successful reschedule
-    if (refetch) refetch();
   };
 
   const handleConfirmPreAppointmentClick = (appointment: AppointmentDetail) => {
@@ -2095,14 +2084,6 @@ export const AppointmentDashboard = () => {
                                       )}
                                       <DropdownMenuItem
                                         disabled={isSubscriptionReadOnly || ['COMPLETED', 'CANCELLED'].includes(appointment.finalStatusCode)}
-                                        onClick={() => handleRescheduleClick(appointment)}
-                                        className="rounded-lg gap-2.5 py-2 px-2.5 text-xs font-bold text-brand-600 dark:text-brand-400 focus:text-brand-700 focus:bg-brand-50 dark:focus:bg-brand-900/20 cursor-pointer transition-colors"
-                                      >
-                                        <CalendarClock className="h-3.5 w-3.5 opacity-80" />
-                                        Reschedule
-                                      </DropdownMenuItem>
-                                      <DropdownMenuItem
-                                        disabled={isSubscriptionReadOnly || ['COMPLETED', 'CANCELLED'].includes(appointment.finalStatusCode)}
                                         onClick={() => handleEditClick(appointment)}
                                         className="rounded-lg gap-2.5 py-2 px-2.5 text-xs font-bold text-slate-600 dark:text-slate-300 focus:text-slate-800 focus:bg-slate-100 dark:focus:bg-slate-800 cursor-pointer transition-colors"
                                       >
@@ -2825,17 +2806,6 @@ export const AppointmentDashboard = () => {
         tokenData={tokenPrintData}
       />
 
-      {
-        appointmentToReschedule && (
-          <RescheduleDialog
-            open={showRescheduleDialog}
-            onOpenChange={setShowRescheduleDialog}
-            appointment={appointmentToReschedule}
-            onSuccess={handleRescheduleSuccess}
-            enableDoctorSelection={true}
-          />
-        )
-      }
       {
         appointmentToConfirm && (
           <ConfirmPreAppointmentDialog

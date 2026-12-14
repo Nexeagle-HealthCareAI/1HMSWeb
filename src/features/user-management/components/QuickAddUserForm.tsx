@@ -104,9 +104,19 @@ export const QuickAddUserForm: React.FC<Props> = ({ open, onOpenChange, onAdded,
 
   // Departments to pick from (cascades into specializations). Same source the doctor profile uses.
   const departmentsQuery = useDepartmentApi.getGlobalDepartments();
-  const departmentOptions = useMemo(() => (departmentsQuery.data?.departments ?? [])
-    .filter(d => d.isActive && d.departmentID && d.name?.trim())
-    .map(d => ({ id: String(d.departmentID), name: d.name })), [departmentsQuery.data]);
+  // The clinic's own departments (typed at sign-up or added later) are not in the shared list; they come with the hospital's.
+  const currentHospitalId = useAuthStore((state) => state.hospitalId);
+  const hospitalDepartmentsQuery = useDepartmentApi.getDepartmentsByHospitalId(currentHospitalId || '');
+  const departmentOptions = useMemo(() => {
+    const shared = (departmentsQuery.data?.departments ?? [])
+      .filter(d => d.isActive && d.departmentID && d.name?.trim())
+      .map(d => ({ id: String(d.departmentID), name: d.name }));
+    const known = new Set(shared.map(d => d.id));
+    const own = (hospitalDepartmentsQuery.data?.departments ?? [])
+      .filter(d => d.isActive && d.departmentID && !known.has(String(d.departmentID)) && d.name?.trim())
+      .map(d => ({ id: String(d.departmentID), name: d.name }));
+    return [...shared, ...own];
+  }, [departmentsQuery.data, hospitalDepartmentsQuery.data]);
   const selectedDepartment = departmentOptions.find(d => d.id === form.department) || null;
 
   const reset = () => { setForm({ ...EMPTY }); setSpecializations([]); setShowPwd(false); setCreated(null); setCopied(false); setSendingChannel(null); };

@@ -90,3 +90,28 @@ describe('fhirSummary', () => {
     expect(resourceLine(undefined)).toBeUndefined();
   });
 });
+
+describe('bills received from another facility', () => {
+  it('lists each item with its amount after discount and tax', () => {
+    const bill = {
+      resourceType: 'Bundle',
+      entry: [
+        { fullUrl: 'urn:uuid:c', resource: { resourceType: 'Composition', title: 'Invoice', section: [{ title: 'Invoice details', entry: [{ reference: 'urn:uuid:i' }] }] } },
+        { fullUrl: 'urn:uuid:ch1', resource: { resourceType: 'ChargeItem', productCodeableConcept: { text: 'Consultation' }, quantity: { value: 1 } } },
+        { fullUrl: 'urn:uuid:ch2', resource: { resourceType: 'ChargeItem', productCodeableConcept: { text: 'CRP test' }, quantity: { value: 2 } } },
+        { fullUrl: 'urn:uuid:i', resource: {
+          resourceType: 'Invoice', totalGross: { value: 1200 },
+          lineItem: [
+            { chargeItemReference: { reference: 'urn:uuid:ch1' }, priceComponent: [{ type: 'base', amount: { value: 500 } }] },
+            { chargeItemReference: { reference: 'urn:uuid:ch2' }, priceComponent: [{ type: 'base', amount: { value: 800 } }, { type: 'discount', amount: { value: 100 } }] },
+          ],
+        } },
+      ],
+    };
+    expect(summariseFhirBundle(bill).sections[0].lines).toEqual([
+      'Bill with 2 items, total INR 1200',
+      'Consultation: INR 500',
+      'CRP test × 2: INR 700',
+    ]);
+  });
+});

@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -8,7 +7,7 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { UserCog, Loader2, CheckCircle2, Pencil, RefreshCw, QrCode, Download, PowerOff, CreditCard } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { abdmApi, type AbhaAccountSummary } from '../services/abdmApi';
-import { onlyDigits } from '../utils/aadhaar';
+import { onlyDigits, INVALID_MOBILE } from '../utils/aadhaar';
 
 type Step = 'verify' | 'otp' | 'edit';
 type LoginHint = 'mobile' | 'aadhaar' | 'abha-number';
@@ -151,7 +150,7 @@ export const EditAbhaProfileWizard: React.FC<Props> = ({ hospitalId, account, op
 
   const sendMobileUpdateOtp = async () => {
     const clean = newMobile.replace(/\D/g, '');
-    if (clean.length !== 10) { toast({ title: 'Enter a valid 10-digit mobile number', variant: 'destructive' }); return; }
+    if (clean.length !== 10) { toast({ title: INVALID_MOBILE, variant: 'destructive' }); return; }
     setBusy(true);
     try {
       const res = await abdmApi.requestUpdateMobileOtp(hospitalId, sessionTxnId, clean);
@@ -288,19 +287,19 @@ export const EditAbhaProfileWizard: React.FC<Props> = ({ hospitalId, account, op
   };
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="right" className="w-full sm:max-w-md flex flex-col p-0 overflow-hidden">
-        <SheetHeader className="px-5 sm:px-6 pt-5 pb-4 shrink-0 bg-white dark:bg-zinc-950 border-b border-zinc-100 dark:border-zinc-800">
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-3xl max-h-[90vh] flex flex-col gap-0 p-0 overflow-hidden">
+        <DialogHeader className="px-5 sm:px-6 pt-5 pb-4 shrink-0 bg-white dark:bg-zinc-950 border-b border-zinc-100 dark:border-zinc-800">
           <div className="flex items-center gap-3">
             <div className="h-10 w-10 rounded-xl bg-brand-50 dark:bg-brand-950/30 border border-brand-100 dark:border-brand-900/30 flex items-center justify-center shadow-inner">
               <UserCog className="h-5 w-5 text-brand-600 dark:text-brand-400" />
             </div>
             <div>
-              <SheetTitle className="text-base font-extrabold">Edit ABHA profile</SheetTitle>
-              <SheetDescription className="text-xs font-mono">{account.abhaNumber}</SheetDescription>
+              <DialogTitle className="text-base font-extrabold">Edit ABHA profile</DialogTitle>
+              <DialogDescription className="text-xs font-mono">{account.abhaNumber}</DialogDescription>
             </div>
           </div>
-        </SheetHeader>
+        </DialogHeader>
 
         <div className="flex-1 overflow-y-auto px-5 sm:px-6 py-5 space-y-4">
           {step === 'verify' && (
@@ -454,7 +453,7 @@ export const EditAbhaProfileWizard: React.FC<Props> = ({ hospitalId, account, op
             </div>
           )}
         </div>
-      </SheetContent>
+      </DialogContent>
 
       <Dialog open={qrOpen} onOpenChange={setQrOpen}>
         <DialogContent className="sm:max-w-xs">
@@ -482,6 +481,6 @@ export const EditAbhaProfileWizard: React.FC<Props> = ({ hospitalId, account, op
           </Button>
         </DialogContent>
       </Dialog>
-    </Sheet>
+    </Dialog>
   );
 };

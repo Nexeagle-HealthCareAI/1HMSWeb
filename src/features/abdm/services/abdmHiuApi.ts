@@ -23,6 +23,14 @@ export interface AbdmHiuConsent {
   updatedAt: string;
 }
 
+/** The patient the request list is for: NHA's screen checks ask for the name and ABHA number. */
+export interface AbdmHiuPatient {
+  patientId: string;
+  name?: string | null;
+  abhaNumber?: string | null;
+  abhaAddress?: string | null;
+}
+
 export interface AbdmReceivedRecordSummary {
   receivedRecordId: string;
   consentId: string;
@@ -90,7 +98,7 @@ export const abdmHiuApi = {
     apiClient.post<{ success: boolean; consent: AbdmHiuConsent }>('/abdm/hiu/consents', ask),
 
   getConsents: (hospitalId: string, patientId?: string) =>
-    apiClient.get<{ success: boolean; consents: AbdmHiuConsent[] }>(
+    apiClient.get<{ success: boolean; patient?: AbdmHiuPatient | null; consents: AbdmHiuConsent[] }>(
       `/abdm/hiu/consents?hospitalId=${q(hospitalId)}${patientId ? `&patientId=${q(patientId)}` : ''}`),
 
   /** For a request that has waited: asks ABDM where it stands. The answer arrives a moment later, so reload after. */

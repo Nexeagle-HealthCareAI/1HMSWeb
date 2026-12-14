@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -9,7 +9,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { AbhaRegisterPatient } from './AbhaRegisterPatient';
 import { useToast } from '@/hooks/use-toast';
 import { abdmApi, type AbdmProfileResponse, type AbdmFindAbhaCandidate, type AbdmProfileShareItem } from '../services/abdmApi';
-import { INVALID_AADHAAR, MAX_RESENDS_MESSAGE, isAbhaAddress, isValidAadhaar, onlyDigits } from '../utils/aadhaar';
+import { INVALID_AADHAAR, MAX_RESENDS_MESSAGE, isAbhaAddress, isValidAadhaar, onlyDigits, INVALID_MOBILE } from '../utils/aadhaar';
 
 type Step = 'login' | 'pick' | 'otp' | 'confirm';
 type LoginHint = 'mobile' | 'aadhaar' | 'abha-number' | 'abha-address';
@@ -166,6 +166,16 @@ export const LinkExistingAbhaWizard: React.FC<Props> = ({ hospitalId, open, onOp
     return true;
   };
 
+  // After an Aadhaar OTP, ABDM answers ABDM-1114 when no ABHA is registered for that Aadhaar
+  // (VRFY_ABHA_403): say so in NHA's words and offer to create one with this Aadhaar.
+  const noAbhaForAadhaar = (message?: string | null): boolean => {
+    if (loginHint !== 'aadhaar' || !message || !/ABDM-1114|No ABHA user registered/i.test(message)) return false;
+    setNotFound({ message: 'No ABHA user registered with this Aadhaar Number.', aadhaar: loginId.replace(/\D/g, '') });
+    setOtp('');
+    setStep('login');
+    return true;
+  };
+
   const handleOpenChange = (v: boolean) => {
     if (!v) reset();
     onOpenChange(v);
@@ -181,7 +191,7 @@ export const LinkExistingAbhaWizard: React.FC<Props> = ({ hospitalId, open, onOp
     if (!clean) { toast({ title: `Enter the ${HINT_LABEL[loginHint].toLowerCase()}`, variant: 'destructive' }); return false; }
     if (loginHint === 'aadhaar' && !isValidAadhaar(clean)) { toast({ title: INVALID_AADHAAR, variant: 'destructive' }); return false; }
     if (loginHint === 'mobile' && !/^[6-9]\d{9}$/.test(clean.replace(/\D/g, '').replace(/^(91|0)(?=\d{10}$)/, ''))) {
-      toast({ title: 'Enter a valid 10-digit mobile number', variant: 'destructive' }); return false;
+      toast({ title: INVALID_MOBILE, variant: 'destructive' }); return false;
     }
     if (loginHint === 'abha-number' && clean.replace(/\D/g, '').length !== 14) { toast({ title: 'Enter the 14-digit ABHA number', variant: 'destructive' }); return false; }
     if (loginHint === 'abha-address' && !isAbhaAddress(clean)) { toast({ title: 'Enter the ABHA address in full, like name@abdm', variant: 'destructive' }); return false; }
@@ -282,11 +292,16 @@ export const LinkExistingAbhaWizard: React.FC<Props> = ({ hospitalId, open, onOp
       const res = loginHint === 'abha-address'
         ? await abdmApi.verifyLoginOtp(hospitalId, txnId, clean, 'abha-address', { loginId: loginId.trim(), otpSystem })
         : await abdmApi.verifyLoginOtp(hospitalId, txnId, clean, otpSystem === 'aadhaar' ? 'aadhaar' : 'mobile');
-      if (!res.success) { fail(res.message); return; }
+      if (!res.success) {
+        if (!noAbhaForAadhaar(res.message)) fail(res.message);
+        return;
+      }
       setProfile(res);
       setStep('confirm');
     } catch (e: any) {
-      fail((e?.response?.data?.Message ?? e?.response?.data?.message) || e?.message);
+      const message = (e?.response?.data?.Message ?? e?.response?.data?.message) || e?.message;
+      if (noAbha(e) || noAbhaForAadhaar(message)) { setStep('login'); return; }
+      fail(message);
     } finally {
       setBusy(false);
     }
@@ -314,16 +329,16 @@ export const LinkExistingAbhaWizard: React.FC<Props> = ({ hospitalId, open, onOp
   const stepIndex = steps.indexOf(step);
 
   return (
-    <Sheet open={open} onOpenChange={handleOpenChange}>
-      <SheetContent side="right" className="w-full sm:max-w-md flex flex-col p-0 overflow-hidden">
-        <SheetHeader className="px-5 sm:px-6 pt-5 pb-4 shrink-0 bg-white dark:bg-zinc-950 border-b border-zinc-100 dark:border-zinc-800">
+    <Dialog open={open} onOpenChange={handleOpenChange}>
+      <DialogContent className="sm:max-w-4xl max-h-[90vh] flex flex-col gap-0 p-0 overflow-hidden">
+        <DialogHeader className="px-5 sm:px-6 pt-5 pb-4 shrink-0 bg-white dark:bg-zinc-950 border-b border-zinc-100 dark:border-zinc-800">
           <div className="flex items-center gap-3">
             <div className="h-10 w-10 rounded-xl bg-brand-50 dark:bg-brand-950/30 border border-brand-100 dark:border-brand-900/30 flex items-center justify-center shadow-inner">
               <Link2 className="h-5 w-5 text-brand-600 dark:text-brand-400" />
             </div>
             <div>
-              <SheetTitle className="text-base font-extrabold">Link existing ABHA</SheetTitle>
-              <SheetDescription className="text-xs">{STEP_LABELS[step]}</SheetDescription>
+              <DialogTitle className="text-base font-extrabold">Link existing ABHA</DialogTitle>
+              <DialogDescription className="text-xs">{STEP_LABELS[step]}</DialogDescription>
             </div>
           </div>
           <div className="flex items-center gap-1 pt-1">
@@ -331,7 +346,7 @@ export const LinkExistingAbhaWizard: React.FC<Props> = ({ hospitalId, open, onOp
               <div key={s} className={`h-1.5 flex-1 rounded-full ${i <= stepIndex ? 'bg-primary' : 'bg-muted'}`} />
             ))}
           </div>
-        </SheetHeader>
+        </DialogHeader>
 
         <div className="flex-1 overflow-y-auto px-5 sm:px-6 py-5 space-y-4">
         {step === 'login' && (
@@ -357,7 +372,7 @@ export const LinkExistingAbhaWizard: React.FC<Props> = ({ hospitalId, open, onOp
               <Label>Identify by</Label>
               <RadioGroup
                 value={loginHint}
-                onValueChange={v => { setLoginHint(v as LoginHint); setLoginId(''); if (choosesOtp(v as LoginHint)) setFindMode(false); }}
+                onValueChange={v => { setLoginHint(v as LoginHint); setLoginId(''); setNotFound(null); if (choosesOtp(v as LoginHint)) setFindMode(false); }}
                 className="flex flex-wrap gap-x-4 gap-y-2"
               >
                 <div className="flex items-center gap-2">
@@ -550,7 +565,7 @@ export const LinkExistingAbhaWizard: React.FC<Props> = ({ hospitalId, open, onOp
           </div>
         )}
         </div>
-      </SheetContent>
-    </Sheet>
+      </DialogContent>
+    </Dialog>
   );
 };

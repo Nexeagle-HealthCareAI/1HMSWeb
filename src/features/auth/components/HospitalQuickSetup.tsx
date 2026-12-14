@@ -169,10 +169,13 @@ export const reverseGeocode = async (lat: number, lng: number): Promise<Partial<
     const feature = (await res.json())?.features?.[0];
     if (!feature) return null;
     const parts: { id: string; text: string }[] = [{ id: feature.id as string, text: feature.text as string }, ...((feature.context as { id: string; text: string }[]) ?? [])];
-    const pick = (...prefixes: string[]) => parts.find(p => prefixes.some(prefix => p.id?.startsWith(prefix)))?.text ?? '';
+    // The first kind that is present wins, in the order asked: Mapbox lists the smallest area first, so a
+    // neighbourhood (locality) would otherwise be taken as the city ahead of the town (place).
+    const pick = (...prefixes: string[]) =>
+      prefixes.map(prefix => parts.find(p => p.id?.startsWith(prefix))?.text).find(Boolean) ?? '';
     return {
       location: (feature.place_name as string) ?? '',
-      city: pick('place', 'locality', 'district'),
+      city: pick('place', 'district', 'locality'),
       state: pick('region'),
       country: pick('country'),
       pincode: pick('postcode'),

@@ -156,7 +156,7 @@ export const AbdmDashboard: React.FC = () => {
             Patients who scan the hospital QR with their ABHA app appear here. Book appointment takes you to the booking page; choose a doctor and time, and the patient form opens with their details filled.
           </p>
           <CounterScanPanel hospitalId={hospitalId} mode="counter" onHandled={onWizardDone} onOpenSetup={() => changeTab('setup')} onWaitingCount={setWaiting}
-            onBook={(item) => { usePendingAbhaScan.getState().setScan(item); navigate('/appointment-booking'); }}
+            onBook={(item) => { usePendingAbhaScan.getState().setScan(item); navigate('/appointment-dashboard'); }}
           />
         </TabsContent>
 

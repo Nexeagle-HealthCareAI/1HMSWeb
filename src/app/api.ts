@@ -84,6 +84,11 @@ export const API_ENDPOINTS = {
     SIGN_UP: 'auth/user/register',
     OTP_CHECKER: 'auth/otp/verify',
     MAGIC_LINK_EXCHANGE: 'auth/magic-link/exchange',
+    // New sign-up (decision B26): the number is proved first with no account; the account and clinic are created together at the end.
+    SIGNUP_SEND_OTP: 'auth/signup/otp/send',
+    SIGNUP_VERIFY_OTP: 'auth/signup/otp/verify',
+    SIGNUP_COMPLETE: 'auth/signup/complete',
+    SIGNUP_PRACTICE_OPTIONS: 'auth/signup/practice-options',
     SET_PASSWORD: 'auth/user/password?scope=set-password',
     RESET_PASSWORD: 'auth/user/password?scope=reset-password',
     CHANGE_PASSWORD: 'auth/user/password?scope=change-password',
@@ -92,6 +97,9 @@ export const API_ENDPOINTS = {
     PERMISSIONS: 'user/permissions',
     GET_DETAILS: (userId: string) => `user/get-user-details?userId=${userId}`,
     UPDATE_DETAILS: 'user/update-user-details',
+    // Changing your own mobile number or e-mail: the new value is saved only after the code sent to it is entered.
+    CONTACT_CHANGE_REQUEST: 'user/contact-change/request',
+    CONTACT_CHANGE_CONFIRM: 'user/contact-change/confirm',
     UPLOAD_PROFILE_PICTURE: 'user/profile-picture/upload',
     GET_PROFILE_PICTURE: (userId: string) => `user/profile-picture/${userId}`,
     REMOVE_PROFILE_PICTURE: 'user/profile-picture/remove',

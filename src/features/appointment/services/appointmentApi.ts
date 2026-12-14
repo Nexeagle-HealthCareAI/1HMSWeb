@@ -183,6 +183,9 @@ export interface PatientVitalsResponse {
 }
 
 export interface RegisterAppointmentRequest {
+  // Edit only: the reason for a major correction to the patient, or an admin's approval (see the API's PatientDetailChangeGuard).
+  patientChangeReason?: string;
+  patientChangeIdentityDocumentSeen?: boolean;
   patient: {
     fullName: string;
     mobile: string;
@@ -209,7 +212,8 @@ export interface RegisterAppointmentRequest {
   };
   doctorId: string;
   apptDate: string;
-  startAt: string;
+  // Omitted when only the date changes: the server then gives the first free time of that day.
+  startAt?: string;
   reason: string;
   slotTimeInMinutes: number;
   userId: string;
@@ -231,6 +235,8 @@ export interface RegisterAppointmentResponse {
   billRefunded?: boolean;
   refundAmount?: number;
   refundReceiptNo?: string;
+  // Heads-ups that do not stop the change, such as a slot that already has patients.
+  warnings?: { code: string; message: string }[];
 }
 
 export interface PatientSearchRequest {

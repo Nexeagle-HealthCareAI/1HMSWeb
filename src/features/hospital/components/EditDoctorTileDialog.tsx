@@ -57,6 +57,8 @@ export const EditDoctorTileDialog: React.FC<EditDoctorTileDialogProps> = ({
   const { t } = useTranslation();
   const { toast } = useToast();
   const { data: departmentsResponse } = useDepartmentApi.getGlobalDepartments();
+  // The clinic's own departments (typed at sign-up or added later) are not in the shared list; they come with the hospital's.
+  const { data: hospitalDepartmentsResponse } = useDepartmentApi.getDepartmentsByHospitalId(hospitalId || '');
 
   const [photoUrl, setPhotoUrl] = useState('');
   const [licenseNumber, setLicenseNumber] = useState('');
@@ -107,10 +109,15 @@ export const EditDoctorTileDialog: React.FC<EditDoctorTileDialogProps> = ({
 
   const departmentOptions = useMemo(() => {
     if (!departmentsResponse?.departments) return [];
-    return departmentsResponse.departments
+    const shared = departmentsResponse.departments
       .filter((dept) => dept.isActive && dept.departmentID && dept.name?.trim())
       .map((dept) => ({ id: String(dept.departmentID), name: dept.name }));
-  }, [departmentsResponse]);
+    const known = new Set(shared.map((dept) => dept.id));
+    const own = (hospitalDepartmentsResponse?.departments ?? [])
+      .filter((dept) => dept.isActive && dept.departmentID && !known.has(String(dept.departmentID)) && dept.name?.trim())
+      .map((dept) => ({ id: String(dept.departmentID), name: dept.name }));
+    return [...shared, ...own];
+  }, [departmentsResponse, hospitalDepartmentsResponse]);
 
   const selectedDepartment = departmentOptions.find((d) => d.id === departmentId) || null;
 

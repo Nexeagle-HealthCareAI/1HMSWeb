@@ -7,6 +7,8 @@ import { test, expect, type Locator, type Page } from '@playwright/test';
 //   ->  clinic and location  ->  email and password  ->  signed in
 //
 // Follows the three-step registration, which the Dev build switches on (VITE_NEW_ONBOARDING in deploy-web.yml).
+// No account exists until the last step: the number is proved with auth/signup/otp/*, and Start makes ONE call, auth/signup/complete, that
+// creates the account and the clinic together (decision B26). The screens and this journey are unchanged; the Dev API needs those three calls.
 //
 // Needs E2E_BASE_URL plus E2E_TESTER_MOBILE and E2E_TESTER_RESET_KEY (see e2e/README.md); skipped without them.
 // It runs in its own Playwright project ("onboarding"): no saved login, since it starts signed out.
@@ -41,10 +43,10 @@ test.describe('Registration and onboarding (tester number)', () => {
     await page.goto('/login');
     await shown(page, page.getByRole('button', { name: 'Register Now' })).click();
 
-    // Step 1. Name and mobile number; 'I also treat patients' is switched off, so this tester registers as Admin.
+    // Step 1. Name and mobile number; this tester picks the 'Admin' card, so no practice details are asked.
     const exact = (label: string) => page.getByLabel(label, { exact: true });
     await exact('Your full name').fill('Tester Admin');
-    await page.getByRole('switch').click();
+    await page.getByRole('button', { name: /I only manage the clinic/ }).click();
     await exact('Mobile Number').fill(MOBILE);
     await page.getByRole('button', { name: 'Continue' }).click();
     // For a tester number the code comes back to the page.

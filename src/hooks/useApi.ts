@@ -50,6 +50,11 @@ export const useAuthApi = {
   // Verify OTP
   verifyOTP: (options?: RequestOptions) => createMutationHook(authApi.verifyOTP, options),
 
+  // New sign-up (decision B26): prove the number first, create the account only at the end
+  signupSendOtp: (options?: RequestOptions) => createMutationHook(authApi.signupSendOtp, options),
+  signupVerifyOtp: (options?: RequestOptions) => createMutationHook(authApi.signupVerifyOtp, options),
+  signupComplete: (options?: RequestOptions) => createMutationHook(authApi.signupComplete, options),
+
   // Set password (for registration)
   setPassword: (options?: RequestOptions) => createMutationHook(authApi.setPassword, options),
 

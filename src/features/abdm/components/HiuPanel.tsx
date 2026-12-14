@@ -11,7 +11,7 @@ import { FileDown, FileText, Loader2, RefreshCw, Search, Send } from 'lucide-rea
 import { useToast } from '@/hooks/use-toast';
 import {
   ABDM_PURPOSES, ABDM_RECORD_TYPES, abdmHiuApi, abdmHiuStatusText, defaultAskDates,
-  type AbdmHiuConsent, type AbdmHiuConsentStatus, type AbdmReceivedRecord, type AbdmReceivedRecordSummary,
+  type AbdmHiuConsent, type AbdmHiuConsentStatus, type AbdmHiuPatient, type AbdmReceivedRecord, type AbdmReceivedRecordSummary,
 } from '../services/abdmHiuApi';
 import { openAttachment, summariseFhirBundle } from '../utils/fhirSummary';
 import { abdmUtc } from '../services/abdmApi';
@@ -52,6 +52,7 @@ export const HiuPanel: React.FC<Props> = ({ hospitalId }) => {
   const [patientDraft, setPatientDraft] = useState('');
   const [patientId, setPatientId] = useState('');
   const [consents, setConsents] = useState<AbdmHiuConsent[]>([]);
+  const [patient, setPatient] = useState<AbdmHiuPatient | null>(null);
   const [records, setRecords] = useState<AbdmReceivedRecordSummary[]>([]);
   const [loading, setLoading] = useState(false);
 
@@ -61,6 +62,7 @@ export const HiuPanel: React.FC<Props> = ({ hospitalId }) => {
   const [from, setFrom] = useState(dates.from);
   const [to, setTo] = useState(dates.to);
   const [eraseAt, setEraseAt] = useState(dates.eraseAt);
+  const [eraseTime, setEraseTime] = useState('23:59');
   const [asking, setAsking] = useState(false);
 
   const [openRecord, setOpenRecord] = useState<AbdmReceivedRecord | null>(null);
@@ -95,6 +97,7 @@ export const HiuPanel: React.FC<Props> = ({ hospitalId }) => {
     try {
       const [c, r] = await Promise.all([abdmHiuApi.getConsents(hospitalId, id), abdmHiuApi.getRecords(hospitalId, id)]);
       setConsents(c.consents || []);
+      setPatient(c.patient ?? null);
       setRecords(r.records || []);
     } catch (e) {
       toast({ title: 'Could not load', description: errorText(e), variant: 'destructive' });
@@ -116,11 +119,15 @@ export const HiuPanel: React.FC<Props> = ({ hospitalId }) => {
   const ask = async () => {
     if (types.length === 0) { toast({ title: 'Choose at least one kind of record', variant: 'destructive' }); return; }
     if (from >= to) { toast({ title: 'The "from" date must be before the "to" date', variant: 'destructive' }); return; }
+    const keepUntil = new Date(`${eraseAt}T${eraseTime || '23:59'}`);
+    if (Number.isNaN(keepUntil.getTime()) || keepUntil.getTime() < Date.now() + 2 * 60_000) {
+      toast({ title: '"Keep until" must be at least 2 minutes from now', variant: 'destructive' }); return;
+    }
     setAsking(true);
     try {
       const res = await abdmHiuApi.requestConsent({
         hospitalId, patientId, abhaAddress: abhaAddress.trim() || undefined, purposeCode: purpose, hiTypes: types,
-        from: `${from}T00:00:00.000Z`, to: `${to}T23:59:59.000Z`, eraseAt: `${eraseAt}T23:59:59.000Z`,
+        from: `${from}T00:00:00.000Z`, to: `${to}T23:59:59.000Z`, eraseAt: keepUntil.toISOString(),
       });
       if (res.consent?.status === 'FAILED') {
         toast({ title: 'ABDM did not accept the request', description: res.consent.failureReason || undefined, variant: 'destructive' });
@@ -205,9 +212,20 @@ export const HiuPanel: React.FC<Props> = ({ hospitalId }) => {
               <div className="grid gap-3 sm:grid-cols-3">
                 <div className="space-y-1.5"><Label htmlFor="hiu-from">Records from</Label><Input id="hiu-from" type="date" value={from} max={to} onChange={e => setFrom(e.target.value)} /></div>
                 <div className="space-y-1.5"><Label htmlFor="hiu-to">Records up to</Label><Input id="hiu-to" type="date" value={to} min={from} onChange={e => setTo(e.target.value)} /></div>
-                <div className="space-y-1.5"><Label htmlFor="hiu-keep">Keep them until</Label><Input id="hiu-keep" type="date" value={eraseAt} min={dates.to} onChange={e => setEraseAt(e.target.value)} /></div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="hiu-keep">Keep them until</Label>
+                  <div className="flex gap-2">
+                    <Input id="hiu-keep" type="date" value={eraseAt} min={dates.to} onChange={e => setEraseAt(e.target.value)} />
+                    <Input aria-label="Keep them until, time" type="time" value={eraseTime} onChange={e => setEraseTime(e.target.value)} className="w-28" />
+                  </div>
+                  <button type="button" className="text-xs text-primary hover:underline" onClick={() => {
+                    const soon = new Date(Date.now() + 5 * 60_000);
+                    setEraseAt(`${soon.getFullYear()}-${String(soon.getMonth() + 1).padStart(2, '0')}-${String(soon.getDate()).padStart(2, '0')}`);
+                    setEraseTime(`${String(soon.getHours()).padStart(2, '0')}:${String(soon.getMinutes()).padStart(2, '0')}`);
+                  }}>5 minutes from now (for a test)</button>
+                </div>
               </div>
-              <p className="text-xs text-muted-foreground">After the "keep until" date the records are deleted from 1HMS. The patient can also withdraw their approval at any time, which removes them at once.</p>
+              <p className="text-xs text-muted-foreground">At the "keep until" time the records are deleted from 1HMS. The patient can also withdraw their approval at any time, which removes them at once.</p>
 
               <Button onClick={ask} disabled={asking} className="gap-2">
                 {asking ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Send className="h-4 w-4" aria-hidden="true" />} Send request to the patient
@@ -217,7 +235,14 @@ export const HiuPanel: React.FC<Props> = ({ hospitalId }) => {
 
           <Card className="shadow-sm">
             <CardHeader className="pb-3 flex flex-row items-center justify-between gap-3">
-              <CardTitle className="text-base">Requests for {patientId}</CardTitle>
+              <div className="min-w-0">
+                <CardTitle className="text-base">Requests for {patientId}</CardTitle>
+                {patient && (
+                  <p className="text-xs text-muted-foreground mt-1">
+                    {[patient.name, patient.abhaNumber ? `ABHA number ${patient.abhaNumber}` : null, patient.abhaAddress].filter(Boolean).join(' · ')}
+                  </p>
+                )}
+              </div>
               <Button variant="ghost" size="sm" className="gap-1.5" onClick={() => load(patientId)} disabled={loading}>
                 <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" /> Refresh
               </Button>
@@ -230,10 +255,17 @@ export const HiuPanel: React.FC<Props> = ({ hospitalId }) => {
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-semibold">{c.hiTypes.map(t => ABDM_RECORD_TYPES.find(x => x.code === t)?.label ?? t).join(', ') || 'Records'}</p>
                     <p className="text-xs text-muted-foreground">
+                      {[c.purposeText, c.patientAbhaAddress ? `for ${c.patientAbhaAddress}` : null].filter(Boolean).join(' · ')}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
                       {day(c.dateFrom)} to {day(c.dateTo)} · asked {dayTime(c.createdAt)}{c.fromFacility ? ` · from ${c.fromFacility}` : ''}
                     </p>
                     {c.status === 'FAILED' && c.failureReason && <p className="text-xs text-red-700 mt-1">{c.failureReason}</p>}
-                    {c.status === 'GRANTED' && <p className="text-xs text-muted-foreground mt-1">Kept until {day(c.expiresAt)}</p>}
+                    {c.status === 'REQUESTED' && <p className="text-xs text-muted-foreground mt-1">Keep until {dayTime(c.expiresAt)}</p>}
+                    {c.status === 'GRANTED' && <p className="text-xs text-muted-foreground mt-1">Approved {dayTime(c.updatedAt)} · kept until {dayTime(c.expiresAt)}</p>}
+                    {c.status === 'DENIED' && <p className="text-xs text-muted-foreground mt-1">Declined {dayTime(c.updatedAt)}</p>}
+                    {c.status === 'REVOKED' && <p className="text-xs text-muted-foreground mt-1">Withdrawn {dayTime(c.updatedAt)}</p>}
+                    {c.status === 'EXPIRED' && <p className="text-xs text-muted-foreground mt-1">Expired by {dayTime(c.updatedAt)}</p>}
                   </div>
                   {(c.status === 'REQUESTED' || c.status === 'GRANTED') && c.consentRequestId && (
                     <Button variant="outline" size="sm" onClick={() => check(c.consentRowId)} disabled={checkingId === c.consentRowId}>

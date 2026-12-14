@@ -60,6 +60,8 @@ const ProfilePage = lazy(() => import('@/features/profile/components/ProfilePage
 const TokenDetailsPage = lazy(() => import('@/features/appointment/pages/TokenDetailsPage').then(module => ({ default: module.default })));
 const NotFoundPage = lazy(() => import('@/components/shared/NotFoundPage').then(module => ({ default: module.default })));
 const PrescriptionVerificationPage = lazy(() => import('@/features/patient/pages/PrescriptionVerificationPage').then(module => ({ default: module.default })));
+const ClaimsSettingsPage = lazy(() => import('@/features/claims/pages/ClaimsSettingsPage').then(module => ({ default: module.ClaimsSettingsPage })));
+const PayerConfigPage = lazy(() => import('@/features/claims/pages/PayerConfigPage').then(module => ({ default: module.PayerConfigPage })));
 const SettingsPage = lazy(() => import('@/features/settings/pages/SettingsPage').then(module => ({ default: module.SettingsPage })));
 
 // Patient routes
@@ -360,6 +362,26 @@ export const AppRoutes: React.FC = () => {
                 <RouteGuard requiredPermissions={getRequiredPermissions('/configuration')}>
                   <MainLayout>
                     <AdminConfigModule />
+                  </MainLayout>
+                </RouteGuard>
+              }
+            />
+            <Route
+              path="/claims/settings"
+              element={
+                <RouteGuard requiredPermissions={getRequiredPermissions('/claims/settings')}>
+                  <MainLayout>
+                    <ClaimsSettingsPage />
+                  </MainLayout>
+                </RouteGuard>
+              }
+            />
+            <Route
+              path="/claims/settings/payers"
+              element={
+                <RouteGuard requiredPermissions={getRequiredPermissions('/claims/settings/payers')}>
+                  <MainLayout>
+                    <PayerConfigPage />
                   </MainLayout>
                 </RouteGuard>
               }

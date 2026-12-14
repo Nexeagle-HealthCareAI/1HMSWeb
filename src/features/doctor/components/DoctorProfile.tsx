@@ -59,6 +59,8 @@ export const DoctorProfile: React.FC<DoctorProfileProps> = ({
 
   // Fetch departments from API
   const { data: departmentsResponse, isLoading: departmentsLoading, error: departmentsError } = useDepartmentApi.getGlobalDepartments();
+  // The clinic's own departments (typed at sign-up or added later) are not in the shared list; they come with the hospital's.
+  const { data: hospitalDepartmentsResponse } = useDepartmentApi.getDepartmentsByHospitalId(hospitalId || '');
 
   // Doctor API hooks
   const {
@@ -80,7 +82,7 @@ export const DoctorProfile: React.FC<DoctorProfileProps> = ({
     userId: userId || '',
     licenseNumber: '',
     qualification: [],
-    experienceYears: 0,
+    experienceYears: undefined,
     medicalCouncil: '',
     registrationYear: new Date().getFullYear(),
     bio: '',
@@ -107,13 +109,18 @@ export const DoctorProfile: React.FC<DoctorProfileProps> = ({
   const departmentOptions = useMemo(() => {
     if (!departmentsResponse?.departments) return [];
 
-    return departmentsResponse.departments
+    const shared = departmentsResponse.departments
       .filter((dept) => dept.isActive && dept.departmentID && dept.name?.trim())
       .map((dept) => ({
         id: String(dept.departmentID),
         name: dept.name,
       }));
-  }, [departmentsResponse]);
+    const known = new Set(shared.map((dept) => dept.id));
+    const own = (hospitalDepartmentsResponse?.departments ?? [])
+      .filter((dept) => dept.isActive && dept.departmentID && !known.has(String(dept.departmentID)) && dept.name?.trim())
+      .map((dept) => ({ id: String(dept.departmentID), name: dept.name }));
+    return [...shared, ...own];
+  }, [departmentsResponse, hospitalDepartmentsResponse]);
 
   const selectedDepartment = departmentOptions.find((dept) => dept.id === profileData.department) || null;
   const selectedDepartmentName = selectedDepartment?.name || profileData.primaryDepartment || '';
@@ -125,10 +132,11 @@ export const DoctorProfile: React.FC<DoctorProfileProps> = ({
         .refine((v) => v.trim().toUpperCase() !== 'PENDING', { message: t('docProfile.errors.licenseRequired') }),
       qualifications: z.array(z.string()).min(1, t('docProfile.errors.qualificationsRequired')),
       specializations: z.array(z.string()).min(1, t('docProfile.errors.specializationsRequired')),
+      // Optional: blank is fine; when given it must be a whole number of years, zero or more.
       experienceYears: z
-        .union([z.string(), z.number()])
-        .transform((v) => (typeof v === 'string' ? Number(v) : v))
-        .refine((v) => Number.isInteger(v) && v >= 0, { message: t('docProfile.errors.experienceInvalid') }),
+        .union([z.string(), z.number(), z.undefined(), z.null()])
+        .transform((v) => (v === undefined || v === null || v === '' ? undefined : typeof v === 'string' ? Number(v) : v))
+        .refine((v) => v === undefined || (Number.isInteger(v) && v >= 0), { message: t('docProfile.errors.experienceInvalid') }),
       medicalCouncil: z.string().min(1, t('docProfile.errors.medicalCouncilRequired')).max(100, t('docProfile.errors.medicalCouncilTooLong')),
       registrationYear: z
         .union([z.string(), z.number()])
@@ -151,7 +159,7 @@ export const DoctorProfile: React.FC<DoctorProfileProps> = ({
         userId: doctorData.userId || userId || '',
         licenseNumber: (doctorData.licenseNumber || '').trim().toUpperCase() === 'PENDING' ? '' : (doctorData.licenseNumber || ''),
         qualification: doctorData.qualifications || [],
-        experienceYears: doctorData.experienceYears || 0,
+        experienceYears: doctorData.experienceYears || undefined,
         medicalCouncil: doctorData.medicalCouncil || '',
         // an unconfirmed profile must have its year typed in, not silently defaulted to this year
         registrationYear: doctorData.registrationYear || (doctorData.isProfileConfirmed === false ? 0 : new Date().getFullYear()),
@@ -174,7 +182,7 @@ export const DoctorProfile: React.FC<DoctorProfileProps> = ({
   }, [doctorProfileResponse, doctorProfileError, departmentsResponse]);
 
   // Handle input changes
-  const handleInputChange = (field: keyof DoctorProfessionalData, value: string | number) => {
+  const handleInputChange = (field: keyof DoctorProfessionalData, value: string | number | undefined) => {
     setProfileData(prev => ({
       ...prev,
       [field]: value
@@ -492,13 +500,13 @@ export const DoctorProfile: React.FC<DoctorProfileProps> = ({
                   <div>
                     <Label htmlFor="experienceYears" className="flex items-center gap-1">
                       {t('docProfile.fields.experienceYears.label')}
-                      <span className="text-red-500">*</span>
                     </Label>
                     <Input
                       id="experienceYears"
                       type="number"
-                      value={profileData.experienceYears ?? 0}
-                      onChange={(e) => handleInputChange('experienceYears', Number(e.target.value))}
+                      min={0}
+                      value={profileData.experienceYears ?? ''}
+                      onChange={(e) => handleInputChange('experienceYears', e.target.value === '' ? undefined : Number(e.target.value))}
                       disabled={!isEditing}
                       className="mt-1"
                     />

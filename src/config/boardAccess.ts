@@ -63,6 +63,10 @@ export interface BoardAccessRule {
 export const BOARD_ACCESS: BoardAccessRule[] = [
   { id: 'admin', path: '/admin', permissionKeys: ['admin_panel'], navLabel: 'Admin Panel', navIcon: Shield, showInSidebar: true },
   { id: 'configuration', path: '/configuration', permissionKeys: ['admin_panel'] },
+  // NHCX claims (side menu entry in MainLayout). Administrators edit; the billing desk sees the settings read-only
+  // (the API enforces admin_panel on every change).
+  { id: 'claims-settings', path: '/claims/settings', permissionKeys: ['admin_panel', 'billing'] },
+  { id: 'claims-settings-payers', path: '/claims/settings/payers', permissionKeys: ['admin_panel', 'billing'] },
   { id: 'settings', path: '/settings', permissionKeys: ['admin_panel'], showInMobileNav: true },
   { id: 'subscription', path: '/subscription', permissionKeys: ['admin_panel'], navLabel: 'Subscription', navIcon: Crown, showInSidebar: true },
   { id: 'chain', path: '/chain', permissionKeys: ['admin_panel'] },

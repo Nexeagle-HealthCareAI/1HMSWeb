@@ -15,7 +15,8 @@ export interface DoctorProfessionalData {
   userId: string;
   licenseNumber: string;
   qualification: string[];
-  experienceYears: number;
+  /** Optional: left out when the doctor has not said. */
+  experienceYears?: number;
   medicalCouncil: string;
   registrationYear: number;
   bio: string;

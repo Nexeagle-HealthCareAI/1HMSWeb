@@ -17,6 +17,8 @@ interface OnboardingLayoutProps {
   backDisabled?: boolean;
   /** Shown in the tablet's top strip. */
   liveName?: string;
+  /** Step 1's line in the desktop stepper, when it differs by role. */
+  youSub?: string;
 }
 
 /**
@@ -24,7 +26,7 @@ interface OnboardingLayoutProps {
  * "Step n of 3" and a three-part progress bar. The step is rendered once for every screen size, so its field ids are never duplicated.
  */
 export const OnboardingLayout: React.FC<OnboardingLayoutProps> = ({
-  children, currentStep, onBack, backLabel, backDisabled = false, liveName,
+  children, currentStep, onBack, backLabel, backDisabled = false, liveName, youSub,
 }) => {
   const { t } = useTranslation();
   const stepOf = t('onboarding.stepOf', { current: currentStep, total: STEPS.length });
@@ -62,7 +64,7 @@ export const OnboardingLayout: React.FC<OnboardingLayoutProps> = ({
                   <span>
                     {done && <span className="sr-only">{t('onboarding.done')}: </span>}
                     <span className={`block text-base font-semibold ${current || done ? '' : 'text-white/75'}`}>{t(`onboarding.steps.${key}.label`)}</span>
-                    <span className="block text-xs text-white/80">{t(`onboarding.steps.${key}.sub`)}</span>
+                    <span className="block text-xs text-white/80">{key === 'you' && youSub ? youSub : t(`onboarding.steps.${key}.sub`)}</span>
                   </span>
                 </li>
               );

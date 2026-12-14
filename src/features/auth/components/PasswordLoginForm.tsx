@@ -6,6 +6,8 @@ import { Label } from '@/components/ui/label';
 import { ValidationUtils } from '@/utils/validation';
 
 interface PasswordLoginFormProps {
+  /** Filled in when the login opens right after sign-up found the account already created. */
+  initialUserid?: string;
   onLogin: (userid: string, password: string) => Promise<void>;
   onSwitchToOTP: () => void;
   onForgotPassword: () => void;
@@ -16,6 +18,7 @@ interface PasswordLoginFormProps {
 }
 
 export const PasswordLoginForm: React.FC<PasswordLoginFormProps> = ({
+  initialUserid,
   onLogin,
   onSwitchToOTP,
   onForgotPassword,
@@ -23,7 +26,7 @@ export const PasswordLoginForm: React.FC<PasswordLoginFormProps> = ({
   failedAttempts,
   isLocked
 }) => {
-  const [userid, setUserid] = useState('');
+  const [userid, setUserid] = useState(initialUserid ?? '');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   // LoginLayout renders its children twice (separate mobile/desktop breakpoint trees), so a

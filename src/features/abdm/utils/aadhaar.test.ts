@@ -60,9 +60,11 @@ describe('abhaAddressRules (CRT_ABHA_112)', () => {
   const met = (name: string) => abhaAddressRules(name, '@sbx').map(r => r.met);
   it('passes an address that keeps every rule', () => expect(met('asha.k_90')).toEqual([true, true, true]));
   it('counts the suffix in the length', () => {
-    expect(met('abc')[0]).toBe(false);
-    expect(met('abcd')[0]).toBe(true);
-    expect(met('abcdefghijklmno')[0]).toBe(false);
+    expect(met('abcdefg')[0]).toBe(false);
+    expect(met('abcdefgh')[0]).toBe(true);
+    expect(met('mdhaque19530402')[0]).toBe(true);
+    expect(met('abcdefghijklmnopqr')[0]).toBe(true);
+    expect(met('abcdefghijklmnopqrs')[0]).toBe(false);
   });
   it('allows one dot and one underscore, neither first nor last', () => {
     expect(met('as.ha.k')[1]).toBe(false);
