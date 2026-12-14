@@ -169,6 +169,27 @@ export interface PreauthDesk {
   responsePollSeconds: number;
 }
 
+export interface PreauthDetails {
+  admissionDate: string | null; dischargeDate: string | null; savedAt: string | null; estimate: number | null; today: string;
+  diagnoses: { icd10Code: string; icd10Display: string | null; snomedCode: string | null; dxType: 'provisional' | 'final' }[];
+  team: { doctorId: string; role: string; name: string | null; specialty: string | null }[];
+}
+export interface DoctorOption { id: string; name: string; specialty: string | null; hprId: string | null }
+export interface FormItem { linkId: string | null; type: string | null; text: string; required: boolean; depth: number; options: string[]; initial: string | null }
+export interface LegForm { id: number | null; url: string; title: string; kind: string | null; stage: 'pre' | 'post'; missing: boolean; consent: boolean; items: FormItem[]; answers: Record<string, string> }
+export interface DocumentRow { id: number; filename: string; contentType: string; label: string | null; code: string | null; stage: string; size: number; uploadedAt: string; source: string; sentAt: string | null; sentKind: string | null }
+export interface NamedDocument { code: string; display: string | null; forCode: string | null; stage: string; attached: DocumentRow | null }
+export interface PreauthSend {
+  status: string | null; nextKind: string | null; nextLabel: string | null; refusal: string | null; detailsSaved: boolean;
+  submittedAt: string | null; settledAt: string | null; errorMessage: string | null; preauthRef: string | null; outcome: string | null;
+  adjudication: string | null; disposition: string | null; requestedAmount: number | null; approvedAmount: number | null; eligibleAmount: number | null;
+  enhancementNo: number | null; submissionKind: string | null; replyText: string | null; queryNote: string | null;
+  items: { sequence?: number; status?: string; reason?: string; eligible?: number; eligpercent?: unknown; deductible?: number; deductibleReason?: string }[] | null;
+  payerErrors: string[]; payerNotes: string[]; letters: { title: string; contentType: string | null; url: string | null; data: string | null }[] | null;
+  added: { code: string; display: string | null; quantity: number; amount: number }[]; acknowledged: boolean; queryMode: string | null;
+  payerName: string | null; linesTotal: number; lineCount: number;
+}
+
 export interface LineInput { kind?: string; code?: string; categoryCode?: string | null; parentCode?: string; benefitId?: number; custom?: boolean; display?: string; unitPrice?: string }
 
 export interface PayerPick { code: string; name: string; role: string; kind: 'gov' | 'pvt'; state: string; active: boolean }
@@ -226,6 +247,27 @@ export const claimsApi = {
     ipdApiClient.delete<Done>(`/claims/${id}/lines/${lineId}`, { ...p(hospitalId), timeout: 60_000 }),
   authRequirements: (hospitalId: string, id: string) =>
     ipdApiClient.post<Done>(`/claims/${id}/auth-requirements`, {}, { ...p(hospitalId), timeout: 60_000 }),
+  details: (hospitalId: string, id: string) => ipdApiClient.get<PreauthDetails>(`/claims/${id}/preauth/details`, p(hospitalId)),
+  saveDetails: (hospitalId: string, id: string, body: { admissionDate: string; dischargeDate?: string; diagnoses: { code: string; type: string }[]; team: { doctorId: string; role: string }[] }) =>
+    ipdApiClient.put<Done>(`/claims/${id}/preauth/details`, body, p(hospitalId)),
+  icd10: (hospitalId: string, search: string) => ipdApiClient.get<{ code: string; name: string }[]>('/claims/icd10', p(hospitalId, { search })),
+  doctors: (hospitalId: string) => ipdApiClient.get<DoctorOption[]>('/claims/doctors', p(hospitalId)),
+  legForms: (hospitalId: string, id: string) =>
+    ipdApiClient.get<{ forms: LegForm[]; rulingAsked: boolean; proofRequired: boolean }>(`/claims/${id}/preauth/forms`, p(hospitalId)),
+  saveForm: (hospitalId: string, id: string, data: FormData) =>
+    ipdApiClient.post<Done>(`/claims/${id}/preauth/forms`, data, { ...p(hospitalId), timeout: 120_000 }),
+  documents: (hospitalId: string, id: string) =>
+    ipdApiClient.get<{ named: NamedDocument[]; attached: DocumentRow[]; codes: { code: string; label: string }[]; rulingAsked: boolean }>(`/claims/${id}/preauth/documents`, p(hospitalId)),
+  attach: (hospitalId: string, id: string, data: FormData) =>
+    ipdApiClient.post<Done>(`/claims/${id}/preauth/documents`, data, { ...p(hospitalId), timeout: 120_000 }),
+  dismiss: (hospitalId: string, id: string, code: string, restore = false) =>
+    ipdApiClient.post<Done>(`/claims/${id}/preauth/documents/dismiss`, { code, restore }, p(hospitalId)),
+  removeDocument: (hospitalId: string, id: string, docId: number) => ipdApiClient.delete<Done>(`/claims/${id}/documents/${docId}`, p(hospitalId)),
+  openDocument: (hospitalId: string, id: string, docId: number) =>
+    ipdApiClient.get<Blob>(`/claims/${id}/documents/${docId}`, { ...p(hospitalId), responseType: 'blob' }),
+  sendCard: (hospitalId: string, id: string) => ipdApiClient.get<PreauthSend>(`/claims/${id}/preauth/send`, p(hospitalId)),
+  submit: (hospitalId: string, id: string, reply?: string) =>
+    ipdApiClient.post<Done>(`/claims/${id}/preauth/submit`, { reply }, { ...p(hospitalId), timeout: 120_000 }),
   benefitsCheck: (hospitalId: string, id: string) =>
     ipdApiClient.post<Done>(`/claims/${id}/benefits-check`, {}, { ...p(hospitalId), timeout: 60_000 }),
 };
@@ -262,6 +304,21 @@ export const LINE_KIND: Record<string, [string, Tone]> = {
 };
 
 export const STAGE_CHIP: Record<string, string> = { pre: 'Pre-auth', post: 'With the claim' };
+
+export const PREAUTH_STATUS: Record<string, [string, Tone]> = {
+  submitting: ['Waiting for the insurer', 'info'], approved: ['Approved', 'ok'], partial: ['Partly approved', 'warn'], queried: ['Insurer has a question', 'warn'],
+  rejected: ['Rejected', 'bad'], cancelling: ['Withdrawing', 'warn'], cancelled: ['Withdrawn', 'bad'], error: ['Not accepted', 'bad'],
+};
+
+export const ROLES: { value: string; label: string }[] = [
+  { value: 'treating', label: 'Treating doctor' }, { value: 'admitting', label: 'Admitting physician' }, { value: 'surgeon', label: 'Surgeon' },
+  { value: 'anaesthetist', label: 'Anaesthetist' }, { value: 'nurse', label: 'Nursing lead' },
+];
+
+export const ANSWER_TYPE: Record<string, string> = {
+  attachment: 'File', choice: 'Choice', datetime: 'Date & time', date: 'Date', time: 'Time', string: 'Text', text: 'Long text',
+  boolean: 'Yes / no', integer: 'Number', decimal: 'Number', quantity: 'Number', url: 'Link',
+};
 
 export const ID_TYPES: { value: 'AbhaNumber' | 'MobileNo' | 'MemberId'; label: string; help: string }[] = [
   { value: 'AbhaNumber', label: 'ABHA number', help: '14 digits, with or without spaces or hyphens.' },

@@ -8,7 +8,9 @@ const api: Record<string, Fn> = {
   list: vi.fn(), patient: vi.fn(), policies: vi.fn(), open: vi.fn(), get: vi.fn(), validate: vi.fn(), chooseMember: vi.fn(),
   discover: vi.fn(), useCover: vi.fn(), discoveries: vi.fn(), payers: vi.fn(), inNetwork: vi.fn(),
   fetchPlan: vi.fn(), searchPlan: vi.fn(), preauth: vi.fn(), addLine: vi.fn(), updateLines: vi.fn(), removeLine: vi.fn(),
-  authRequirements: vi.fn(), benefitsCheck: vi.fn(),
+  authRequirements: vi.fn(), benefitsCheck: vi.fn(), details: vi.fn(), saveDetails: vi.fn(), icd10: vi.fn(), doctors: vi.fn(),
+  legForms: vi.fn(), saveForm: vi.fn(), documents: vi.fn(), attach: vi.fn(), dismiss: vi.fn(), removeDocument: vi.fn(), openDocument: vi.fn(),
+  sendCard: vi.fn(), submit: vi.fn(),
 };
 vi.mock('../services/claimsApi', async () => {
   const real = await vi.importActual<typeof import('../services/claimsApi')>('../services/claimsApi');
@@ -128,7 +130,56 @@ describe('Claims desk', () => {
     ruling: null, responsePollSeconds: 60, ...o,
   });
 
+  const sendCard = (o: Record<string, unknown> = {}) => ({
+    status: null, nextKind: 'preauth', nextLabel: 'Submit to payer', refusal: null, detailsSaved: true, submittedAt: null, settledAt: null,
+    errorMessage: null, preauthRef: null, outcome: null, adjudication: null, disposition: null, requestedAmount: null, approvedAmount: null,
+    eligibleAmount: null, enhancementNo: null, submissionKind: null, replyText: null, queryNote: null, items: null, payerErrors: [], payerNotes: [],
+    letters: null, added: [], acknowledged: false, queryMode: 'resubmit', payerName: 'Test Insurer', linesTotal: 18600, lineCount: 1, ...o,
+  });
+  const withDraft = () => {
+    api.sendCard.mockResolvedValue(sendCard());
+    api.details.mockResolvedValue({ admissionDate: null, dischargeDate: null, savedAt: null, estimate: null, today: '2026-12-15', diagnoses: [], team: [] });
+    api.doctors.mockResolvedValue([{ id: 'd1', name: 'Dr Test', specialty: 'General Medicine', hprId: null }]);
+    api.legForms.mockResolvedValue({ forms: [], rulingAsked: false, proofRequired: false });
+    api.documents.mockResolvedValue({ named: [], attached: [], codes: [{ code: 'CD', label: 'Clinical document' }], rulingAsked: false });
+  };
+
+  it('answers the insurer\'s question by sending the pre-authorisation again with the reply', async () => {
+    withDraft();
+    api.sendCard.mockResolvedValue(sendCard({ status: 'queried', nextKind: 'preauth_query_response', nextLabel: 'Answer the query',
+      queryNote: 'Upload the X-ray', requestedAmount: 18600, preauthRef: 'PA-1' }));
+    api.preauth.mockResolvedValue(desk());
+    api.submit.mockResolvedValue({ success: true, message: 'Pre-authorisation submitted to the payer.' });
+    wrap(<PreauthTab hospitalId="h1" caseId="c1" onChanged={() => {}} />, '/');
+    expect(await screen.findByText('Upload the X-ray')).toBeInTheDocument();
+    expect(screen.getByText('Insurer has a question')).toBeInTheDocument();
+    const button = screen.getByRole('button', { name: /Answer the query/ });
+    expect(button).toBeDisabled();
+    fireEvent.change(screen.getByLabelText(/Reply to the insurer/), { target: { value: 'X-ray attached.' } });
+    fireEvent.click(button);
+    await waitFor(() => expect(api.submit).toHaveBeenCalledWith('h1', 'c1', 'X-ray attached.'));
+  });
+
+  it('saves the admission, diagnosis and doctor, then sends once they are saved', async () => {
+    withDraft();
+    api.preauth.mockResolvedValue(desk());
+    api.icd10.mockResolvedValue([{ code: 'A90', name: 'Dengue fever' }]);
+    api.saveDetails.mockResolvedValue({ success: true, message: 'Pre-authorisation draft saved.' });
+    api.submit.mockResolvedValue({ success: true, message: 'Pre-authorisation submitted to the payer.' });
+    wrap(<PreauthTab hospitalId="h1" caseId="c1" onChanged={() => {}} />, '/');
+    fireEvent.change(await screen.findByLabelText(/Planned admission date/), { target: { value: '2026-12-16' } });
+    fireEvent.change(screen.getByLabelText('Diagnosis (ICD-10)'), { target: { value: 'dengue' } });
+    fireEvent.click(await screen.findByText('Dengue fever'));
+    fireEvent.click(screen.getByRole('button', { name: /Save details/ }));
+    await waitFor(() => expect(api.saveDetails).toHaveBeenCalledWith('h1', 'c1', expect.objectContaining({
+      admissionDate: '2026-12-16', diagnoses: [{ code: 'A90', type: 'provisional' }],
+    })));
+    fireEvent.click(screen.getByRole('button', { name: /Submit to payer/ }));
+    await waitFor(() => expect(api.submit).toHaveBeenCalledWith('h1', 'c1', undefined));
+  });
+
   it('asks for the package list when none is held, in plain words', async () => {
+    withDraft();
     api.preauth.mockResolvedValue(desk({ plan: null }));
     api.fetchPlan.mockResolvedValue({ success: true, message: 'Insurance plan requested from the payer.' });
     wrap(<PreauthTab hospitalId="h1" caseId="c1" onChanged={() => {}} />, '/');
@@ -139,6 +190,7 @@ describe('Claims desk', () => {
   });
 
   it('quotes from the list: picks a match, shows the ward charge on its line, and adds a suggested tier through its procedure', async () => {
+    withDraft();
     api.preauth.mockResolvedValue(desk({
       lines: [{ id: 7, seq: 1, kind: 'Procedure', code: 'MG004A', display: 'Dengue fever', categoryCode: 'MG', categoryDisplay: 'General Medicine',
         unitPrice: 0, quantity: 1, amount: 0, parentCode: null, cycle: 1, custom: false, open: false,
@@ -169,6 +221,7 @@ describe('Claims desk', () => {
   });
 
   it('removes a line only after the desk confirms', async () => {
+    withDraft();
     api.preauth.mockResolvedValue(desk({
       modes: { customLines: true, authRequirements: 'off', coverageBenefits: 'manual', checkPollSeconds: 15 },
       lines: [{ id: 9, seq: 1, kind: 'Procedure', code: 'H1', display: 'Dressing', categoryCode: null, categoryDisplay: null,

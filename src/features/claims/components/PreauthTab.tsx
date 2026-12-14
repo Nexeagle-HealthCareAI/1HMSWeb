@@ -18,6 +18,7 @@ import {
   type BenefitMatch, type LineInput, type PlanRow, type PlanSummary, type PreauthDesk, type RulingRequirement,
 } from '../services/claimsApi';
 import { errorMessage } from '../services/claimsSettingsApi';
+import { DetailsCard, DocumentsCard, FormsCard, SendCard } from './PreauthSend';
 
 const when = (s?: string | null) => (s ? new Date(s).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) : '-');
 const TEN_MINUTES = 10 * 60 * 1000;
@@ -571,7 +572,14 @@ export const PreauthTab: React.FC<{ hospitalId: string; caseId: string; onChange
   const { toast } = useToast();
   const [busy, setBusy] = useState(false);
   const [ask, setAsk] = useState<Ask>(null);
+  const [version, setVersion] = useState(0);
   const started = useRef(Date.now());
+  const send = useQuery({
+    queryKey: ['claim-send', hospitalId, caseId],
+    queryFn: () => claimsApi.sendCard(hospitalId, caseId),
+    enabled: !!hospitalId && !!caseId,
+    refetchInterval: query => (query.state.data?.status === 'submitting' || query.state.data?.status === 'cancelling' ? 60_000 : false),
+  });
 
   const q = useQuery({
     queryKey: ['claim-preauth', hospitalId, caseId],
@@ -602,7 +610,8 @@ export const PreauthTab: React.FC<{ hospitalId: string; caseId: string; onChange
       return false;
     } finally {
       setBusy(false);
-      await q.refetch();
+      setVersion(v => v + 1);
+      await Promise.all([q.refetch(), send.refetch()]);
       onChanged();
     }
   };
@@ -612,9 +621,20 @@ export const PreauthTab: React.FC<{ hospitalId: string; caseId: string; onChange
   if (q.isLoading) return <Loader2 className="h-5 w-5 animate-spin" />;
   if (q.isError || !view) return <Card><CardContent className="p-5 text-red-600">{errorMessage(q.error, 'The pre-authorisation could not be loaded.')}</CardContent></Card>;
 
+  const sendCard = send.data && (
+    <SendCard s={send.data} ask={a => setAsk(a)} submit={reply => act(() => claimsApi.submit(hospitalId, caseId, reply), 'Not sent')} />
+  );
+  if (!view.inForce) {
+    return (
+      <Card><CardHeader><CardTitle className="text-base">Pre-authorisation</CardTitle></CardHeader>
+        <CardContent className="text-sm">The pre-authorisation opens once the insurer has confirmed the policy is active. Check the policy on the Overview tab first.</CardContent></Card>
+    );
+  }
+  const locked = busy || view.readOnly;
+
   return (
     <div className="space-y-5">
-      {!view.inForce && <Card className="border-amber-300"><CardContent className="p-4 text-sm">The policy has not been confirmed yet. Check the policy on the Overview tab first.</CardContent></Card>}
+      {send.data?.status && sendCard}
       {!ready && <PlanCard plan={view.plan} busy={busy} confirm={setAsk} onFetch={refresh => void act(() => claimsApi.fetchPlan(hospitalId, caseId, refresh), 'Not sent')} />}
       {ready && view.plan && <PlanFacts plan={view.plan} />}
       {(ready || view.modes.customLines) && (
@@ -637,6 +657,10 @@ export const PreauthTab: React.FC<{ hospitalId: string; caseId: string; onChange
           )}
         </div>
       )}
+      <DetailsCard hospitalId={hospitalId} caseId={caseId} locked={locked} version={version} act={act} />
+      {ready && <FormsCard hospitalId={hospitalId} caseId={caseId} locked={locked} version={version} act={act} />}
+      <DocumentsCard hospitalId={hospitalId} caseId={caseId} locked={locked} version={version} act={act} ask={a => setAsk(a)} />
+      {!send.data?.status && sendCard}
       <Confirm ask={ask} close={() => setAsk(null)} />
     </div>
   );
