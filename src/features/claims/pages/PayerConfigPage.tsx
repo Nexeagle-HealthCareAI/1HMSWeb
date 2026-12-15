@@ -416,7 +416,7 @@ export const PayerConfigPage: React.FC = () => {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <nav aria-label="Breadcrumb" className="text-sm text-muted-foreground">
-            Claims › <Link to="/claims/settings" className="text-primary hover:underline">Settings</Link> › Insurer settings
+            <Link to="/claims" className="text-primary hover:underline">Claims</Link> › <Link to="/claims/settings" className="text-primary hover:underline">Settings</Link> › Insurer settings
           </nav>
           <h1 className="text-2xl font-bold tracking-tight mt-1">Insurer settings</h1>
           <p className="text-sm text-muted-foreground mt-1 max-w-3xl">
