@@ -9,6 +9,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Chip, type Tone } from './claimsUi';
+import { useOpen } from './useOpen';
 import {
   ANSWER_TYPE, claimsApi, PREAUTH_STATUS, ROLES, STAGE_CHIP, rupees,
   type FormItem, type LegForm, type PreauthCancel, type PreauthSend,
@@ -22,13 +23,6 @@ const size = (n: number) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)}
 const TYPE_LABEL: Record<string, string> = { 'application/pdf': 'PDF', 'image/jpeg': 'JPEG image', 'image/png': 'PNG image', 'image/webp': 'WebP image' };
 const ACCEPT = 'application/pdf,image/jpeg,image/png,image/webp';
 
-/** Opens a stored file in a new tab (the API needs the signed-in user, so it is fetched, not linked). */
-const useOpen = (hospitalId: string, caseId: string) => async (docId: number) => {
-  const tab = window.open('', '_blank'); // opened before the await so the browser allows it
-  const blob = await claimsApi.openDocument(hospitalId, caseId, docId);
-  const url = URL.createObjectURL(blob);
-  if (tab) tab.location.href = url; else window.location.assign(url);
-};
 
 // ---------------------------------------------------------------- S4 details
 

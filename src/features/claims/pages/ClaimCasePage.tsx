@@ -15,13 +15,14 @@ import { Avatar, MemberCards } from '../components/MemberCards';
 import { claimsApi, rupees, STAGE_LABEL, STATUS, SUB_STAGE, type CaseView } from '../services/claimsApi';
 import { errorMessage } from '../services/claimsSettingsApi';
 import { PlanRowView, PreauthTab } from '../components/PreauthTab';
+import { MessagesTab } from '../components/MessagesTab';
 
 // Tabs arrive phase by phase; until one is built it is not shown, and no next action points at it.
 const TABS: { key: string; label: string; built: boolean }[] = [
   { key: 'eligibility', label: 'Overview', built: true },
   { key: 'preauth', label: 'Pre-authorisation', built: true },
   { key: 'claim', label: 'Claim', built: false },
-  { key: 'communication', label: 'Messages', built: false },
+  { key: 'communication', label: 'Messages', built: true },
   { key: 'payments', label: 'Payments', built: false },
 ];
 
@@ -246,6 +247,7 @@ export const ClaimCasePage: React.FC = () => {
 
           {tab === 'eligibility' && <Overview c={c} hospitalId={hospitalId} reload={async () => { await q.refetch(); void client.invalidateQueries({ queryKey: ['claim-preauth', hospitalId, id] }); }} />}
           {tab === 'preauth' && <PreauthTab hospitalId={hospitalId} caseId={c.id} onChanged={() => void q.refetch()} />}
+          {tab === 'communication' && <MessagesTab hospitalId={hospitalId} caseId={c.id} onChanged={() => void q.refetch()} />}
         </>
       )}
     </div>

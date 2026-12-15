@@ -11,6 +11,7 @@ const api: Record<string, Fn> = {
   authRequirements: vi.fn(), benefitsCheck: vi.fn(), details: vi.fn(), saveDetails: vi.fn(), icd10: vi.fn(), doctors: vi.fn(),
   legForms: vi.fn(), saveForm: vi.fn(), documents: vi.fn(), attach: vi.fn(), dismiss: vi.fn(), removeDocument: vi.fn(), openDocument: vi.fn(),
   sendCard: vi.fn(), submit: vi.fn(), cancelCard: vi.fn(), cancel: vi.fn(), askStatus: vi.fn(),
+  communication: vi.fn(), reply: vi.fn(), acknowledge: vi.fn(),
   biometric: vi.fn(), bioInit: vi.fn(), bioCapture: vi.fn(), bioVerify: vi.fn(), bioRefresh: vi.fn(), abhaCertificate: vi.fn(),
 };
 vi.mock('../services/claimsApi', async () => {
@@ -26,6 +27,7 @@ vi.mock('@/features/billing/services/patientService', () => ({ patientService: {
 import { ClaimsListPage } from './ClaimsListPage';
 import { NewClaimPage } from './NewClaimPage';
 import { ValidatingPage } from './ValidatingPage';
+import { MessagesTab } from '../components/MessagesTab';
 import { PreauthTab } from '../components/PreauthTab';
 
 const wrap = (ui: React.ReactNode, path: string, route = '*') => render(
@@ -315,5 +317,52 @@ describe('Claims desk', () => {
     wrap(<PreauthTab hospitalId="h1" caseId="c1" onChanged={() => {}} />, '/');
     await screen.findAllByText(/Pre-authorisation/);
     expect(screen.queryByText('Beneficiary verification')).not.toBeInTheDocument();
+  });
+
+  const commView = (o: Record<string, unknown> = {}) => ({
+    preauth: [], claim: [], openQueries: 0, documents: [], named: [], preauthItems: [{ sequence: 1, code: 'MG064A', display: 'Dengue fever' }],
+    claimItems: [], codes: { CD: 'Clinical document', RAD: 'Radiology / scan reports' }, resubmitMode: true, payerName: 'PMJAY', ...o,
+  });
+  const message = (o: Record<string, unknown> = {}) => ({
+    id: 7, stage: 'preauth', kind: 'query', status: 'open', receivedAt: '2026-12-14T08:00:00Z', senderCode: '1518@hcx', claimRef: 'NM-26-000001',
+    reasonCode: 'additionalinfo', reasonWords: 'Additional information request', questions: ['Share the pre-operative X-ray.'], remarks: null,
+    replyText: null, replyDocuments: [], replyItems: [], answeredAt: null, acknowledgedAt: null, errorMessage: null, ...o,
+  });
+
+  it('says plainly when the insurer has sent nothing', async () => {
+    api.communication.mockResolvedValue(commView());
+    wrap(<MessagesTab hospitalId="h1" caseId="c1" onChanged={() => {}} />, '/');
+    expect(await screen.findByText(/No messages from the insurer yet/)).toBeInTheDocument();
+  });
+
+  it('shows an open question unfolded and sends the reply with the case document ticked', async () => {
+    api.communication.mockResolvedValue(commView({ openQueries: 1, preauth: [message()],
+      documents: [{ id: 3, filename: 'notes.pdf', contentType: 'application/pdf', label: 'Case sheet', code: 'CD', stage: 'preauth', size: 10, uploadedAt: '2026-12-14T07:00:00Z', source: 'upload', sentAt: '2026-12-14T07:10:00Z', sentKind: 'preauth' }] }));
+    api.reply.mockResolvedValue({ success: true, message: 'Reply sent to the payer.' });
+    wrap(<MessagesTab hospitalId="h1" caseId="c1" onChanged={() => {}} />, '/');
+    expect(await screen.findByText('Share the pre-operative X-ray.')).toBeInTheDocument();
+    expect(screen.getByText('Awaiting our reply')).toBeInTheDocument();
+    expect(screen.getByText(/already with the insurer/)).toBeInTheDocument();
+    const send = screen.getByRole('button', { name: /Send reply to the insurer/ });
+    expect(send).toBeDisabled();
+    fireEvent.change(screen.getByLabelText('Reply'), { target: { value: 'X-ray attached.' } });
+    fireEvent.click(screen.getByRole('checkbox'));
+    fireEvent.click(send);
+    await waitFor(() => expect(api.reply).toHaveBeenCalled());
+    const form = api.reply.mock.calls[0][3] as FormData;
+    expect([form.get('text'), form.getAll('document_ids')]).toEqual(['X-ray attached.', ['3']]);
+  });
+
+  it('shows an acknowledged notice and a failed one with the button to send it again', async () => {
+    api.communication.mockResolvedValue(commView({ preauth: [
+      message({ id: 8, kind: 'notification', status: 'acknowledged', reasonWords: 'Policy change', acknowledgedAt: '2026-12-14T08:01:00Z' }),
+      message({ id: 9, kind: 'notification', status: 'error', reasonWords: 'Grievance', errorMessage: 'NHCX refused it.' }),
+    ] }));
+    api.acknowledge.mockResolvedValue({ success: true, message: 'Acknowledgement sent to the payer.' });
+    wrap(<MessagesTab hospitalId="h1" caseId="c1" onChanged={() => {}} />, '/');
+    expect(await screen.findByText(/Policy change .*, acknowledged/)).toBeInTheDocument();
+    fireEvent.click(screen.getByText(/Grievance .*, not yet acknowledged/));
+    fireEvent.click(await screen.findByRole('button', { name: /Send the acknowledgement/ }));
+    await waitFor(() => expect(api.acknowledge).toHaveBeenCalledWith('h1', 'c1', 9));
   });
 });

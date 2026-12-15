@@ -187,6 +187,20 @@ export interface BioAttempt {
 export interface BioView { required: boolean; stage: string; attempts: BioAttempt[]; preauth: BioAttempt | null; discharge: BioAttempt | null; refusal: string | null }
 export interface BioStep { attempt: BioAttempt; qrUrl: string | null; captureStatus: string | null; message: string }
 
+export interface LineNote { sequence: number; code: string | null; display: string | null; note: string }
+export interface LegItem { sequence: number; code: string | null; display: string | null }
+/** One message from the insurer outside a verdict (D23): a question, a notification or a note. */
+export interface PayerMessage {
+  id: number; stage: string; kind: 'query' | 'notification' | 'note'; status: string; receivedAt: string; senderCode: string | null;
+  claimRef: string | null; reasonCode: string | null; reasonWords: string | null; questions: string[]; remarks: string | null;
+  replyText: string | null; replyDocuments: DocumentRow[]; replyItems: LineNote[]; answeredAt: string | null; acknowledgedAt: string | null;
+  errorMessage: string | null;
+}
+export interface CommunicationView {
+  preauth: PayerMessage[]; claim: PayerMessage[]; openQueries: number; documents: DocumentRow[]; named: NamedDocument[];
+  preauthItems: LegItem[]; claimItems: LegItem[]; codes: Record<string, string>; resubmitMode: boolean; payerName: string | null;
+}
+
 export interface EnquiryRow {
   id: number; kind: string; stage: string | null; status: string; requestedAt: string; answeredAt: string | null;
   answer: string | null; detail: string | null; errorMessage: string | null;
@@ -300,6 +314,11 @@ export const claimsApi = {
     ipdApiClient.post<BioStep>(`/claims/${id}/biometric/${attemptId}/refresh`, {}, { ...p(hospitalId), timeout: 60_000 }),
   abhaCertificate: (hospitalId: string) =>
     ipdApiClient.get<{ publicKey: string; algorithm: string }>('/claims/abha/certificate', p(hospitalId)),
+  communication: (hospitalId: string, id: string) => ipdApiClient.get<CommunicationView>(`/claims/${id}/communication`, p(hospitalId)),
+  reply: (hospitalId: string, id: string, queryId: number, form: FormData) =>
+    ipdApiClient.post<Done>(`/claims/${id}/queries/${queryId}/reply`, form, { ...p(hospitalId), timeout: 180_000 }),
+  acknowledge: (hospitalId: string, id: string, queryId: number) =>
+    ipdApiClient.post<Done>(`/claims/${id}/queries/${queryId}/acknowledge`, {}, { ...p(hospitalId), timeout: 120_000 }),
   cancelCard: (hospitalId: string, id: string) => ipdApiClient.get<PreauthCancel>(`/claims/${id}/preauth/cancel`, p(hospitalId)),
   cancel: (hospitalId: string, id: string, reason: string, note: string) =>
     ipdApiClient.post<Done>(`/claims/${id}/preauth/cancel`, { reason, note }, { ...p(hospitalId), timeout: 120_000 }),
