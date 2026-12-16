@@ -12,6 +12,7 @@ const api: Record<string, Fn> = {
   legForms: vi.fn(), saveForm: vi.fn(), documents: vi.fn(), attach: vi.fn(), dismiss: vi.fn(), removeDocument: vi.fn(), openDocument: vi.fn(),
   sendCard: vi.fn(), submit: vi.fn(), cancelCard: vi.fn(), cancel: vi.fn(), askStatus: vi.fn(),
   communication: vi.fn(), reply: vi.fn(), acknowledge: vi.fn(),
+  claimCard: vi.fn(), linkAdmission: vi.fn(), unlinkAdmission: vi.fn(), saveDischarge: vi.fn(), submitClaim: vi.fn(),
   biometric: vi.fn(), bioInit: vi.fn(), bioCapture: vi.fn(), bioVerify: vi.fn(), bioRefresh: vi.fn(), abhaCertificate: vi.fn(),
 };
 vi.mock('../services/claimsApi', async () => {
@@ -28,6 +29,7 @@ import { ClaimsListPage } from './ClaimsListPage';
 import { NewClaimPage } from './NewClaimPage';
 import { ValidatingPage } from './ValidatingPage';
 import { MessagesTab } from '../components/MessagesTab';
+import { ClaimTab } from '../components/ClaimTab';
 import { PreauthTab } from '../components/PreauthTab';
 
 const wrap = (ui: React.ReactNode, path: string, route = '*') => render(
@@ -364,5 +366,51 @@ describe('Claims desk', () => {
     fireEvent.click(screen.getByText(/Grievance .*, not yet acknowledged/));
     fireEvent.click(await screen.findByRole('button', { name: /Send the acknowledgement/ }));
     await waitFor(() => expect(api.acknowledge).toHaveBeenCalledWith('h1', 'c1', 9));
+  });
+
+  const claimView = (o: Record<string, unknown> = {}) => ({
+    open: true, closed: null,
+    admission: { linked: null, candidates: [{ admissionId: 'a1', patientId: 'p1', patientName: 'Test Member', mrn: 'UHID-1', admissionNo: 'IP-0001', admittedAt: '2026-12-14T05:00:00Z', dischargedAt: null, status: 'ADMITTED', doctor: 'Dr Test' }], blocked: null, who: 'Test Member', abha: '91-7034-1237-4240' },
+    discharge: { mode: null, stage: null, date: null, surgeryDate: null, death: null }, dischargeMin: '2026-12-14', dischargeMax: '2026-12-16',
+    lamaProcedure: 'LM100', collapsed: false, dischargeStep: true, status: null, statusLabel: null, nextKind: 'discharge', nextLabel: 'Submit discharge', refusal: null,
+    quote: [{ kind: 'Procedure', code: 'MG064A', display: 'Dengue fever', quantity: 1, amount: 18600 }], quoteTotal: 18600, requestedAmount: null, approvedAmount: null,
+    eligibleAmount: null, submittedAmount: null, outcome: null, adjudication: null, disposition: null, queryNote: null, replyText: null, errorMessage: null,
+    submittedAt: null, settledAt: null, claimRef: null, sentAs: null, items: null, acknowledged: false, dischargeStatus: null, dischargeDisposition: null,
+    dischargeApproved: null, openQueries: 0, ...o,
+  });
+
+  it('keeps the claim closed until the pre-authorisation is approved', async () => {
+    withDraft();
+    api.claimCard.mockResolvedValue(claimView({ open: false, closed: 'A claim goes in against an approved pre-authorisation, once the patient has left.' }));
+    wrap(<ClaimTab hospitalId="h1" caseId="c1" onChanged={() => {}} />, '/');
+    expect(await screen.findByText(/A claim goes in against an approved pre-authorisation/)).toBeInTheDocument();
+  });
+
+  it('links the stay, then sends the discharge first behind a confirm', async () => {
+    withDraft();
+    api.claimCard.mockResolvedValue(claimView());
+    api.linkAdmission.mockResolvedValue({ success: true, message: 'Admission linked to the claim.' });
+    api.submitClaim.mockResolvedValue({ success: true, message: 'Discharge submitted to the payer.' });
+    wrap(<ClaimTab hospitalId="h1" caseId="c1" onChanged={() => {}} />, '/');
+    expect(await screen.findByText('Discharge validation first')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^Link$/ }));
+    await waitFor(() => expect(api.linkAdmission).toHaveBeenCalledWith('h1', 'c1', 'a1'));
+    fireEvent.click(screen.getByRole('button', { name: /Submit discharge/ }));
+    expect(await screen.findByText('Send the discharge to the insurer?')).toBeInTheDocument();
+    expect(api.submitClaim).not.toHaveBeenCalled();
+  });
+
+  it('shows the query on a queried claim and answers it with the reply', async () => {
+    withDraft();
+    api.claimCard.mockResolvedValue(claimView({ status: 'queried', statusLabel: 'Query raised', nextKind: 'claim_query_response', nextLabel: 'Answer the query',
+      queryNote: 'Ward stay looks long', requestedAmount: 18600, dischargeStatus: 'approved', admission: { linked: claimView().admission.candidates[0], candidates: [], blocked: null, who: 'Test Member', abha: null } }));
+    api.submitClaim.mockResolvedValue({ success: true, message: 'Claim submitted to the payer.' });
+    wrap(<ClaimTab hospitalId="h1" caseId="c1" onChanged={() => {}} />, '/');
+    expect(await screen.findByText('Ward stay looks long')).toBeInTheDocument();
+    expect(screen.getByText('Linked admission')).toBeInTheDocument();
+    expect(screen.getByText('The insurer validated the discharge. Proceed to the final claim.')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/Reply to the insurer's query/), { target: { value: 'Two days, as billed.' } });
+    fireEvent.click(screen.getByRole('button', { name: /Answer the query/ }));
+    await waitFor(() => expect(api.submitClaim).toHaveBeenCalledWith('h1', 'c1', 'Two days, as billed.'));
   });
 });

@@ -201,6 +201,23 @@ export interface CommunicationView {
   preauthItems: LegItem[]; claimItems: LegItem[]; codes: Record<string, string>; resubmitMode: boolean; payerName: string | null;
 }
 
+export type Leg = 'preauth' | 'claim';
+export interface StayRow { admissionId: string; patientId: string; patientName: string | null; mrn: string | null; admissionNo: string; admittedAt: string; dischargedAt: string | null; status: string; doctor: string | null }
+export interface AdmissionCard { linked: StayRow | null; candidates: StayRow[]; blocked: string | null; who: string | null; abha: string | null }
+export interface QuoteLine { kind: string; code: string; display: string | null; quantity: number; amount: number }
+/** The Claim tab (S11). */
+export interface ClaimView {
+  open: boolean; closed: string | null; admission: AdmissionCard;
+  discharge: { mode: string | null; stage: string | null; date: string | null; surgeryDate: string | null; death: string | null };
+  dischargeMin: string | null; dischargeMax: string; lamaProcedure: string | null; collapsed: boolean; dischargeStep: boolean;
+  status: string | null; statusLabel: string | null; nextKind: string | null; nextLabel: string | null; refusal: string | null;
+  quote: QuoteLine[]; quoteTotal: number; requestedAmount: number | null; approvedAmount: number | null; eligibleAmount: number | null;
+  submittedAmount: number | null; outcome: string | null; adjudication: string | null; disposition: string | null; queryNote: string | null;
+  replyText: string | null; errorMessage: string | null; submittedAt: string | null; settledAt: string | null; claimRef: string | null;
+  sentAs: string | null; items: PreauthSend['items']; acknowledged: boolean; dischargeStatus: string | null; dischargeDisposition: string | null;
+  dischargeApproved: number | null; openQueries: number;
+}
+
 export interface EnquiryRow {
   id: number; kind: string; stage: string | null; status: string; requestedAt: string; answeredAt: string | null;
   answer: string | null; detail: string | null; errorMessage: string | null;
@@ -287,16 +304,23 @@ export const claimsApi = {
     ipdApiClient.put<Done>(`/claims/${id}/preauth/details`, body, p(hospitalId)),
   icd10: (hospitalId: string, search: string) => ipdApiClient.get<{ code: string; name: string }[]>('/claims/icd10', p(hospitalId, { search })),
   doctors: (hospitalId: string) => ipdApiClient.get<DoctorOption[]>('/claims/doctors', p(hospitalId)),
-  legForms: (hospitalId: string, id: string) =>
-    ipdApiClient.get<{ forms: LegForm[]; rulingAsked: boolean; proofRequired: boolean }>(`/claims/${id}/preauth/forms`, p(hospitalId)),
-  saveForm: (hospitalId: string, id: string, data: FormData) =>
-    ipdApiClient.post<Done>(`/claims/${id}/preauth/forms`, data, { ...p(hospitalId), timeout: 120_000 }),
-  documents: (hospitalId: string, id: string) =>
-    ipdApiClient.get<{ named: NamedDocument[]; attached: DocumentRow[]; codes: { code: string; label: string }[]; rulingAsked: boolean }>(`/claims/${id}/preauth/documents`, p(hospitalId)),
-  attach: (hospitalId: string, id: string, data: FormData) =>
-    ipdApiClient.post<Done>(`/claims/${id}/preauth/documents`, data, { ...p(hospitalId), timeout: 120_000 }),
-  dismiss: (hospitalId: string, id: string, code: string, restore = false) =>
-    ipdApiClient.post<Done>(`/claims/${id}/preauth/documents/dismiss`, { code, restore }, p(hospitalId)),
+  legForms: (hospitalId: string, id: string, leg: Leg = 'preauth') =>
+    ipdApiClient.get<{ forms: LegForm[]; rulingAsked: boolean; proofRequired: boolean }>(`/claims/${id}/${leg}/forms`, p(hospitalId)),
+  saveForm: (hospitalId: string, id: string, data: FormData, leg: Leg = 'preauth') =>
+    ipdApiClient.post<Done>(`/claims/${id}/${leg}/forms`, data, { ...p(hospitalId), timeout: 120_000 }),
+  documents: (hospitalId: string, id: string, leg: Leg = 'preauth') =>
+    ipdApiClient.get<{ named: NamedDocument[]; attached: DocumentRow[]; codes: { code: string; label: string }[]; rulingAsked: boolean }>(`/claims/${id}/${leg}/documents`, p(hospitalId)),
+  attach: (hospitalId: string, id: string, data: FormData, leg: Leg = 'preauth') =>
+    ipdApiClient.post<Done>(`/claims/${id}/${leg}/documents`, data, { ...p(hospitalId), timeout: 120_000 }),
+  dismiss: (hospitalId: string, id: string, code: string, restore = false, leg: Leg = 'preauth') =>
+    ipdApiClient.post<Done>(`/claims/${id}/${leg}/documents/dismiss`, { code, restore }, p(hospitalId)),
+  claimCard: (hospitalId: string, id: string) => ipdApiClient.get<ClaimView>(`/claims/${id}/claim`, p(hospitalId)),
+  linkAdmission: (hospitalId: string, id: string, admissionId: string) => ipdApiClient.post<Done>(`/claims/${id}/claim/link`, { admissionId }, p(hospitalId)),
+  unlinkAdmission: (hospitalId: string, id: string) => ipdApiClient.post<Done>(`/claims/${id}/claim/unlink`, {}, p(hospitalId)),
+  saveDischarge: (hospitalId: string, id: string, body: { mode: string; stage: string; date: string; surgeryDate?: string; death?: string }) =>
+    ipdApiClient.put<Done>(`/claims/${id}/claim/discharge`, body, p(hospitalId)),
+  submitClaim: (hospitalId: string, id: string, reply?: string) =>
+    ipdApiClient.post<Done>(`/claims/${id}/claim/submit`, { reply: reply ?? null }, { ...p(hospitalId), timeout: 180_000 }),
   removeDocument: (hospitalId: string, id: string, docId: number) => ipdApiClient.delete<Done>(`/claims/${id}/documents/${docId}`, p(hospitalId)),
   openDocument: (hospitalId: string, id: string, docId: number) =>
     ipdApiClient.get<Blob>(`/claims/${id}/documents/${docId}`, { ...p(hospitalId), responseType: 'blob' }),
