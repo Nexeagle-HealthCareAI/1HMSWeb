@@ -12,6 +12,7 @@ const api: Record<string, Fn> = {
   legForms: vi.fn(), saveForm: vi.fn(), documents: vi.fn(), attach: vi.fn(), dismiss: vi.fn(), removeDocument: vi.fn(), openDocument: vi.fn(),
   sendCard: vi.fn(), submit: vi.fn(), cancelCard: vi.fn(), cancel: vi.fn(), askStatus: vi.fn(),
   communication: vi.fn(), reply: vi.fn(), acknowledge: vi.fn(),
+  payments: vi.fn(), acknowledgePayment: vi.fn(), postPayment: vi.fn(),
   claimCard: vi.fn(), linkAdmission: vi.fn(), unlinkAdmission: vi.fn(), saveDischarge: vi.fn(), submitClaim: vi.fn(),
   biometric: vi.fn(), bioInit: vi.fn(), bioCapture: vi.fn(), bioVerify: vi.fn(), bioRefresh: vi.fn(), abhaCertificate: vi.fn(),
 };
@@ -30,6 +31,7 @@ import { NewClaimPage } from './NewClaimPage';
 import { ValidatingPage } from './ValidatingPage';
 import { MessagesTab } from '../components/MessagesTab';
 import { ClaimTab } from '../components/ClaimTab';
+import { PaymentsTab } from '../components/PaymentsTab';
 import { PreauthTab } from '../components/PreauthTab';
 
 const wrap = (ui: React.ReactNode, path: string, route = '*') => render(
@@ -412,5 +414,33 @@ describe('Claims desk', () => {
     fireEvent.change(screen.getByLabelText(/Reply to the insurer's query/), { target: { value: 'Two days, as billed.' } });
     fireEvent.click(screen.getByRole('button', { name: /Answer the query/ }));
     await waitFor(() => expect(api.submitClaim).toHaveBeenCalledWith('h1', 'c1', 'Two days, as billed.'));
+  });
+
+  const paymentRow = (o: Record<string, unknown> = {}) => ({
+    id: 4, title: 'Payment initiated', paymentStatus: 'cleared', initiated: false, amount: 1656, currency: 'INR', paymentDate: '2026-09-08',
+    utr: 'UTR-1', claimRef: 'NM-26-000001', receivedAt: '2026-12-16T05:00:00Z', ackStatus: 'sent', acknowledgedAt: '2026-12-16T05:00:01Z', ackError: null,
+    billingStatus: 'posted', billingError: null, billingPostedAt: '2026-12-16T05:00:01Z',
+    lines: [{ reference: 'R/RF', type: 'RF', date: '2026-09-08', amount: 414 }, { reference: 'R/N', type: 'Payment', date: '2026-09-08', amount: 1656 }], ...o,
+  });
+
+  it('says plainly when no payment notice has come', async () => {
+    api.payments.mockResolvedValue({ notices: 0, shortfall: null, paidTotal: 0, approved: null, payments: [] });
+    wrap(<PaymentsTab hospitalId="h1" caseId="c1" onChanged={() => {}} />, '/');
+    expect(await screen.findByText(/No payment notice yet/)).toBeInTheDocument();
+  });
+
+  it('shows each notice with its breakdown, and offers to acknowledge a failed one again', async () => {
+    api.payments.mockResolvedValue({ notices: 2, shortfall: 430, paidTotal: 1656, approved: 2500, payments: [
+      paymentRow(),
+      paymentRow({ id: 5, title: 'Payment notice', paymentStatus: 'paid', initiated: true, utr: null, ackStatus: 'error', ackError: 'NHCX refused it.', billingStatus: null, lines: [] }),
+    ] });
+    api.acknowledgePayment.mockResolvedValue({ success: true, message: 'Payment acknowledged to the payer.' });
+    wrap(<PaymentsTab hospitalId="h1" caseId="c1" onChanged={() => {}} />, '/');
+    expect(await screen.findByText('Initiated, UTR awaited')).toBeInTheDocument();
+    expect(screen.getByText('Posted to the bill')).toBeInTheDocument();
+    expect(screen.getByText('NHCX refused it.')).toBeInTheDocument();
+    expect(screen.getByText('R/RF')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Acknowledge again/ }));
+    await waitFor(() => expect(api.acknowledgePayment).toHaveBeenCalledWith('h1', 'c1', 5));
   });
 });

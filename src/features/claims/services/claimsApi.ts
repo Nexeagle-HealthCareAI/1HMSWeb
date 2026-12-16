@@ -202,6 +202,14 @@ export interface CommunicationView {
 }
 
 export type Leg = 'preauth' | 'claim';
+export interface PaymentRow {
+  id: number; title: string; paymentStatus: string | null; initiated: boolean; amount: number | null; currency: string | null; paymentDate: string | null;
+  utr: string | null; claimRef: string | null; receivedAt: string; ackStatus: string; acknowledgedAt: string | null; ackError: string | null;
+  billingStatus: string | null; billingError: string | null; billingPostedAt: string | null;
+  lines: { reference: string | null; type: string | null; date: string | null; amount: number | null }[];
+}
+/** The Payments tab (S12). */
+export interface PaymentsView { notices: number; shortfall: number | null; paidTotal: number; approved: number | null; payments: PaymentRow[] }
 export interface StayRow { admissionId: string; patientId: string; patientName: string | null; mrn: string | null; admissionNo: string; admittedAt: string; dischargedAt: string | null; status: string; doctor: string | null }
 export interface AdmissionCard { linked: StayRow | null; candidates: StayRow[]; blocked: string | null; who: string | null; abha: string | null }
 export interface QuoteLine { kind: string; code: string; display: string | null; quantity: number; amount: number }
@@ -314,6 +322,11 @@ export const claimsApi = {
     ipdApiClient.post<Done>(`/claims/${id}/${leg}/documents`, data, { ...p(hospitalId), timeout: 120_000 }),
   dismiss: (hospitalId: string, id: string, code: string, restore = false, leg: Leg = 'preauth') =>
     ipdApiClient.post<Done>(`/claims/${id}/${leg}/documents/dismiss`, { code, restore }, p(hospitalId)),
+  payments: (hospitalId: string, id: string) => ipdApiClient.get<PaymentsView>(`/claims/${id}/payments`, p(hospitalId)),
+  acknowledgePayment: (hospitalId: string, id: string, paymentId: number) =>
+    ipdApiClient.post<Done>(`/claims/${id}/payments/${paymentId}/acknowledge`, {}, { ...p(hospitalId), timeout: 120_000 }),
+  postPayment: (hospitalId: string, id: string, paymentId: number) =>
+    ipdApiClient.post<Done>(`/claims/${id}/payments/${paymentId}/post`, {}, { ...p(hospitalId), timeout: 120_000 }),
   claimCard: (hospitalId: string, id: string) => ipdApiClient.get<ClaimView>(`/claims/${id}/claim`, p(hospitalId)),
   linkAdmission: (hospitalId: string, id: string, admissionId: string) => ipdApiClient.post<Done>(`/claims/${id}/claim/link`, { admissionId }, p(hospitalId)),
   unlinkAdmission: (hospitalId: string, id: string) => ipdApiClient.post<Done>(`/claims/${id}/claim/unlink`, {}, p(hospitalId)),
