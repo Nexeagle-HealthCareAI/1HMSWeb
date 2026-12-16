@@ -9,26 +9,20 @@ import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Chip, type Tone } from './claimsUi';
+import { useOpen } from './useOpen';
 import {
   ANSWER_TYPE, claimsApi, PREAUTH_STATUS, ROLES, STAGE_CHIP, rupees,
-  type FormItem, type LegForm, type PreauthCancel, type PreauthSend,
+  type FormItem, type Leg, type LegForm, type PreauthCancel, type PreauthSend,
 } from '../services/claimsApi';
 
-type Act = (run: () => Promise<{ message: string }>, failTitle: string) => Promise<boolean>;
-type Ask = (a: { title: string; body: string; action: string; run: () => void }) => void;
+export type Act = (run: () => Promise<{ message: string }>, failTitle: string) => Promise<boolean>;
+export type Ask = (a: { title: string; body: string; action: string; run: () => void }) => void;
 
 const when = (s?: string | null) => (s ? new Date(s).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) : '-');
 const size = (n: number) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 const TYPE_LABEL: Record<string, string> = { 'application/pdf': 'PDF', 'image/jpeg': 'JPEG image', 'image/png': 'PNG image', 'image/webp': 'WebP image' };
 const ACCEPT = 'application/pdf,image/jpeg,image/png,image/webp';
 
-/** Opens a stored file in a new tab (the API needs the signed-in user, so it is fetched, not linked). */
-const useOpen = (hospitalId: string, caseId: string) => async (docId: number) => {
-  const tab = window.open('', '_blank'); // opened before the await so the browser allows it
-  const blob = await claimsApi.openDocument(hospitalId, caseId, docId);
-  const url = URL.createObjectURL(blob);
-  if (tab) tab.location.href = url; else window.location.assign(url);
-};
 
 // ---------------------------------------------------------------- S4 details
 
@@ -236,20 +230,20 @@ const FormEditor: React.FC<{ form: LegForm; rulingAsked: boolean; locked: boolea
   );
 };
 
-export const FormsCard: React.FC<{ hospitalId: string; caseId: string; locked: boolean; act: Act; version: number }> = ({ hospitalId, caseId, locked, act, version }) => {
-  const q = useQuery({ queryKey: ['claim-forms', hospitalId, caseId, version], queryFn: () => claimsApi.legForms(hospitalId, caseId) });
+export const FormsCard: React.FC<{ hospitalId: string; caseId: string; locked: boolean; act: Act; version: number; leg?: Leg }> = ({ hospitalId, caseId, locked, act, version, leg = 'preauth' }) => {
+  const q = useQuery({ queryKey: ['claim-forms', hospitalId, caseId, leg, version], queryFn: () => claimsApi.legForms(hospitalId, caseId, leg) });
   const open = useOpen(hospitalId, caseId);
   const forms = q.data?.forms ?? [];
   return (
     <Card>
-      <CardHeader><CardTitle className="text-base">The insurer's forms</CardTitle></CardHeader>
+      <CardHeader><CardTitle className="text-base">{leg === 'claim' ? 'Forms for the claim' : "The insurer's forms"}</CardTitle></CardHeader>
       <CardContent>
         {!q.data ? <Loader2 className="h-5 w-5 animate-spin" /> : forms.length === 0 ? (
           <p className="text-sm text-muted-foreground">The insurer lists no forms for the quoted treatment yet. Quote the treatment first; the forms its packages need appear here.</p>
         ) : (
           <Accordion type="multiple">
             {forms.map(f => <FormEditor key={f.url} form={f} rulingAsked={q.data!.rulingAsked} locked={locked} open={id => void open(id)}
-              save={data => void act(() => claimsApi.saveForm(hospitalId, caseId, data), 'Not saved')} />)}
+              save={data => void act(() => claimsApi.saveForm(hospitalId, caseId, data, leg), 'Not saved')} />)}
           </Accordion>
         )}
       </CardContent>
@@ -259,8 +253,8 @@ export const FormsCard: React.FC<{ hospitalId: string; caseId: string; locked: b
 
 // ---------------------------------------------------------------- documents
 
-export const DocumentsCard: React.FC<{ hospitalId: string; caseId: string; locked: boolean; act: Act; ask: Ask; version: number }> = ({ hospitalId, caseId, locked, act, ask, version }) => {
-  const q = useQuery({ queryKey: ['claim-documents', hospitalId, caseId, version], queryFn: () => claimsApi.documents(hospitalId, caseId) });
+export const DocumentsCard: React.FC<{ hospitalId: string; caseId: string; locked: boolean; act: Act; ask: Ask; version: number; leg?: Leg }> = ({ hospitalId, caseId, locked, act, ask, version, leg = 'preauth' }) => {
+  const q = useQuery({ queryKey: ['claim-documents', hospitalId, caseId, leg, version], queryFn: () => claimsApi.documents(hospitalId, caseId, leg) });
   const open = useOpen(hospitalId, caseId);
   const [named, setNamed] = useState<Record<string, File>>({});
   const [files, setFiles] = useState<File[]>([]);
@@ -274,18 +268,18 @@ export const DocumentsCard: React.FC<{ hospitalId: string; caseId: string; locke
     const data = new FormData();
     data.append('named', '1');
     Object.entries(named).forEach(([c, f]) => data.append(`req_${c}`, f));
-    if (await act(() => claimsApi.attach(hospitalId, caseId, data), 'Not attached')) reset();
+    if (await act(() => claimsApi.attach(hospitalId, caseId, data, leg), 'Not attached')) reset();
   };
   const attach = async () => {
     const data = new FormData();
     files.forEach(f => data.append('files', f));
     data.append('code', code);
     data.append('label', label);
-    if (await act(() => claimsApi.attach(hospitalId, caseId, data), 'Not attached')) reset();
+    if (await act(() => claimsApi.attach(hospitalId, caseId, data, leg), 'Not attached')) reset();
   };
   return (
     <Card>
-      <CardHeader><CardTitle className="text-base">Supporting documents</CardTitle></CardHeader>
+      <CardHeader><CardTitle className="text-base">{leg === 'claim' ? 'Documents for the claim' : 'Supporting documents'}</CardTitle></CardHeader>
       <CardContent className="space-y-6 text-sm" key={key}>
         {d.named.length > 0 && (
           <div className="space-y-3">
@@ -306,7 +300,7 @@ export const DocumentsCard: React.FC<{ hospitalId: string; caseId: string; locke
                       <td className="py-2 pr-3"><Input type="file" accept={ACCEPT} aria-label={`File for ${n.code}`} disabled={locked}
                         onChange={e => { const f = e.target.files?.[0]; const c = { ...named }; if (f) c[n.code] = f; else delete c[n.code]; setNamed(c); }} /></td>
                       <td className="py-2"><Button size="sm" variant="ghost" title="Not needed: take it off the list" aria-label={`${n.code} not needed`} disabled={locked}
-                        onClick={() => void act(() => claimsApi.dismiss(hospitalId, caseId, n.code), 'Not changed')}><X className="h-4 w-4" /></Button></td>
+                        onClick={() => void act(() => claimsApi.dismiss(hospitalId, caseId, n.code, false, leg), 'Not changed')}><X className="h-4 w-4" /></Button></td>
                     </tr>
                   ))}
                 </tbody>
