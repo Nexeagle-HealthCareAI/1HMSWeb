@@ -13,6 +13,12 @@ import { useToast } from '@/hooks/use-toast';
 import { abdmApi, type AbdmEnrollResponse } from '../services/abdmApi';
 import { INVALID_AADHAAR, MAX_RESENDS_MESSAGE, abhaAddressRules, isValidAadhaar, onlyDigits, INVALID_MOBILE } from '../utils/aadhaar';
 
+// What ABDM or the server said, as it came.
+const errorText = (e: unknown): string | undefined => {
+  const err = e as { response?: { data?: { Message?: string; message?: string } }; message?: string } | undefined;
+  return (err?.response?.data?.Message ?? err?.response?.data?.message) || err?.message;
+};
+
 type Step = 'consent' | 'aadhaar' | 'aadhaar-otp' | 'mobile-otp' | 'existing' | 'address' | 'success';
 
 const STEP_LABELS: Record<Step, string> = {
@@ -83,6 +89,12 @@ export const CreateAbhaWizard: React.FC<Props> = ({ hospitalId, open, onOpenChan
   const [addressTaken, setAddressTaken] = useState('');
   const [sentTo, setSentTo] = useState('');
   const [resendLimitHit, setResendLimitHit] = useState(false);
+  // "ABHA already exists": the communication mobile can be changed before going on (NHA demo checklist, M1 item 3).
+  const [mobileChange, setMobileChange] = useState<'idle' | 'entering' | 'otp'>('idle');
+  const [newMobile, setNewMobile] = useState('');
+  const [changeOtp, setChangeOtp] = useState('');
+  const [changeTxnId, setChangeTxnId] = useState('');
+  const [existingOpen, setExistingOpen] = useState(false);
 
   // Resend-OTP: max 2 resends per OTP step, each gated by a 60s cooldown (CRT_ABHA_106).
   const [aadhaarResends, setAadhaarResends] = useState(0);
@@ -115,6 +127,11 @@ export const CreateAbhaWizard: React.FC<Props> = ({ hospitalId, open, onOpenChan
     setConsentId('');
     setConsentGivenBy('PATIENT');
     setConsentSubject('');
+    setMobileChange('idle');
+    setNewMobile('');
+    setChangeOtp('');
+    setChangeTxnId('');
+    setExistingOpen(false);
     setAadhaar('');
     setAadhaarOtp('');
     setMobile('');
@@ -317,12 +334,62 @@ export const CreateAbhaWizard: React.FC<Props> = ({ hospitalId, open, onOpenChan
   // An Aadhaar that already holds an ABHA is not a stop: show it, and let the person go on with it
   // or add a new ABHA address to it (CRT_ABHA_112, 113, 114).
   const afterIdentityVerified = async (res: AbdmEnrollResponse, tx: string) => {
-    if (res.isNew === false) { setTxnId(tx); setStep('existing'); return; }
+    if (res.isNew === false) { setTxnId(tx); setStep('existing'); setExistingOpen(true); return; }
     await loadSuggestions(tx);
+  };
+
+  // The ABHA's communication mobile, changed with an OTP to the new number. The session ABDM opened
+  // for the existing account (kept under this transaction) authorises the change.
+  const sendChangeOtp = async (isResend = false) => {
+    const clean = newMobile.replace(/\D/g, '');
+    if (clean.length !== 10) { toast({ title: INVALID_MOBILE, variant: 'destructive' }); return; }
+    if (isResend) {
+      if (mobileResends >= MAX_RESENDS) { setResendLimitHit(true); return; }
+      if (mobileCooldown > 0) return;
+    }
+    setBusy(true);
+    try {
+      const res = await abdmApi.requestUpdateMobileOtp(hospitalId, txnId, clean);
+      if (!res.success || !res.txnId) { fail(res.message); return; }
+      setChangeTxnId(res.txnId);
+      setSentTo(res.message || '');
+      if (isResend) setMobileResends(n => n + 1);
+      else { setMobileResends(0); setResendLimitHit(false); setChangeOtp(''); }
+      startCooldown(setMobileCooldown);
+      toast({ title: isResend ? 'OTP resent' : 'OTP sent', description: res.message || `Sent to the mobile ending ${clean.slice(-4)}.` });
+      setMobileChange('otp');
+    } catch (e: unknown) {
+      fail(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const verifyChangeOtp = async (otpOverride?: string) => {
+    if (!enrollResult) return;
+    const clean = (otpOverride ?? changeOtp).replace(/\D/g, '');
+    if (clean.length !== 6) { toast({ title: 'Enter the 6-digit OTP', variant: 'destructive' }); return; }
+    setBusy(true);
+    try {
+      const res = await abdmApi.verifyUpdateMobileOtp(hospitalId, enrollResult.abhaNumber, txnId, changeTxnId, clean);
+      if (!res.success) { fail(res.message); return; }
+      const updated = res.mobile || newMobile.replace(/\D/g, '');
+      setEnrollResult(prev => (prev ? { ...prev, mobile: updated } : prev));
+      setMobile(updated);
+      setMobileChange('idle');
+      setChangeOtp('');
+      setNewMobile('');
+      toast({ title: 'Mobile number changed', description: `The ABHA now uses the mobile ending ${updated.slice(-4)}.` });
+    } catch (e: unknown) {
+      fail(errorText(e));
+    } finally {
+      setBusy(false);
+    }
   };
 
   const proceedWithExisting = () => {
     if (!enrollResult) return;
+    setExistingOpen(false);
     setFinalResult({ ...enrollResult, txnId: enrollResult.txnId || txnId });
     setStep('success');
   };
@@ -466,28 +533,46 @@ export const CreateAbhaWizard: React.FC<Props> = ({ hospitalId, open, onOpenChan
                 <input type="radio" name="consent-given-by" checked={consentGivenBy === 'GUARDIAN'} onChange={() => setConsentGivenBy('GUARDIAN')} /> Guardian
               </label>
             </div>
-            <Input value={consentSubject} onChange={e => setConsentSubject(e.target.value)} placeholder="Beneficiary's name" maxLength={200} />
             {consentText?.workerConfirmation && (
               <div className="flex items-start gap-2 pl-4">
                 <Checkbox id="abha-worker" checked={workerConfirmed} onCheckedChange={v => setWorkerConfirmed(v === true)} className="mt-0.5" />
                 <label htmlFor="abha-worker" className="text-xs leading-relaxed cursor-pointer">{consentText.workerConfirmation}</label>
               </div>
             )}
-            {consentText?.beneficiaryTemplate && (
-              <div className="flex items-start gap-2 pl-4">
-                <Checkbox id="abha-beneficiary" checked={beneficiaryConfirmed} onCheckedChange={v => setBeneficiaryConfirmed(v === true)} className="mt-0.5" />
-                <label htmlFor="abha-beneficiary" className="text-xs leading-relaxed cursor-pointer">
-                  {consentText.beneficiaryTemplate.replace('{name}', consentSubject.trim() || 'the beneficiary')}
-                </label>
-              </div>
-            )}
+            {consentText?.beneficiaryTemplate && (() => {
+              // The beneficiary's name is typed inside the statement itself (NHA demo checklist, M1 item 5).
+              const [before, after = ''] = consentText.beneficiaryTemplate.split('{name}');
+              return (
+                <div className="flex items-start gap-2 pl-4">
+                  <Checkbox
+                    id="abha-beneficiary"
+                    aria-labelledby="abha-beneficiary-text"
+                    checked={beneficiaryConfirmed}
+                    onCheckedChange={v => setBeneficiaryConfirmed(v === true)}
+                    className="mt-1.5"
+                  />
+                  <p id="abha-beneficiary-text" className="text-xs leading-loose">
+                    {before}
+                    <Input
+                      value={consentSubject}
+                      onChange={e => setConsentSubject(e.target.value)}
+                      placeholder="beneficiary's name"
+                      aria-label="Beneficiary's name"
+                      maxLength={200}
+                      className="inline-flex h-7 w-52 px-2 py-0 mx-1 text-xs align-middle"
+                    />
+                    {after}
+                  </p>
+                </div>
+              );
+            })()}
             <Button
               onClick={recordConsentAndContinue}
               disabled={
                 !consentText || busy || !consentChecked
                 || (consentText.declarations.length > 0 && (declarations[1] || !declarations.every((t, i) => i === 1 || t)))
                 || (!!consentText.workerConfirmation && !workerConfirmed)
-                || (!!consentText.beneficiaryTemplate && !beneficiaryConfirmed)
+                || (!!consentText.beneficiaryTemplate && (!beneficiaryConfirmed || !consentSubject.trim()))
               }
               className="w-full"
             >
@@ -593,20 +678,96 @@ export const CreateAbhaWizard: React.FC<Props> = ({ hospitalId, open, onOpenChan
 
         {step === 'existing' && enrollResult && (
           <div className="space-y-3">
-            <p className="text-sm rounded-lg border border-amber-200 bg-amber-50 text-amber-900 p-3 flex gap-2" role="status">
-              <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" /> An ABHA already exists for this Aadhaar. No new ABHA number is made.
-            </p>
             <div className="rounded-xl border p-3 text-sm space-y-1">
               <p className="font-semibold">{enrollResult.fullName}</p>
               <p>ABHA number: <span className="font-mono">{enrollResult.abhaNumber}</span></p>
               {enrollResult.abhaAddress && <p>ABHA address: <span className="font-mono">{enrollResult.abhaAddress}</span></p>}
             </div>
-            <Button onClick={proceedWithExisting} className="w-full">Proceed with the existing ABHA</Button>
-            <Button variant="outline" onClick={() => loadSuggestions(txnId)} disabled={busy} className="w-full">
-              {busy && <Loader2 className="h-4 w-4 mr-2 animate-spin" />} Create a new ABHA address for it
-            </Button>
+            <Button variant="outline" onClick={() => setExistingOpen(true)} className="w-full">Choose how to go on</Button>
           </div>
         )}
+
+        {/* An Aadhaar that already holds an ABHA: a popup with the choices (NHA demo checklist, M1 item 3). */}
+        <Dialog open={step === 'existing' && existingOpen && !!enrollResult} onOpenChange={setExistingOpen}>
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2 text-base">
+                <AlertTriangle className="h-5 w-5 text-amber-600" aria-hidden="true" /> ABHA already created
+              </DialogTitle>
+              <DialogDescription>
+                An ABHA has already been created with this Aadhaar. No new ABHA number is made.
+              </DialogDescription>
+            </DialogHeader>
+            {enrollResult && (
+              <div className="space-y-3">
+                <div className="rounded-xl border p-3 text-sm space-y-1">
+                  <p className="font-semibold">{enrollResult.fullName}</p>
+                  <p>ABHA number: <span className="font-mono">{enrollResult.abhaNumber}</span></p>
+                  {enrollResult.abhaAddress && <p>ABHA address: <span className="font-mono">{enrollResult.abhaAddress}</span></p>}
+                  {enrollResult.mobile && <p>Communication mobile: <span className="font-mono">******{enrollResult.mobile.slice(-4)}</span></p>}
+                </div>
+
+                {mobileChange === 'idle' && (
+                  <button
+                    type="button"
+                    onClick={() => { setMobileChange('entering'); setNewMobile(''); }}
+                    disabled={busy}
+                    className="text-xs text-brand-600 dark:text-brand-400 underline underline-offset-2"
+                  >
+                    Change the communication mobile
+                  </button>
+                )}
+
+                {mobileChange === 'entering' && (
+                  <div className="space-y-2 rounded-lg border p-3">
+                    <Label htmlFor="abha-new-mobile">New communication mobile</Label>
+                    <Input id="abha-new-mobile" value={newMobile} onChange={e => setNewMobile(onlyDigits(e.target.value, 10))} maxLength={10} inputMode="numeric" placeholder="10-digit mobile number" />
+                    <div className="grid grid-cols-2 gap-2">
+                      <Button size="sm" variant="outline" onClick={() => setMobileChange('idle')} disabled={busy}>Keep the current one</Button>
+                      <Button size="sm" onClick={() => sendChangeOtp()} disabled={busy}>
+                        {busy && <Loader2 className="h-4 w-4 mr-2 animate-spin" />} Send OTP
+                      </Button>
+                    </div>
+                  </div>
+                )}
+
+                {mobileChange === 'otp' && (
+                  <div className="space-y-2 rounded-lg border p-3">
+                    {sentTo && <p className="text-xs rounded-md bg-muted/40 p-2">{sentTo}</p>}
+                    <Label>Enter the OTP sent to the mobile ending {newMobile.slice(-4)}</Label>
+                    <InputOTP maxLength={6} pattern={REGEXP_ONLY_DIGITS} inputMode="numeric" value={changeOtp} onChange={setChangeOtp} containerClassName="justify-center" onComplete={value => verifyChangeOtp(value)}>
+                      <InputOTPGroup>
+                        {[0, 1, 2, 3, 4, 5].map(i => <InputOTPSlot key={i} index={i} />)}
+                      </InputOTPGroup>
+                    </InputOTP>
+                    <div className="grid grid-cols-2 gap-2">
+                      <Button size="sm" variant="outline" onClick={() => setMobileChange('idle')} disabled={busy}>Cancel</Button>
+                      <Button size="sm" onClick={() => verifyChangeOtp()} disabled={busy || changeOtp.length !== 6}>
+                        {busy && <Loader2 className="h-4 w-4 mr-2 animate-spin" />} Verify
+                      </Button>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => sendChangeOtp(true)}
+                      disabled={busy || (mobileCooldown > 0 && mobileResends < MAX_RESENDS)}
+                      className="w-full text-center text-xs text-brand-600 dark:text-brand-400 underline underline-offset-2 disabled:no-underline disabled:text-muted-foreground disabled:cursor-not-allowed"
+                    >
+                      {mobileCooldown > 0 && mobileResends < MAX_RESENDS ? `Resend OTP in ${mobileCooldown}s` : `Resend OTP (${Math.max(0, MAX_RESENDS - mobileResends)} left)`}
+                    </button>
+                    {resendLimitHit && <p className="text-xs text-center text-red-700" role="alert">{MAX_RESENDS_MESSAGE}</p>}
+                  </div>
+                )}
+
+                <Button onClick={proceedWithExisting} disabled={busy || mobileChange !== 'idle'} className="w-full">
+                  Continue with the existing ABHA address{enrollResult.abhaAddress ? ` ${enrollResult.abhaAddress}` : ''}
+                </Button>
+                <Button variant="outline" onClick={() => { setExistingOpen(false); loadSuggestions(txnId); }} disabled={busy || mobileChange !== 'idle'} className="w-full">
+                  Create a new ABHA address
+                </Button>
+              </div>
+            )}
+          </DialogContent>
+        </Dialog>
 
         {step === 'address' && (
           <>
