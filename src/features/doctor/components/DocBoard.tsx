@@ -134,7 +134,7 @@ const futureDateLowerBound = format(addDays(new Date(), 1), 'yyyy-MM-dd');
 
 // Lazy-load the calendar page so it only loads when the doctor opens it from the dashboard
 const DoctorCalendar = lazy(() => import('@/features/doctor-calendar/DoctorCalendarPage').then(module => ({ default: module.DoctorCalendarPage })));
-const DoctorAnalyticsPage = lazy(() => import('./DoctorAnalyticsPage').then(module => ({ default: module.DoctorAnalyticsPage })));
+const MyPractice = lazy(() => import('./myPractice/MyPractice').then(module => ({ default: module.MyPractice })));
 
 import { MobileAppointmentCard } from './MobileAppointmentCard';
 import { PastVisits } from './pastVisits/PastVisits';
@@ -311,8 +311,8 @@ export const ClinicalDashboard: React.FC = () => {
     },
     {
       key: 'analytics',
-      label: t('docBoard.nav.analytics.label', { defaultValue: 'Analytics' }),
-      shortLabel: t('docBoard.nav.analytics.short', { defaultValue: 'Analytics' }),
+      label: t('docBoard.nav.analytics.label', { defaultValue: 'My practice' }),
+      shortLabel: t('docBoard.nav.analytics.short', { defaultValue: 'My practice' }),
       Icon: BarChart,
       requiresProfile: true,
       description: t('docBoard.nav.analytics.description', { defaultValue: 'View practice analytics' })
@@ -1797,7 +1797,7 @@ export const ClinicalDashboard: React.FC = () => {
         {activeNavButton === 'analytics' && (
           <div className="w-full mx-auto px-3 sm:px-4 lg:px-6 py-2 sm:py-4">
             <Suspense fallback={<div className="p-6 text-center">{t('common.loading')}</div>}>
-              <DoctorAnalyticsPage />
+              <MyPractice hospitalId={hospitalId || ''} doctorId={doctorId} />
             </Suspense>
           </div>
         )}
