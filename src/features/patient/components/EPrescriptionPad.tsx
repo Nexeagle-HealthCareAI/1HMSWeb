@@ -601,6 +601,9 @@ interface EPrescriptionPadProps {
   hideVitalsSection?: boolean;
   /** Overall auto-save state of the pad, for the page's Saving / Saved status (D18). */
   onSaveStatusChange?: (status: 'idle' | 'saving' | 'saved' | 'error') => void;
+  /** D16: the page's Type / Voice / Handwrite switch drives the Voice Rx sheet. */
+  voiceOpen?: boolean;
+  onVoiceOpenChange?: (open: boolean) => void;
 }
 
 // Ingredient-level enrichment (RxNorm/RxNav cross-reference) for a selected master-catalog
@@ -659,7 +662,7 @@ const MedicineInfoPanel: React.FC<{ entry: MedicineInfoResponse | 'loading' | 'e
   );
 };
 
-const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(({ prescriptionFieldPreferences, appointmentId: propAppointmentId, hideVitalsSection = false, onSaveStatusChange }, ref) => {
+const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(({ prescriptionFieldPreferences, appointmentId: propAppointmentId, hideVitalsSection = false, onSaveStatusChange, voiceOpen, onVoiceOpenChange }, ref) => {
   const { patientId } = useParams<{ patientId: string }>();
   const [searchParams] = useSearchParams();
 
@@ -2656,40 +2659,24 @@ const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(
                   onAdd={addInvestigationItem}
                   onRemove={removeInvestigationItem}
                 />
-                {/* Quiet secondary actions: not part of the tools row. */}
-                <div className="flex flex-wrap justify-end gap-2 mb-2" style={{ order: -1 }}>
+                {/* D73/D74: "Prescription" heading line with Customize pad on the right. Voice is in the page's
+                    Type / Voice / Handwrite switch (D16). Timeline waits for the history panel (D81). */}
+                <div className="flex items-center gap-2 mb-2 px-0.5" style={{ order: -1 }} data-testid="pad-heading">
+                  <b className="text-[15px]">Prescription</b>
+                  <span className="flex-1" />
+                  <Button variant="ghost" size="sm" className="gap-2 text-muted-foreground" onClick={() => setPadCustomizeOpen(true)} data-testid="customize-pad-button">
+                    <Settings className="w-4 h-4" />
+                    Customize pad
+                  </Button>
+                </div>
                 <VoiceRxSheet
+                  open={voiceOpen}
+                  onOpenChange={onVoiceOpenChange}
                   hospitalId={getHospitalId?.() || ''}
                   doctorId={getDoctorId() || ''}
                   patientId={resolvedPatientId}
                   onApply={applyVoiceRx}
                 />
-                <Sheet open={timelineOpen} onOpenChange={(o) => { setTimelineOpen(o); if (o) fetchTimeline(); }}>
-                  <SheetTrigger asChild>
-                    <Button variant="outline" size="sm" className="gap-2 bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-800 shadow-sm text-brand-600 dark:text-brand-400 hover:text-brand-700 dark:hover:text-brand-300">
-                      <History className="w-4 h-4" />
-                      Timeline
-                    </Button>
-                  </SheetTrigger>
-                  <SheetContent side="right" className="w-[90vw] sm:w-[600px] md:w-[800px] lg:w-[900px] sm:max-w-none p-0 flex flex-col h-full bg-slate-50 dark:bg-slate-950 border-gray-200 dark:border-gray-800 [&>button]:right-6 [&>button]:top-4 [&>button]:text-gray-500 hover:[&>button]:text-gray-700">
-                    <SheetHeader className="px-6 py-4 border-b border-gray-100 dark:border-gray-800/60 bg-white dark:bg-slate-900">
-                      <SheetTitle className="text-xl font-semibold bg-clip-text text-transparent bg-gradient-to-r from-brand-700 to-brand-500 dark:from-brand-400 dark:to-brand-300">Patient Timeline</SheetTitle>
-                    </SheetHeader>
-                    <div className="flex-1 overflow-y-auto w-full custom-scrollbar p-4 md:p-6">
-                      {timelineLoading ? (
-                        <div className="flex justify-center items-center h-40">
-                          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
-                        </div>
-                      ) : (
-                        <PatientTimeline timelineEvents={timelineEvents} />
-                      )}
-                    </div>
-                  </SheetContent>
-                </Sheet>
-                <Button variant="ghost" size="sm" className="gap-2 text-muted-foreground" onClick={() => setPadCustomizeOpen(true)} data-testid="customize-pad-button">
-                  <Settings className="w-4 h-4" />
-                  Customize pad
-                </Button>
                 <PadCustomizeDialog
                   open={padCustomizeOpen}
                   onOpenChange={setPadCustomizeOpen}
@@ -2704,7 +2691,6 @@ const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(
                   onRenameCustom={renamePadCustom}
                   onDeleteCustom={deletePadCustom}
                 />
-                </div>
 
               {/* Vitals Section */}
               {renderCollapsibleSection(

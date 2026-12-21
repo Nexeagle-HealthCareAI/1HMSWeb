@@ -3,19 +3,15 @@ import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft,
   ChevronRight,
-  User,
   History,
   FileText,
   TestTube,
   Activity,
   Settings,
-  ChevronLeft,
-  Menu,
   Heart,
   Mail,
   CheckCircle,
   Cloud,
-  ClipboardList,
   PenLine
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -93,21 +89,21 @@ export const PatientProfilePage: React.FC = () => {
   // ?tab=inkrx deep-links straight into the handwriting pad (used by DocBoard's InkRx button).
   const initialTab = searchParams.get('tab') === 'inkrx' ? 'inkrx' : 'prescriptions';
   const [activeTab, setActiveTab] = useState(initialTab);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(true);
 
   // InkRx — full-screen handwritten prescription on the doctor's letterhead.
   const [inkRxOpen, setInkRxOpen] = useState(initialTab === 'inkrx');
+  const [voiceOpen, setVoiceOpen] = useState(false);
   const [inkRxTemplateUrl, setInkRxTemplateUrl] = useState<string | null>(null);
 
   const [completing, setCompleting] = useState(false);
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const { t } = useTranslation();
   const { toast } = useToast();
-  const [previewAdmission, setPreviewAdmission] = useState<string | undefined>(undefined);
   const [previewModalOpen, setPreviewModalOpen] = useState(false);
   const [previewRequest, setPreviewRequest] = useState<GeneratePrescriptionDetailsRequest | null>(null);
   // D75 content wins: hidden sections with content that still print in this preview.
   const [previewForceKeys, setPreviewForceKeys] = useState<string[] | undefined>(undefined);
+  const [previewAdmission, setPreviewAdmission] = useState<string | undefined>(undefined);
   const ePrescriptionPadRef = useRef<EPrescriptionPadRef>(null);
 
   // Use the patient profile hook for real data
@@ -226,19 +222,20 @@ export const PatientProfilePage: React.FC = () => {
       .catch(() => { /* blank A4 fallback inside the pad */ });
   }, [doctorId, hospitalId]);
 
-  // Overview removed; Timeline, Lab Tests and Prescription Fields live inside the prescription pad
-  // (as sheets). The typed pad and the handwritten InkRx pad are the two views.
-  const navigationItems = [
-    { id: 'prescriptions', label: 'ePrescription Pad', icon: ClipboardList },
-    { id: 'inkrx', label: 'InkRx — Handwritten', icon: PenLine },
-  ];
+  // D16: Type / Voice / Handwrite is one switch. Type is the pad, Voice opens the voice sheet over
+  // the pad, Handwrite opens the full-screen InkRx pad. Closing either returns to Type.
+  const writeMode: 'type' | 'voice' | 'hand' = inkRxOpen ? 'hand' : voiceOpen ? 'voice' : 'type';
+  const chooseMode = (m: 'type' | 'voice' | 'hand') => {
+    if (m === 'hand') { setActiveTab('inkrx'); setInkRxOpen(true); return; }
+    setActiveTab('prescriptions');
+    setInkRxOpen(false);
+    if (m === 'voice') { setVoiceOpen(true); } else { setVoiceOpen(false); }
+  };
 
   const inkRxAppointmentId = appointmentId || activeAppointmentId || '';
 
   // The card owns vitals; this keeps the pad's copy (used by draft, submit and print) in step with it.
   const syncPadVitals = useCallback(() => ePrescriptionPadRef.current?.reloadVitals(), []);
-
-  const activeTabMeta = navigationItems.find((item) => item.id === activeTab) || navigationItems[0];
 
   // Handle edit profile click
 
@@ -290,10 +287,10 @@ export const PatientProfilePage: React.FC = () => {
       patientId,
       hospitalId,
       doctorId,
-    setPreviewAdmission(ePrescriptionPadRef.current?.getAdmissionAdvised());
       appointmentDate: appointmentDate ?? undefined,
     });
     setPreviewForceKeys(ePrescriptionPadRef.current?.getKeptPrintKeys());
+    setPreviewAdmission(ePrescriptionPadRef.current?.getAdmissionAdvised());
     setPreviewModalOpen(true);
   };
 
@@ -333,150 +330,45 @@ export const PatientProfilePage: React.FC = () => {
     <div className="min-h-screen bg-gray-50 dark:bg-gray-950 transition-all duration-300">
       {/* Main Content with Side Navigation */}
       <div className="flex">
-        {/* Fixed Side Navigation - Professional Design (desktop/tablet only; mobile uses the back
-            button + single tab in the sticky header instead, since there's only one nav item) */}
-        <div className={`hidden lg:block ${sidebarCollapsed ? 'w-16' : 'w-64'} bg-white dark:bg-gray-900 border-r border-gray-200 dark:border-gray-700 fixed h-screen overflow-y-auto transition-all duration-300 ease-in-out shadow-sm`}>
-          {/* Patient Profile Header in Side Nav */}
-          <div className={`${sidebarCollapsed ? 'p-3' : 'p-6'} border-b border-gray-100 dark:border-gray-700 bg-white dark:bg-gray-900 transition-all duration-200`}>
-            <div className={`flex items-center ${sidebarCollapsed ? 'justify-center' : 'justify-between'} mb-4`}>
-              {!sidebarCollapsed && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => navigate(-1)}
-                  className="flex items-center gap-1 bg-muted/50 border-border text-muted-foreground hover:bg-muted transition-all duration-200 text-xs"
-                >
-                  <ArrowLeft className="h-3 w-3" />
-                  Back
-                </Button>
-              )}
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
-                className="flex items-center gap-1 bg-muted/50 border-border text-muted-foreground hover:bg-muted transition-all duration-200 text-xs"
-              >
-                {sidebarCollapsed ? <Menu className="h-3 w-3" /> : <ChevronLeft className="h-3 w-3" />}
-              </Button>
-            </div>
-            <div className="space-y-3">
-              <div className={`flex items-center ${sidebarCollapsed ? 'justify-center' : 'gap-3'}`}>
-                <div className={`${sidebarCollapsed ? 'w-8 h-8' : 'w-10 h-10'} bg-brand-100 rounded-full flex items-center justify-center border border-brand-200`}>
-                  <User className={`${sidebarCollapsed ? 'h-4 w-4' : 'h-5 w-5'} text-brand-600`} />
-                </div>
-                {!sidebarCollapsed && (
-                  <div>
-                    <h1 className="text-base font-semibold text-foreground mb-1 transition-colors duration-200">Patient Profile</h1>
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-
-          {/* Navigation */}
-          <nav className={`${sidebarCollapsed ? 'p-2' : 'p-4'} space-y-1 mt-2 transition-all duration-200`}>
-            {navigationItems.map((item) => {
-              const IconComponent = item.icon;
-              const isActive = activeTab === item.id;
-              return (
-                <Button
-                  key={item.id}
-                  variant="ghost"
-                  className={`
-                    w-full group relative transition-all duration-200 flex items-center hover-lift
-                    ${sidebarCollapsed ? 'justify-center px-2 h-11 w-11 mx-auto rounded-lg' : 'justify-start gap-2 h-11 px-2.5 rounded-lg'}
-                    ${isActive
-                      ? 'ring-2 ring-primary bg-primary/5 text-primary border border-primary/20 shadow-sm'
-                      : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground'
-                    }
-                  `}
-                  onClick={() => {
-                    setActiveTab(item.id);
-                    // Selecting InkRx goes straight into the full-screen pad — no extra click.
-                    if (item.id === 'inkrx') setInkRxOpen(true);
-                  }}
-                  title={sidebarCollapsed ? item.label : undefined}
-                >
-                  <IconComponent className={`${sidebarCollapsed ? 'h-5 w-5' : 'h-4 w-4'} transition-colors ${isActive ? 'text-primary' : 'text-muted-foreground group-hover:text-foreground'
-                    }`} />
-
-                  {!sidebarCollapsed && (
-                    <span className={`font-medium text-sm transition-colors ${isActive ? 'text-primary' : 'text-muted-foreground group-hover:text-foreground'
-                      }`}>
-                      {item.label}
-                    </span>
-                  )}
-                </Button>
-              );
-            })}
-          </nav>
-        </div>
-
         {/* Scrollable Content Area */}
-        <div className={`flex-1 ml-0 ${sidebarCollapsed ? 'lg:ml-16' : 'lg:ml-64'} overflow-y-auto transition-all duration-300 ease-in-out bg-gray-50 dark:bg-gray-950`} style={{ height: '100vh' }}>
-          <div className="ml-0 lg:ml-4">
-            {/* Patient Header - Show for all tabs */}
+        <div className={`flex-1 ml-0 overflow-y-auto bg-gray-50 dark:bg-gray-950`} style={{ height: '100vh' }}>
+          <div>
+            {/* Top bar (D16): Back to queue, and one 3-way switch for how the doctor writes. */}
             {patient && (
-              <div className="bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 shadow-sm sticky top-0 z-20">
-                <div className="px-3 sm:px-6 py-3 sm:py-4 text-gray-900 dark:text-gray-50">
-                  <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 lg:gap-4">
-                    {/* Left Section: mobile back button (patient identity lives in the card below, D55) */}
-                    <div className="flex items-center gap-3 sm:gap-4 min-w-0 flex-1">
-                      {/* Mobile-only back button (sidebar nav is hidden below lg) */}
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => navigate(-1)}
-                        className="lg:hidden h-9 w-9 p-0 shrink-0"
-                        title="Back"
+              <div className="bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 shadow-sm sticky top-0 z-20" data-testid="consult-topbar">
+                <div className="px-3 sm:px-6 py-3 flex items-center gap-3 text-gray-900 dark:text-gray-50">
+                  <Button variant="outline" size="sm" onClick={() => navigate(-1)} className="gap-1.5" data-testid="back-to-queue">
+                    <ArrowLeft className="h-4 w-4" />
+                    {t('consultPad.backToQueue', 'Back to queue')}
+                  </Button>
+                  <span
+                    className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground"
+                    data-testid="save-status"
+                    aria-live="polite"
+                  >
+                    {saveStatus === 'saving' && (<><Cloud className="h-3.5 w-3.5" />{t('consultPad.saving', 'Saving...')}</>)}
+                    {saveStatus === 'error' && (<><Cloud className="h-3.5 w-3.5 text-destructive" />{t('consultPad.saveFailed', 'Save failed, will retry')}</>)}
+                    {(saveStatus === 'saved' || saveStatus === 'idle') && (<><CheckCircle className="h-3.5 w-3.5" />{t('consultPad.saved', 'Saved')}</>)}
+                  </span>
+                  <div className="ml-auto inline-flex rounded-[10px] border border-border bg-muted/50 p-[3px]" role="group" aria-label={t('consultPad.howWrite', 'How do you want to write')} data-testid="mode-switch">
+                    {([
+                      ['type', t('consultPad.modeType', 'Type')],
+                      ['voice', t('consultPad.modeVoice', 'Voice')],
+                      ['hand', t('consultPad.modeHand', 'Handwrite')],
+                    ] as const).map(([id, label]) => (
+                      <button
+                        key={id}
+                        type="button"
+                        aria-pressed={writeMode === id}
+                        data-testid={`mode-${id}`}
+                        onClick={() => chooseMode(id)}
+                        className={`px-3.5 py-1.5 rounded-[7px] text-sm font-bold min-h-[34px] transition-colors ${writeMode === id
+                          ? 'bg-background text-primary shadow-sm'
+                          : 'text-muted-foreground hover:text-foreground'}`}
                       >
-                        <ArrowLeft className="h-4 w-4" />
-                      </Button>
-
-                    </div>
-
-                    {/* Right Section: Contextual Actions / Active Tab Indicator */}
-                    <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
-                      {/* Mobile/tablet tab switcher — the sidebar nav is hidden below lg */}
-                      <div className="flex lg:hidden items-center gap-1 bg-gray-100 dark:bg-gray-800 rounded-lg p-1 self-start">
-                        {navigationItems.map((item) => (
-                          <button
-                            key={item.id}
-                            type="button"
-                            onClick={() => {
-                              setActiveTab(item.id);
-                              if (item.id === 'inkrx') setInkRxOpen(true);
-                            }}
-                            className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-bold transition-colors ${activeTab === item.id
-                              ? 'bg-white dark:bg-gray-900 text-primary shadow-sm'
-                              : 'text-gray-500 dark:text-gray-400'}`}
-                          >
-                            <item.icon className="h-3.5 w-3.5" />
-                            {item.id === 'inkrx' ? 'InkRx' : 'Rx Pad'}
-                          </button>
-                        ))}
-                      </div>
-                      <div className="flex items-center gap-2 text-sm sm:text-base font-semibold text-gray-800 dark:text-gray-100">
-                        {activeTabMeta && (
-                          <>
-                            <activeTabMeta.icon className="h-5 w-5 text-primary shrink-0 hidden lg:block" />
-                            <span className="hidden lg:inline">{activeTabMeta.label}</span>
-                            {activeTab === 'prescriptions' && (
-                              <span
-                                className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground sm:ml-2"
-                                data-testid="save-status"
-                                aria-live="polite"
-                              >
-                                {saveStatus === 'saving' && (<><Cloud className="h-3.5 w-3.5" />{t('consultPad.saving', 'Saving...')}</>)}
-                                {saveStatus === 'error' && (<><Cloud className="h-3.5 w-3.5 text-destructive" />{t('consultPad.saveFailed', 'Save failed, will retry')}</>)}
-                                {(saveStatus === 'saved' || saveStatus === 'idle') && (<><CheckCircle className="h-3.5 w-3.5" />{t('consultPad.saved', 'Saved')}</>)}
-                              </span>
-                            )}
-          admissionAdvised={previewAdmission}
-                          </>
-                        )}
-                      </div>
-                    </div>
+                        {label}
+                      </button>
+                    ))}
                   </div>
                 </div>
               </div>
@@ -502,6 +394,8 @@ export const PatientProfilePage: React.FC = () => {
                 <EPrescriptionPad
                   ref={ePrescriptionPadRef}
                   hideVitalsSection
+                  voiceOpen={voiceOpen}
+                  onVoiceOpenChange={setVoiceOpen}
                   onSaveStatusChange={setSaveStatus}
                   appointmentId={appointmentId || activeAppointmentId || undefined}
                 />
@@ -578,6 +472,7 @@ export const PatientProfilePage: React.FC = () => {
           onOpenChange={handlePreviewModalChange}
           request={previewRequest}
           forcePrintKeys={previewForceKeys}
+          admissionAdvised={previewAdmission}
           onNavigateToSettings={() => {
             setPreviewModalOpen(false);
             // Navigate to Doctor Dashboard Settings -> Layout

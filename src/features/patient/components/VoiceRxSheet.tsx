@@ -10,14 +10,20 @@ interface Props {
   doctorId: string;
   patientId?: string;
   onApply: (fields: VoiceRxFields) => void;
+  /** D16: when given, the page's mode switch controls the sheet and there is no trigger button. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }
 
 type Phase = 'idle' | 'recording' | 'paused' | 'parsing' | 'review';
 
 /** Voice Rx — record a dictation, transcribe + structure it, review, and apply to the prescription. */
-export const VoiceRxSheet: React.FC<Props> = ({ hospitalId, doctorId, patientId, onApply }) => {
+export const VoiceRxSheet: React.FC<Props> = ({ hospitalId, doctorId, patientId, onApply, open: openProp, onOpenChange }) => {
   const { toast } = useToast();
-  const [open, setOpen] = useState(false);
+  const [openState, setOpenState] = useState(false);
+  const controlled = openProp !== undefined;
+  const open = controlled ? openProp : openState;
+  const setOpen = (o: boolean) => { if (!controlled) setOpenState(o); onOpenChange?.(o); };
   const [phase, setPhase] = useState<Phase>('idle');
   const [seconds, setSeconds] = useState(0);
   const [result, setResult] = useState<ParseVoiceRxResponse | null>(null);
@@ -177,12 +183,14 @@ export const VoiceRxSheet: React.FC<Props> = ({ hospitalId, doctorId, patientId,
 
   return (
     <Sheet open={open} onOpenChange={(o) => { setOpen(o); if (!o) { stopTracks(); reset(); } }}>
-      <SheetTrigger asChild>
-        <Button variant="outline" size="sm" className="gap-2 bg-white dark:bg-gray-900 border-violet-200 dark:border-violet-800 shadow-sm text-violet-600 dark:text-violet-400 hover:text-violet-700 dark:hover:text-violet-300">
-          <Mic className="w-4 h-4" />
-          Voice Rx
-        </Button>
-      </SheetTrigger>
+      {!controlled && (
+        <SheetTrigger asChild>
+          <Button variant="outline" size="sm" className="gap-2 bg-white dark:bg-gray-900 border-violet-200 dark:border-violet-800 shadow-sm text-violet-600 dark:text-violet-400 hover:text-violet-700 dark:hover:text-violet-300">
+            <Mic className="w-4 h-4" />
+            Voice Rx
+          </Button>
+        </SheetTrigger>
+      )}
       <SheetContent side="right" className="w-[90vw] sm:w-[560px] md:w-[640px] sm:max-w-none p-0 flex flex-col h-full bg-slate-50 dark:bg-slate-950 border-gray-200 dark:border-gray-800 [&>button]:right-6 [&>button]:top-4">
         <SheetHeader className="px-6 py-4 border-b border-gray-100 dark:border-gray-800/60 bg-white dark:bg-slate-900">
           <SheetTitle className="text-xl font-semibold flex items-center gap-2 text-violet-700 dark:text-violet-300">
