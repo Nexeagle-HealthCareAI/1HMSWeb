@@ -38,6 +38,7 @@ import {
   Settings,
   TestTube,
   PenTool,
+  BedDouble,
   Info,
   Loader2
 } from 'lucide-react';
@@ -50,7 +51,10 @@ import { VoiceRxSheet } from './VoiceRxSheet';
 import { AdviseAdmissionSheet } from './AdviseAdmissionSheet';
 import { AdmissionStatusBanner } from './AdmissionStatusBanner';
 import type { VoiceRxFields } from '../services/voiceRxApi';
-import { DrawingGallerySection } from './DrawingBoard/DrawingGallerySection';
+import { ConsultToolsRow } from './consult/ConsultToolsRow';
+import { InvestigationsDialog } from './consult/InvestigationsDialog';
+import { MOCK_LAST_RX } from './consult/padMock';
+import { USE_DOCBOARD_MOCK } from '@/features/doctor/config/docboardMock';
 import { InkRxPad } from './DrawingBoard/InkRxPad';
 
 // Fix: Add missing Select import for Immunizations section
@@ -191,18 +195,18 @@ const convertPreferencesToFieldConfigs = (preferences: any) => {
 
   const fieldDefinitions = [
     { id: 'vitals', label: 'Vitals' },
-    { id: 'chiefComplaint', label: 'Chief Complaint' },
+    { id: 'chiefComplaint', label: 'Chief complaint' },
     { id: 'history', label: 'History' },
     { id: 'comorbidity', label: 'Comorbidity' },
     { id: 'examination', label: 'Examination' },
     { id: 'diagnosis', label: 'Diagnosis' },
     { id: 'orders', label: 'Orders: Investigation/Procedures & Treatment Plan' },
-    { id: 'medications', label: 'Medications' },
-    { id: 'nonPharmacologicalAdvice', label: 'Non-pharmacological Advice' },
+    { id: 'medications', label: 'Medicines' },
+    { id: 'nonPharmacologicalAdvice', label: 'Advice' },
     { id: 'privateNotes', label: 'Private Notes' },
     { id: 'certificates', label: 'Certificates & Notes' },
     { id: 'immunizations', label: 'Immunizations' },
-    { id: 'followUp', label: 'Follow-up & Referral' },
+    { id: 'followUp', label: 'Follow-up' },
     { id: 'attachments', label: 'Attachments' }
   ];
 
@@ -574,11 +578,17 @@ import { forwardRef, useImperativeHandle } from 'react';
 export interface EPrescriptionPadRef {
   submitPrescription: () => Promise<boolean>;
   saveDraft: () => Promise<boolean>;
+  /** Re-reads this visit's vitals into the pad state (used after the patient card saves vitals). */
+  reloadVitals: () => Promise<void>;
 }
 
 interface EPrescriptionPadProps {
   prescriptionFieldPreferences?: any;
   appointmentId?: string;
+  /** Doc Board redesign: vitals are shown and edited in the consult patient card, not as a pad section. */
+  hideVitalsSection?: boolean;
+  /** Overall auto-save state of the pad, for the page's Saving / Saved status (D18). */
+  onSaveStatusChange?: (status: 'idle' | 'saving' | 'saved' | 'error') => void;
 }
 
 // Ingredient-level enrichment (RxNorm/RxNav cross-reference) for a selected master-catalog
@@ -637,7 +647,7 @@ const MedicineInfoPanel: React.FC<{ entry: MedicineInfoResponse | 'loading' | 'e
   );
 };
 
-const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(({ prescriptionFieldPreferences, appointmentId: propAppointmentId }, ref) => {
+const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(({ prescriptionFieldPreferences, appointmentId: propAppointmentId, hideVitalsSection = false, onSaveStatusChange }, ref) => {
   const { patientId } = useParams<{ patientId: string }>();
   const [searchParams] = useSearchParams();
 
@@ -763,6 +773,9 @@ const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(
 
   /* Submit Logic exposed via ref */
   useImperativeHandle(ref, () => ({
+    reloadVitals: async () => {
+      await loadVitals();
+    },
     submitPrescription: async () => {
       if (!resolvedPatientId || !resolvedAppointmentId) {
         toast({
@@ -1266,7 +1279,7 @@ const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(
 
   // Drawing Board (shown in an inline sheet). The gallery fetches its own list whenever it opens.
     // Drawing Board & InkRx
-  const [drawingBoardOpen, setDrawingBoardOpen] = useState(false);
+  const [investigationsDialogOpen, setInvestigationsDialogOpen] = useState(false);
   const [inkRxOpen, setInkRxOpen] = useState(false);
   const [inkRxTemplateUrl, setInkRxTemplateUrl] = useState<string | null>(null);
 
@@ -1469,6 +1482,11 @@ const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(
   const investigationRootRef = useRef<HTMLDivElement | null>(null);
   const [draftPrescriptionId, setDraftPrescriptionId] = useState<string | null>(null);
   const [sectionSaveStatus, setSectionSaveStatus] = useState<Record<string, 'saving' | 'saved' | 'error'>>({});
+  useEffect(() => {
+    if (!onSaveStatusChange) return;
+    const v = Object.values(sectionSaveStatus);
+    onSaveStatusChange(v.includes('saving') ? 'saving' : v.includes('error') ? 'error' : v.includes('saved') ? 'saved' : 'idle');
+  }, [sectionSaveStatus, onSaveStatusChange]);
 
   const handleSectionStatusChange = useCallback((section: string, status: 'saving' | 'saved' | 'error') => {
     setSectionSaveStatus(prev => ({ ...prev, [section]: status }));
@@ -2168,11 +2186,67 @@ const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(
     }
   };
 
+  const mergedParts: { history?: React.ReactNode; comorbidity?: React.ReactNode } = {};
+
+  const renderComorbidityHistoryCard = () => {
+    const { history, comorbidity } = mergedParts;
+    if (!history && !comorbidity) return null;
+    const orders = ['comorbidity', 'history']
+      .filter(id => (id === 'history' ? history : comorbidity))
+      .map(id => layoutByKey.get(id)?.order)
+      .filter((o): o is number => typeof o === 'number');
+    const statuses = [sectionSaveStatus['comorbidity'], sectionSaveStatus['history']];
+    const saveStatus = statuses.includes('saving') ? 'saving' : statuses.includes('error') ? 'error' : statuses.includes('saved') ? 'saved' : undefined;
+    return (
+      <div key="comorbidityHistory" data-testid="comorbidity-history-card" style={orders.length ? { order: Math.min(...orders) } : undefined} className="bg-white dark:bg-gray-900 rounded-xl shadow-lg border border-gray-200 dark:border-gray-700 overflow-hidden transition-all hover:shadow-xl">
+        <div className="flex items-center justify-between px-5 py-4 bg-gradient-to-r from-gray-50 to-white dark:from-gray-800 dark:to-gray-900 border-b border-gray-200 dark:border-gray-700">
+          <div className="flex items-center gap-3">
+            <div className="text-brand-600 dark:text-brand-400">{renderFieldIcon('comorbidity')}</div>
+            <h3 className="text-lg font-bold text-gray-900 dark:text-gray-100 tracking-wide">Comorbidity and history</h3>
+            {saveStatus === 'saving' && (
+              <span className="ml-2 flex items-center gap-1 text-[10px] font-normal text-brand-600 bg-brand-50 dark:bg-brand-900/30 px-2 py-1 rounded-full">
+                <div className="h-1.5 w-1.5 bg-brand-600 rounded-full animate-bounce"></div>
+                Saving...
+              </span>
+            )}
+            {saveStatus === 'saved' && (
+              <span className="ml-2 flex items-center gap-1 text-[10px] font-normal text-green-600 bg-green-50 dark:bg-green-900/30 px-2 py-1 rounded-full">
+                <CheckCircle className="h-3 w-3" />
+                Saved
+              </span>
+            )}
+            {saveStatus === 'error' && (
+              <span className="ml-2 flex items-center gap-1 text-[10px] font-normal text-red-600 bg-red-50 dark:bg-red-900/30 px-2 py-1 rounded-full" title="Could not save this section. It will retry automatically on your next edit.">
+                <AlertCircle className="h-3 w-3" />
+                Save failed
+              </span>
+            )}
+          </div>
+        </div>
+        <div className="p-5 space-y-4">
+          {comorbidity && (
+            <div className="space-y-2">
+              <div className="text-sm font-semibold text-gray-700 dark:text-gray-200">Comorbidity</div>
+              {comorbidity}
+            </div>
+          )}
+          {history && (
+            <div className="space-y-2">
+              <div className="text-sm font-semibold text-gray-700 dark:text-gray-200">History</div>
+              {history}
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  };
+
   const renderCollapsibleSection = (
     fieldId: string,
     title: React.ReactNode,
     content: React.ReactNode
   ) => {
+    if (fieldId === 'vitals' && hideVitalsSection) return null;
     const layout = layoutByKey.get(fieldId);
     const field = finalFieldConfigs.find(f => f.id === fieldId);
     // Visibility: once the doctor has saved a personalized layout, it's the source of truth;
@@ -2182,8 +2256,13 @@ const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(
     const enabled = hasSavedLayout ? (layout?.showInPad ?? true) : (field?.enabled ?? true);
     if (!enabled) return null;
 
-    // The doctor's personalized label overrides the default heading.
-    const displayTitle = layout?.label || title;
+    // D74: standard section names are fixed (one meaning per name, D59); only custom fields keep a doctor's own label.
+    const displayTitle = fieldId.startsWith('cf_') ? (layout?.label || title) : title;
+
+    // D59: History and Comorbidity share one card. The two blocks are collected here and drawn
+    // by renderComorbidityHistoryCard (field keys, saved data and In pad / Print flags are unchanged).
+    if (fieldId === 'history') { mergedParts.history = content; return null; }
+    if (fieldId === 'comorbidity') { mergedParts.comorbidity = content; return null; }
 
     const saveStatusKey = fieldId === 'vitals' ? 'vitalsJson' : fieldId;
     const saveStatus = sectionSaveStatus[saveStatusKey];
@@ -2451,19 +2530,60 @@ const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(
             {/* flex-col + per-section CSS `order` lets the doctor's personalized field order drive layout */}
             <div className="w-full flex flex-col gap-4">
               <AdmissionStatusBanner hospitalId={getHospitalId?.() || ''} patientId={resolvedPatientId} />
-              {/* Top Action Bar — pinned above all sections */}
-              <div className="flex flex-wrap justify-end gap-2 mb-2" style={{ order: -1 }}>
-                <VoiceRxSheet
-                  hospitalId={getHospitalId?.() || ''}
-                  doctorId={getDoctorId() || ''}
-                  patientId={resolvedPatientId}
-                  onApply={applyVoiceRx}
-                />
+{/* Tools row (D14, D47, D60). Order as in the prototype; Lab reports and Advise admission reuse the existing sheets. */}
+                <ConsultToolsRow
+                  mockOn={USE_DOCBOARD_MOCK}
+                  onRepeatLast={() => applyVoiceRx(MOCK_LAST_RX)}
+                  onApplyTemplate={applyVoiceRx}
+                  onOpenInvestigations={() => setInvestigationsDialogOpen(true)}
+                  labReports={(
+                <Sheet>
+                  <SheetTrigger asChild>
+                    <Button variant="outline" size="sm" className="gap-2">
+                      <TestTube className="w-4 h-4" />
+                      Lab reports
+                    </Button>
+                  </SheetTrigger>
+                  <SheetContent side="right" className="w-[90vw] sm:w-[600px] md:w-[800px] lg:w-[900px] sm:max-w-none p-0 flex flex-col h-full bg-slate-50 dark:bg-slate-950 border-gray-200 dark:border-gray-800 [&>button]:right-6 [&>button]:top-4 [&>button]:text-gray-500 hover:[&>button]:text-gray-700">
+                    <SheetHeader className="px-6 py-4 border-b border-gray-100 dark:border-gray-800/60 bg-white dark:bg-slate-900">
+                      <SheetTitle className="text-xl font-semibold bg-clip-text text-transparent bg-gradient-to-r from-brand-700 to-brand-500 dark:from-brand-400 dark:to-brand-300">Lab Reports & Tests</SheetTitle>
+                    </SheetHeader>
+                    <div className="flex-1 overflow-y-auto w-full custom-scrollbar p-4 md:p-6">
+                      <PatientLabTests patientId={resolvedPatientId} appointmentId={resolvedAppointmentId} />
+                    </div>
+                  </SheetContent>
+                </Sheet>
+                  )}
+                  adviseAdmission={(
                 <AdviseAdmissionSheet
                   hospitalId={getHospitalId?.() || ''}
                   doctorId={getDoctorId() || ''}
                   patientId={resolvedPatientId}
                   appointmentId={resolvedAppointmentId}
+                  trigger={(
+                    <Button variant="outline" size="sm" className="gap-2">
+                      <BedDouble className="w-4 h-4" />
+                      Advise admission
+                    </Button>
+                  )}
+                />
+                  )}
+                />
+                <InvestigationsDialog
+                  open={investigationsDialogOpen}
+                  onOpenChange={setInvestigationsDialogOpen}
+                  options={quickPicks.investigations.map(i => i.name)}
+                  selected={selectedInvestigations}
+                  onAdd={addInvestigationItem}
+                  onRemove={removeInvestigationItem}
+                />
+                {/* Quiet secondary actions: not part of the tools row. */}
+                <div className="flex flex-wrap justify-end gap-2 mb-2" style={{ order: -1 }}>
+                <VoiceRxSheet
+                  hospitalId={getHospitalId?.() || ''}
+                  doctorId={getDoctorId() || ''}
+                  patientId={resolvedPatientId}
+                  onApply={applyVoiceRx}
                 />
                 <Sheet open={timelineOpen} onOpenChange={(o) => { setTimelineOpen(o); if (o) fetchTimeline(); }}>
                   <SheetTrigger asChild>
@@ -2487,61 +2607,6 @@ const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(
                     </div>
                   </SheetContent>
                 </Sheet>
-
-                <Sheet>
-                  <SheetTrigger asChild>
-                    <Button variant="outline" size="sm" className="gap-2 bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-800 shadow-sm text-brand-600 dark:text-brand-400 hover:text-brand-700 dark:hover:text-brand-300">
-                      <TestTube className="w-4 h-4" />
-                      Lab Tests
-                    </Button>
-                  </SheetTrigger>
-                  <SheetContent side="right" className="w-[90vw] sm:w-[600px] md:w-[800px] lg:w-[900px] sm:max-w-none p-0 flex flex-col h-full bg-slate-50 dark:bg-slate-950 border-gray-200 dark:border-gray-800 [&>button]:right-6 [&>button]:top-4 [&>button]:text-gray-500 hover:[&>button]:text-gray-700">
-                    <SheetHeader className="px-6 py-4 border-b border-gray-100 dark:border-gray-800/60 bg-white dark:bg-slate-900">
-                      <SheetTitle className="text-xl font-semibold bg-clip-text text-transparent bg-gradient-to-r from-brand-700 to-brand-500 dark:from-brand-400 dark:to-brand-300">Lab Reports & Tests</SheetTitle>
-                    </SheetHeader>
-                    <div className="flex-1 overflow-y-auto w-full custom-scrollbar p-4 md:p-6">
-                      <PatientLabTests patientId={resolvedPatientId} appointmentId={resolvedAppointmentId} />
-                    </div>
-                  </SheetContent>
-                </Sheet>
-
-                <Button
-                  variant="default"
-                  size="sm"
-                  className="gap-2 bg-gradient-to-r from-brand-600 to-brand-500 hover:from-brand-700 hover:to-brand-600 text-white shadow-md border-0"
-                  onClick={() => setInkRxOpen(true)}
-                >
-                  <PenTool className="w-4 h-4" />
-                  InkRx Pad
-                </Button>
-
-                <Sheet open={drawingBoardOpen} onOpenChange={setDrawingBoardOpen}>
-                  <SheetTrigger asChild>
-                    <Button variant="outline" size="sm" className="gap-2 bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-800 shadow-sm text-brand-600 dark:text-brand-400 hover:text-brand-700 dark:hover:text-brand-300">
-                      <PenTool className="w-4 h-4" />
-                      Drawing Board
-                    </Button>
-                  </SheetTrigger>
-                  <SheetContent side="right" className="w-[90vw] sm:w-[600px] md:w-[800px] lg:w-[900px] sm:max-w-none p-0 flex flex-col h-full bg-slate-50 dark:bg-slate-950 border-gray-200 dark:border-gray-800 [&>button]:right-6 [&>button]:top-4 [&>button]:text-gray-500 hover:[&>button]:text-gray-700">
-                    <SheetHeader className="px-6 py-4 border-b border-gray-100 dark:border-gray-800/60 bg-white dark:bg-slate-900">
-                      <SheetTitle className="text-xl font-semibold bg-clip-text text-transparent bg-gradient-to-r from-brand-700 to-brand-500 dark:from-brand-400 dark:to-brand-300">Drawing Board</SheetTitle>
-                    </SheetHeader>
-                    <div className="flex-1 overflow-y-auto w-full custom-scrollbar">
-                      <DrawingGallerySection
-                        open={drawingBoardOpen}
-                        appointmentId={resolvedAppointmentId}
-                        patientId={resolvedPatientId}
-                        hospitalId={getHospitalId?.() || ''}
-                        doctorId={getDoctorId() || ''}
-                        templateUrl={inkRxTemplateUrl}
-                        patientName={patientProfile?.patientName}
-                        patientAge={patientProfile?.dateOfBirth ? String(new Date().getFullYear() - new Date(patientProfile.dateOfBirth).getFullYear()) : ''}
-                        onGoToSettings={() => window.open('/doctor?tab=settings&subtab=layout', '_blank')}
-                      />
-                    </div>
-                  </SheetContent>
-                </Sheet>
-
                 <Sheet>
                   <SheetTrigger asChild>
                     <Button variant="outline" size="sm" className="gap-2 bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-800 shadow-sm text-brand-600 dark:text-brand-400 hover:text-brand-700 dark:hover:text-brand-300">
@@ -2558,7 +2623,7 @@ const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(
                     </div>
                   </SheetContent>
                 </Sheet>
-              </div>
+                </div>
 
               {/* Vitals Section */}
               {renderCollapsibleSection(
@@ -2780,7 +2845,7 @@ const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(
               {/* Chief Complaint Section */}
               {renderCollapsibleSection(
                 'chiefComplaint',
-                'Chief Complaint',
+                'Chief complaint',
                 <div className="space-y-3 bg-slate-50/50 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800 rounded-lg p-4">
                   <div ref={chiefComplaintRootRef} className="space-y-2">
                     {selectedChiefComplaints.length > 0 && (
@@ -3444,6 +3509,8 @@ const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(
                   {/* Save comorbidity button removed */}
                 </div>
               )}
+
+              {renderComorbidityHistoryCard()}
 
               {/* Examination Section */}
               {renderCollapsibleSection(
@@ -4331,7 +4398,7 @@ const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(
               {/* Non-pharmacological Advice Section */}
               {renderCollapsibleSection(
                 'nonPharmacologicalAdvice',
-                'Non-pharmacological Advice',
+                'Advice',
                 <div className="space-y-4">
                   <div className="space-y-2">
                     {(Array.isArray(prescriptionData.nonPharmacologicalAdvice) ? prescriptionData.nonPharmacologicalAdvice : []).map((entry, idx) => (
@@ -4498,7 +4565,7 @@ const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(
               {/* Medications Section */}
               {renderCollapsibleSection(
                 'medications',
-                'Medications',
+                'Medicines',
                 <div className="space-y-4 bg-slate-50/50 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800 rounded-lg p-4">
                   {/* Header removed */}
 
@@ -5499,7 +5566,7 @@ const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(
               {/* Follow-up & Referral Section */}
               {renderCollapsibleSection(
                 'followUp',
-                'Follow-up & Referral',
+                'Follow-up',
                 <div className="space-y-6 bg-brand-50/60 dark:bg-brand-900/40 border border-brand-200 dark:border-brand-700 rounded-lg p-4">
                   {/* Follow-up Fields */}
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
