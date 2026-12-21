@@ -105,6 +105,8 @@ export const PatientProfilePage: React.FC = () => {
   const { toast } = useToast();
   const [previewModalOpen, setPreviewModalOpen] = useState(false);
   const [previewRequest, setPreviewRequest] = useState<GeneratePrescriptionDetailsRequest | null>(null);
+  // D75 content wins: hidden sections with content that still print in this preview.
+  const [previewForceKeys, setPreviewForceKeys] = useState<string[] | undefined>(undefined);
   const ePrescriptionPadRef = useRef<EPrescriptionPadRef>(null);
 
   // Use the patient profile hook for real data
@@ -289,6 +291,7 @@ export const PatientProfilePage: React.FC = () => {
       doctorId,
       appointmentDate: appointmentDate ?? undefined,
     });
+    setPreviewForceKeys(ePrescriptionPadRef.current?.getKeptPrintKeys());
     setPreviewModalOpen(true);
   };
 
@@ -571,6 +574,7 @@ export const PatientProfilePage: React.FC = () => {
           open={previewModalOpen}
           onOpenChange={handlePreviewModalChange}
           request={previewRequest}
+          forcePrintKeys={previewForceKeys}
           onNavigateToSettings={() => {
             setPreviewModalOpen(false);
             // Navigate to Doctor Dashboard Settings -> Layout

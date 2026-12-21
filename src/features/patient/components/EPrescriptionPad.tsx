@@ -51,6 +51,7 @@ import { AdmissionStatusBanner } from './AdmissionStatusBanner';
 import type { VoiceRxFields } from '../services/voiceRxApi';
 import { ConsultToolsRow } from './consult/ConsultToolsRow';
 import { PadCustomizeDialog } from './consult/PadCustomizeDialog';
+import { hasContentByKey, keptKeys, keptPrintKeys } from './consult/padLayoutModel';
 import { usePadLayout } from './consult/usePadLayout';
 import { InvestigationsDialog } from './consult/InvestigationsDialog';
 import { MOCK_LAST_RX } from './consult/padMock';
@@ -580,6 +581,8 @@ export interface EPrescriptionPadRef {
   saveDraft: () => Promise<boolean>;
   /** Re-reads this visit's vitals into the pad state (used after the patient card saves vitals). */
   reloadVitals: () => Promise<void>;
+  /** D75 content wins: stored keys of Hidden sections that have content now and so must still print (for Preview). */
+  getKeptPrintKeys: () => string[];
 }
 
 interface EPrescriptionPadProps {
@@ -773,6 +776,7 @@ const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(
 
   /* Submit Logic exposed via ref */
   useImperativeHandle(ref, () => ({
+    getKeptPrintKeys: () => keptPrintKeys(layoutFields, padContent),
     reloadVitals: async () => {
       await loadVitals();
     },
@@ -880,7 +884,7 @@ const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(
               patientId: resolvedPatientId,
               hospitalId: hid,
               doctorId: did
-            });
+            }, undefined, { forcePrintKeys: keptPrintKeys(layoutFields, padContent) });
 
             // Create validated file object
             const file = new File([blob], `Prescription-${resolvedAppointmentId}.pdf`, { type: 'application/pdf' });
@@ -1263,7 +1267,11 @@ const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(
   const { fields: fieldConfigs, isLoadingPreferences } = usePrescriptionFieldConfig();
 
   // Personalized field layout (rename / show-hide / order, global per doctor).
-  const { fields: layoutFields, hasSavedLayout, locks: padLocks, setRowState: setPadRowState } = usePadLayout();
+  const {
+    fields: layoutFields, hasSavedLayout, locks: padLocks, setRowState: setPadRowState,
+    reset: resetPadLayout, undo: undoPadLayout, undoSlot: padUndo,
+    addCustom: addPadCustom, renameCustom: renamePadCustom, deleteCustom: deletePadCustom,
+  } = usePadLayout();
   const [padCustomizeOpen, setPadCustomizeOpen] = useState(false);
   const layoutByKey = React.useMemo(
     () => new Map(layoutFields.map(f => [f.key, f])),
@@ -1272,6 +1280,9 @@ const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(
   // Doctor's custom fields (non-built-in) and their entered values.
   const customFields = React.useMemo(() => layoutFields.filter(f => !f.builtIn), [layoutFields]);
   const [customFieldValues, setCustomFieldValues] = useState<Record<string, string>>({});
+  // D75 content wins: what has content now, and which hidden sections therefore stay for this patient.
+  const padContent = React.useMemo(() => hasContentByKey(prescriptionData, customFieldValues), [prescriptionData, customFieldValues]);
+  const padKeptKeys = React.useMemo(() => keptKeys(layoutFields, padContent), [layoutFields, padContent]);
   const setCustomFieldValue = (key: string, value: string) =>
     setCustomFieldValues(prev => ({ ...prev, [key]: value }));
   // Build the self-describing custom-field payload (key + label + value) for save/submit.
@@ -2255,7 +2266,8 @@ const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(
     // When falling back to legacy prefs, sections the old prefs don't know about (e.g. the new
     // investigations / procedures / systemicExamination split) default to shown.
     const enabled = hasSavedLayout ? (layout?.showInPad ?? true) : (field?.enabled ?? true);
-    if (!enabled) return null;
+    // D75 content wins: a hidden section that has content in this consult stays on the pad for this patient.
+    if (!enabled && !padKeptKeys.has(fieldId)) return null;
 
     // D74: standard section names are fixed (one meaning per name, D59); only custom fields keep a doctor's own label.
     const displayTitle = fieldId.startsWith('cf_') ? (layout?.label || title) : title;
@@ -2618,6 +2630,13 @@ const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(
                   fields={layoutFields}
                   locks={padLocks}
                   onChange={setPadRowState}
+                  contentKeys={padContent}
+                  undo={padUndo}
+                  onReset={resetPadLayout}
+                  onUndo={undoPadLayout}
+                  onAddCustom={addPadCustom}
+                  onRenameCustom={renamePadCustom}
+                  onDeleteCustom={deletePadCustom}
                 />
                 </div>
 
