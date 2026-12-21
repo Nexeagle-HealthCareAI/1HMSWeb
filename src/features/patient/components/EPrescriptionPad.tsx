@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { usePrescriptionFieldConfig } from '@/features/prescription/hooks/usePrescriptionFieldConfig';
-import { usePrescriptionFieldLayout } from '@/features/prescription/hooks/usePrescriptionFieldLayout';
 import { useAuthStore } from '@/store/authStore';
 import { PrescriptionSafetyAlerts } from './PrescriptionSafetyAlerts';
 import { useSubscriptionReadOnly } from '@/features/subscription/hooks/useSubscriptionReadOnly';
@@ -43,7 +42,6 @@ import {
   Loader2
 } from 'lucide-react';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
-import { PrescriptionCustomizePanel } from '@/features/prescription/components/PrescriptionCustomizePanel';
 import { PatientLabTests } from './PatientLabTests';
 import { PatientTimeline } from './PatientTimeline';
 import { timelineApi, TimelineEventData } from '../services/timelineApi';
@@ -52,6 +50,8 @@ import { AdviseAdmissionSheet } from './AdviseAdmissionSheet';
 import { AdmissionStatusBanner } from './AdmissionStatusBanner';
 import type { VoiceRxFields } from '../services/voiceRxApi';
 import { ConsultToolsRow } from './consult/ConsultToolsRow';
+import { PadCustomizeDialog } from './consult/PadCustomizeDialog';
+import { usePadLayout } from './consult/usePadLayout';
 import { InvestigationsDialog } from './consult/InvestigationsDialog';
 import { MOCK_LAST_RX } from './consult/padMock';
 import { USE_DOCBOARD_MOCK } from '@/features/doctor/config/docboardMock';
@@ -1263,7 +1263,8 @@ const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(
   const { fields: fieldConfigs, isLoadingPreferences } = usePrescriptionFieldConfig();
 
   // Personalized field layout (rename / show-hide / order, global per doctor).
-  const { fields: layoutFields, hasSavedLayout } = usePrescriptionFieldLayout();
+  const { fields: layoutFields, hasSavedLayout, locks: padLocks, setRowState: setPadRowState } = usePadLayout();
+  const [padCustomizeOpen, setPadCustomizeOpen] = useState(false);
   const layoutByKey = React.useMemo(
     () => new Map(layoutFields.map(f => [f.key, f])),
     [layoutFields]
@@ -2607,22 +2608,17 @@ const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(
                     </div>
                   </SheetContent>
                 </Sheet>
-                <Sheet>
-                  <SheetTrigger asChild>
-                    <Button variant="outline" size="sm" className="gap-2 bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-800 shadow-sm text-brand-600 dark:text-brand-400 hover:text-brand-700 dark:hover:text-brand-300">
-                      <Settings className="w-4 h-4" />
-                      Prescription Fields
-                    </Button>
-                  </SheetTrigger>
-                  <SheetContent side="right" className="w-[80vw] sm:w-[500px] md:w-[600px] lg:w-[700px] sm:max-w-none p-0 flex flex-col h-full bg-white dark:bg-gray-950 border-gray-200 dark:border-gray-800 [&>button]:right-6 [&>button]:top-4 [&>button]:text-gray-500 hover:[&>button]:text-gray-700">
-                    <SheetHeader className="px-6 py-4 border-b border-gray-100 dark:border-gray-800/60 bg-white/50 dark:bg-gray-900/50">
-                      <SheetTitle className="text-xl font-semibold bg-clip-text text-transparent bg-gradient-to-r from-gray-900 to-gray-600 dark:from-gray-100 dark:to-gray-400">Prescription Configuration</SheetTitle>
-                    </SheetHeader>
-                    <div className="flex-1 overflow-y-auto w-full custom-scrollbar">
-                      <PrescriptionCustomizePanel defaultTab="fields" showCloseButton={false} hidePersonalizedHeader={true} />
-                    </div>
-                  </SheetContent>
-                </Sheet>
+                <Button variant="ghost" size="sm" className="gap-2 text-muted-foreground" onClick={() => setPadCustomizeOpen(true)} data-testid="customize-pad-button">
+                  <Settings className="w-4 h-4" />
+                  Customize pad
+                </Button>
+                <PadCustomizeDialog
+                  open={padCustomizeOpen}
+                  onOpenChange={setPadCustomizeOpen}
+                  fields={layoutFields}
+                  locks={padLocks}
+                  onChange={setPadRowState}
+                />
                 </div>
 
               {/* Vitals Section */}

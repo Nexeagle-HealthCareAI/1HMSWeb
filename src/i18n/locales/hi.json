@@ -3243,6 +3243,18 @@
     }
   },
   "consultPad": {
+    "customizeTitle": "Customize pad",
+    "customizeSaved": "Saved automatically",
+    "customizeIntro": "Choose what each section does. Your choice applies to future prescriptions. Prescriptions already completed print as they were written.",
+    "customizeOnPrint": "On print",
+    "customizePadOnly": "Pad only",
+    "customizeHidden": "Hidden",
+    "customizePadNever": "In pad (never printed)",
+    "customizeCustom": "Custom",
+    "customizeLockedPrint": "In pad and on print",
+    "customizeLockedPad": "In pad only",
+    "customizeFooter": "Standard names stay fixed so every doctor and every printout means the same thing. Letterhead, margins and fonts are set by your admin.",
+    "customizeDone": "Done",
     "repeatLast": "पिछला Rx दोहराएं",
     "templates": "टेम्पलेट",
     "templatesMine": "मेरे टेम्पलेट",
