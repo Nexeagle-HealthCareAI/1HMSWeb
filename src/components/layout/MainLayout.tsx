@@ -115,6 +115,13 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { BOARD_ACCESS, DOCTOR_NAV_IDS, isDoctorOnlyRole, isNavIdAllowedForRoles } from '@/config/boardAccess';
 import { RoleService } from '@/features/auth/services/roleService';
 
+// Vita assistant dock (Ctrl+K). Loaded only when VITE_VITA_API_URL is set.
+const VitaDock = lazy(() => import('@/features/vita/components/VitaDock'));
+
+interface MainLayoutProps {
+  children: React.ReactNode;
+}
+
 interface NavigationItem {
   id: string;
   name: string;
