@@ -138,6 +138,7 @@ const DoctorAnalyticsPage = lazy(() => import('./DoctorAnalyticsPage').then(modu
 
 import { MobileAppointmentCard } from './MobileAppointmentCard';
 import { PastVisits } from './pastVisits/PastVisits';
+import { TodayQueue } from './todayQueue/TodayQueue';
 
 export interface PatientAppointment {
   appointmentId: string;
@@ -164,6 +165,10 @@ export interface PatientAppointment {
   | 'PRE_APPOINTMENT';
   appointmentType: string | null;
   phone?: string;
+  /** When the status last changed (used for minutes waiting / in consult on the Today queue). */
+  lastStatusAt?: string;
+  ageYears?: number;
+  sex?: string;
 }
 
 export const ClinicalDashboard: React.FC = () => {
@@ -434,7 +439,7 @@ export const ClinicalDashboard: React.FC = () => {
   );
 
   // Normalize data
-  const appointments: PatientAppointment[] =
+  const appointments: PatientAppointment[] = useMemo(() =>
     appointmentData?.items?.map((item) => ({
       appointmentId: item.appointmentId,
       patientFullName: item.patientFullName,
@@ -445,8 +450,11 @@ export const ClinicalDashboard: React.FC = () => {
       endAt: item.endAt,
       finalStatusCode: item.finalStatusCode as PatientAppointment['finalStatusCode'],
       appointmentType: item.appointmentType,
-      phone: item.patientMobile
-    })) || [];
+      phone: item.patientMobile,
+      lastStatusAt: item.lastStatusAt,
+      ageYears: item.patientAgeYears,
+      sex: item.patientSex
+    })) || [], [appointmentData?.items]);
 
   // Latest admission-advice referral per patient, for the AdmissionStatusBadge shown alongside
   // each appointment row. Fetched once (not per-row) to avoid an N+1 request per visible patient.
@@ -649,24 +657,15 @@ export const ClinicalDashboard: React.FC = () => {
     }
   }, [filteredAppointments.length, itemsPerPage, currentPage]);
 
-  // Counts for "current" chips
-  const currentAppointmentCounts = useMemo(() => {
-    const currentAppointments = appointments.filter((apt) => {
-      const d = new Date(apt.startAt);
-      return d >= todayStart && d <= todayEnd;
-    });
-
-    return {
-      all: currentAppointments.length,
-      vitalsRequired: currentAppointments.filter((apt) => apt.finalStatusCode === 'VITALS_REQUIRED').length,
-      ready: currentAppointments.filter((apt) => apt.finalStatusCode === 'READY').length,
-      underConsult: currentAppointments.filter((apt) => apt.finalStatusCode === 'UNDER_CONSULT').length,
-      labRequired: currentAppointments.filter((apt) => apt.finalStatusCode === 'LAB_REQUIRED').length,
-      awaitingReconsult: currentAppointments.filter((apt) => apt.finalStatusCode === 'AWAITING_RECONSULT').length,
-      completed: currentAppointments.filter((apt) => apt.finalStatusCode === 'COMPLETED').length,
-      cancelled: currentAppointments.filter((apt) => apt.finalStatusCode === 'CANCELLED').length
-    };
-  }, [appointments, todayStart, todayEnd]);
+  // Today's visits for the Today queue (counts, groups and filters are worked out in TodayQueue)
+  const todayAppointments = useMemo(
+    () =>
+      appointments.filter((apt) => {
+        const d = new Date(apt.startAt);
+        return d >= todayStart && d <= todayEnd;
+      }),
+    [appointments, todayStart, todayEnd]
+  );
 
   const appointmentTabCounts = useMemo(() => {
     return appointments.reduce(
@@ -959,11 +958,6 @@ export const ClinicalDashboard: React.FC = () => {
       description: "Appointment has been successfully rescheduled.",
     });
     refetch?.();
-  };
-
-  const handleStatusClick = (status: string) => {
-    setSelectedStatus(status);
-    setCurrentPage(1);
   };
 
   const handlePatientIdClick = (appointment: DoctorAppointmentDetail | PatientAppointment) => {
@@ -1444,539 +1438,21 @@ export const ClinicalDashboard: React.FC = () => {
                     </div>
                   )}
 
-                  {/* Current - Mobile Responsive */}
+                  {/* Current: Today's queue (D4-D6, D22-D26) */}
                   <TabsContent value="current" className="space-y-4 pt-2">
-                    {/* KPI Section for Current Appointments */}
-                    <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                      {/* Total Appointments */}
-                      <div className="relative overflow-hidden bg-gradient-to-br from-brand-100/80 via-white to-white dark:from-brand-950/60 dark:to-gray-900 p-4 rounded-2xl border border-brand-100/50 dark:border-brand-800/50 shadow-sm hover:shadow-md transition-all duration-300 group">
-                        <div className="flex items-center gap-3 mb-2">
-                          <div className="p-2 bg-brand-100/80 dark:bg-brand-900/50 rounded-lg text-brand-600 dark:text-brand-400">
-                            <Calendar className="h-5 w-5" />
-                          </div>
-                          <span className="text-xs font-bold uppercase tracking-wider text-brand-900/60 dark:text-brand-200/60 min-w-0 break-words">Total Today</span>
-                        </div>
-                        <div className="text-3xl font-bold text-brand-900 dark:text-white">{currentAppointmentCounts.all}</div>
-                      </div>
-
-                      {/* Not Entered (Vitals Required) */}
-                      <div className="relative overflow-hidden bg-gradient-to-br from-orange-100/80 via-white to-white dark:from-orange-950/60 dark:to-gray-900 p-4 rounded-2xl border border-orange-100/50 dark:border-orange-800/50 shadow-sm hover:shadow-md transition-all duration-300 group">
-                        <div className="flex items-center gap-3 mb-2">
-                          <div className="p-2 bg-orange-100/80 dark:bg-orange-900/50 rounded-lg text-orange-600 dark:text-orange-400">
-                            <Clock className="h-5 w-5" />
-                          </div>
-                          <span className="text-xs font-bold uppercase tracking-wider text-orange-900/60 dark:text-orange-200/60 min-w-0 break-words">Vitals Required</span>
-                        </div>
-                        <div className="text-3xl font-bold text-orange-900 dark:text-white">{currentAppointmentCounts.vitalsRequired}</div>
-                      </div>
-
-                      {/* Completed */}
-                      <div className="relative overflow-hidden bg-gradient-to-br from-emerald-100/80 via-white to-white dark:from-emerald-950/60 dark:to-gray-900 p-4 rounded-2xl border border-emerald-100/50 dark:border-emerald-800/50 shadow-sm hover:shadow-md transition-all duration-300 group">
-                        <div className="flex items-center gap-3 mb-2">
-                          <div className="p-2 bg-emerald-100/80 dark:bg-emerald-900/50 rounded-lg text-emerald-600 dark:text-emerald-400">
-                            <UserCheck className="h-5 w-5" />
-                          </div>
-                          <span className="text-xs font-bold uppercase tracking-wider text-emerald-900/60 dark:text-emerald-200/60 min-w-0 break-words">Completed</span>
-                        </div>
-                        <div className="text-3xl font-bold text-emerald-900 dark:text-white">{currentAppointmentCounts.completed}</div>
-                      </div>
-
-                      {/* Cancelled */}
-                      <div className="relative overflow-hidden bg-gradient-to-br from-red-100/80 via-white to-white dark:from-red-950/60 dark:to-gray-900 p-4 rounded-2xl border border-red-100/50 dark:border-red-800/50 shadow-sm hover:shadow-md transition-all duration-300 group">
-                        <div className="flex items-center gap-3 mb-2">
-                          <div className="p-2 bg-red-100/80 dark:bg-red-900/50 rounded-lg text-red-600 dark:text-red-400">
-                            <UserX className="h-5 w-5" />
-                          </div>
-                          <span className="text-xs font-bold uppercase tracking-wider text-red-900/60 dark:text-red-200/60 min-w-0 break-words">Cancelled</span>
-                        </div>
-                        <div className="text-3xl font-bold text-red-900 dark:text-white">{currentAppointmentCounts.cancelled}</div>
-                      </div>
-                    </div>
-
-                    {/* Status Filters & Sync Controls */}
-                    <div className="mb-2 sm:mb-3">
-                      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-                        <div className="flex flex-wrap gap-1.5 sm:gap-2 flex-1">
-                          <Button
-                            variant={selectedStatus === 'all' ? 'default' : 'outline'}
-                            size="sm"
-                            onClick={() => handleStatusClick('all')}
-                            className={`text-xs h-7 sm:h-8 px-2 sm:px-3 font-semibold transition-all duration-300 transform hover:scale-105 rounded-full ${selectedStatus === 'all'
-                              ? 'bg-gradient-to-r from-gray-600 to-gray-700 text-white shadow-lg'
-                              : 'hover:bg-gray-100 dark:hover:bg-gray-800'
-                              }`}
-                          >
-                            <div className="flex items-center gap-1 sm:gap-1.5">
-                              <CircleCheck className="h-2.5 w-2.5 sm:h-3 sm:w-3" />
-                              <span>{t('docBoard.filters.all', { count: currentAppointmentCounts.all })}</span>
-                            </div>
-                          </Button>
-
-                          <Button
-                            variant={selectedStatus === 'VITALS_REQUIRED' ? 'default' : 'outline'}
-                            size="sm"
-                            onClick={() => handleStatusClick('VITALS_REQUIRED')}
-                            className={`text-xs h-7 sm:h-8 px-2 sm:px-3 font-semibold transition-all duration-300 transform hover:scale-105 rounded-full ${selectedStatus === 'VITALS_REQUIRED'
-                              ? 'bg-gradient-to-r from-red-500 to-red-600 text-white shadow-lg'
-                              : 'bg-red-50 text-red-700 border-red-300 hover:bg-red-100 dark:hover:bg-red-900/20'
-                              }`}
-                          >
-                            <div className="flex items-center gap-1 sm:gap-1.5">
-                              <Heart className="h-2.5 w-2.5 sm:h-3 sm:w-3" />
-                              <span>{t('docBoard.filters.vitalsRequired', { count: currentAppointmentCounts.vitalsRequired })}</span>
-                            </div>
-                          </Button>
-
-                          <Button
-                            variant={selectedStatus === 'READY' ? 'default' : 'outline'}
-                            size="sm"
-                            onClick={() => handleStatusClick('READY')}
-                            className={`text-xs h-7 sm:h-8 px-2 sm:px-3 font-semibold transition-all duration-300 transform hover:scale-105 rounded-full ${selectedStatus === 'READY'
-                              ? 'bg-gradient-to-r from-green-500 to-green-600 text-white shadow-lg'
-                              : 'bg-green-50 text-green-700 border-green-300 hover:bg-green-100 dark:hover:bg-green-900/20'
-                              }`}
-                          >
-                            <div className="flex items-center gap-1 sm:gap-1.5">
-                              <UserCheck className="h-2.5 w-2.5 sm:h-3 sm:w-3" />
-                              <span>{t('docBoard.filters.ready', { count: currentAppointmentCounts.ready })}</span>
-                            </div>
-                          </Button>
-
-                          <Button
-                            variant={selectedStatus === 'UNDER_CONSULT' ? 'default' : 'outline'}
-                            size="sm"
-                            onClick={() => handleStatusClick('UNDER_CONSULT')}
-                            className={`text-xs h-7 sm:h-8 px-2 sm:px-3 font-semibold transition-all duration-300 transform hover:scale-105 rounded-full ${selectedStatus === 'UNDER_CONSULT'
-                              ? 'bg-gradient-to-r from-brand-500 to-brand-600 text-white shadow-lg'
-                              : 'bg-brand-50 text-brand-700 border-brand-300 hover:bg-brand-100 dark:hover:bg-brand-900/20'
-                              }`}
-                          >
-                            <div className="flex items-center gap-1 sm:gap-1.5">
-                              <Clock className="h-2.5 w-2.5 sm:h-3 sm:w-3" />
-                              <span>{t('docBoard.filters.consulting', { count: currentAppointmentCounts.underConsult })}</span>
-                            </div>
-                          </Button>
-
-                          <Button
-                            variant={selectedStatus === 'LAB_REQUIRED' ? 'default' : 'outline'}
-                            size="sm"
-                            onClick={() => handleStatusClick('LAB_REQUIRED')}
-                            className={`text-xs h-7 sm:h-8 px-2 sm:px-3 font-semibold transition-all duration-300 transform hover:scale-105 rounded-full ${selectedStatus === 'LAB_REQUIRED'
-                              ? 'bg-gradient-to-r from-orange-500 to-orange-600 text-white shadow-lg'
-                              : 'bg-orange-50 text-orange-700 border-orange-300 hover:bg-orange-100 dark:hover:bg-orange-900/20'
-                              }`}
-                          >
-                            <div className="flex items-center gap-1 sm:gap-1.5">
-                              <FlaskConical className="h-2.5 w-2.5 sm:h-3 sm:w-3" />
-                              <span>{t('docBoard.filters.labRequired', { count: currentAppointmentCounts.labRequired })}</span>
-                            </div>
-                          </Button>
-
-                          <Button
-                            variant={selectedStatus === 'AWAITING_RECONSULT' ? 'default' : 'outline'}
-                            size="sm"
-                            onClick={() => handleStatusClick('AWAITING_RECONSULT')}
-                            className={`text-xs h-7 sm:h-8 px-2 sm:px-3 font-semibold transition-all duration-300 transform hover:scale-105 rounded-full ${selectedStatus === 'AWAITING_RECONSULT'
-                              ? 'bg-gradient-to-r from-yellow-500 to-yellow-600 text-white shadow-lg'
-                              : 'bg-yellow-50 text-yellow-700 border-yellow-300 hover:bg-yellow-100 dark:hover:bg-yellow-900/20'
-                              }`}
-                          >
-                            <div className="flex items-center gap-1 sm:gap-1.5">
-                              <Clock className="h-2.5 w-2.5 sm:h-3 sm:w-3" />
-                              <span>{t('docBoard.filters.reconsult', { count: currentAppointmentCounts.awaitingReconsult })}</span>
-                            </div>
-                          </Button>
-
-                          <Button
-                            variant={selectedStatus === 'COMPLETED' ? 'default' : 'outline'}
-                            size="sm"
-                            onClick={() => handleStatusClick('COMPLETED')}
-                            className={`text-xs h-7 sm:h-8 px-2 sm:px-3 font-semibold transition-all duration-300 transform hover:scale-105 rounded-full ${selectedStatus === 'COMPLETED'
-                              ? 'bg-gradient-to-r from-emerald-500 to-emerald-600 text-white shadow-lg'
-                              : 'bg-emerald-50 text-emerald-700 border-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/20'
-                              }`}
-                          >
-                            <div className="flex items-center gap-1 sm:gap-1.5">
-                              <UserCheck className="h-2.5 w-2.5 sm:h-3 sm:w-3" />
-                              <span>{t('docBoard.filters.completed', { count: currentAppointmentCounts.completed })}</span>
-                            </div>
-                          </Button>
-
-                          <Button
-                            variant={selectedStatus === 'CANCELLED' ? 'default' : 'outline'}
-                            size="sm"
-                            onClick={() => handleStatusClick('CANCELLED')}
-                            className={`text-xs h-7 sm:h-8 px-2 sm:px-3 font-semibold transition-all duration-300 transform hover:scale-105 rounded-full ${selectedStatus === 'CANCELLED'
-                              ? 'bg-gradient-to-r from-gray-500 to-gray-600 text-white shadow-lg'
-                              : 'bg-gray-50 text-gray-600 border-gray-300 hover:bg-gray-100 dark:hover:bg-gray-900/20'
-                              }`}
-                          >
-                            <div className="flex items-center gap-1 sm:gap-1.5">
-                              <X className="h-2.5 w-2.5 sm:h-3 sm:w-3" />
-                              <span>{t('docBoard.filters.cancelled', { count: currentAppointmentCounts.cancelled })}</span>
-                            </div>
-                          </Button>
-                        </div>
-
-                        <div className="flex flex-wrap items-center gap-2 justify-end">
-                          <div className="rounded-2xl border border-gray-200/80 dark:border-gray-700/80 bg-white dark:bg-gray-900 px-3 py-1.5 text-xs sm:text-sm text-gray-600 dark:text-gray-300">
-                            {t('docBoard.sync.lastSynced')}{' '}
-                            <span className="font-semibold text-gray-900 dark:text-white">
-                              {lastUpdateTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                            </span>
-                          </div>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={handleManualRefresh}
-                            className="h-8 gap-1.5 border-gray-200 dark:border-gray-700 font-medium"
-                          >
-                            <RefreshCw className="h-3.5 w-3.5" />
-                            <span className="hidden sm:inline">Refresh</span>
-                          </Button>
-                        </div>
-                      </div>
-                    </div>
-                    {/* Search - Mobile Responsive */}
-                    <div className="flex flex-col sm:flex-row gap-2 sm:gap-3 mb-3 sm:mb-4">
-                      <div className="flex-1">
-                        <div className="relative group">
-                          <Search className="absolute left-2 sm:left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-3 w-3 sm:h-4 sm:w-4 group-focus-within:text-brand-500 transition-colors duration-200" />
-                          <Input
-                            placeholder={t('docBoard.search.currentPlaceholder')}
-                            value={searchTerm}
-                            onChange={(e) => setSearchTerm(e.target.value)}
-                            className="pl-8 sm:pl-10 h-8 sm:h-10 text-xs sm:text-sm border-gray-300 focus:border-brand-500 focus:ring-2 focus:ring-brand-200 transition-all duration-200 rounded-lg shadow-sm hover:shadow-md"
-                          />
-                          {searchTerm && (
-                            <button
-                              onClick={() => setSearchTerm('')}
-                              className="absolute right-2 sm:right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors duration-200"
-                            >
-                              <X className="h-3 w-3 sm:h-4 sm:w-4" />
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Mobile Card View */}
-                    <div className="md:hidden space-y-3">
-                      {currentAppointments.length > 0 ? (
-                        currentAppointments.map((appointment) => {
-                          // Determine the primary action based on status (similar to desktop table logic)
-                          let primaryActionLabel = '';
-                          let onPrimaryActionClick: ((app: PatientAppointment) => void) | undefined = undefined;
-
-                          if (['READY', 'AWAITING_RECONSULT'].includes(appointment.finalStatusCode)) {
-                            primaryActionLabel = 'Start Consult';
-                            onPrimaryActionClick = handlePatientIdClick;
-                          } else if (appointment.finalStatusCode === 'UNDER_CONSULT') {
-                            primaryActionLabel = 'Complete Consult';
-                            onPrimaryActionClick = handleMarkDoneClick;
-                          } else if (appointment.finalStatusCode === 'VITALS_REQUIRED') {
-                            primaryActionLabel = 'Start Consult';
-                            onPrimaryActionClick = handlePatientIdClick;
-                          }
-
-                          return (
-                            <MobileAppointmentCard
-                              key={appointment.appointmentId}
-                              appointment={appointment}
-                              hospitalId={hospitalId || null}
-                              doctorId={doctorId || null}
-                              referral={referralsByPatient[appointment.patientId]}
-                              getStatusBadge={getStatusBadge}
-                              onPatientIdClick={handlePatientIdClick}
-                              onOpenLabAttachments={handleOpenLabAttachments}
-                              onAddBillClick={handleAddBillClick}
-                              onRescheduleClick={handleRescheduleClick}
-                              onCancelClick={handleCancelClick}
-                              onPrintClick={openPrescriptionPreview}
-                              primaryActionLabel={primaryActionLabel}
-                              onPrimaryActionClick={onPrimaryActionClick}
-                              onInkRx={handleInkRxClick}
-                            />
-                          );
-                        })
-                      ) : (
-                        <div className="rounded-xl border border-dashed border-gray-200 dark:border-gray-800 bg-white/80 dark:bg-gray-950/40 p-6 text-center text-gray-500 dark:text-gray-400">
-                          {t('docBoard.empty.current')}
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Desktop Table View */}
-                    <div className="hidden md:block space-y-3">
-                      <div className="bg-white dark:bg-gray-900 rounded-3xl border border-gray-200/60 dark:border-gray-800/60 shadow-xl shadow-gray-100/50 dark:shadow-black/20 overflow-hidden backdrop-blur-sm">
-                        {/* Table Header/Toolbar - Optional */}
-
-
-                        <div className="overflow-x-auto w-full">
-                          <Table className="w-full text-sm">
-                            <TableHeader>
-                              <TableRow className="bg-gray-50/50 dark:bg-gray-900/50 border-b border-gray-200 dark:border-gray-800 hover:bg-gray-50/50 dark:hover:bg-gray-900/50">
-                                <TableHead className="w-[180px] font-semibold text-gray-600 dark:text-gray-400 text-xs uppercase tracking-wider py-5 pl-8">
-                                  {t('docBoard.table.patient')}
-                                </TableHead>
-                                <TableHead className="hidden xl:table-cell font-semibold text-gray-600 dark:text-gray-400 text-xs uppercase tracking-wider py-5">
-                                  {t('docBoard.table.patientName')}
-                                </TableHead>
-                                <TableHead className="font-semibold text-gray-600 dark:text-gray-400 text-xs uppercase tracking-wider py-5">
-                                  {t('docBoard.table.token')}
-                                </TableHead>
-                                <TableHead className="hidden md:table-cell font-semibold text-gray-600 dark:text-gray-400 text-xs uppercase tracking-wider py-5">
-                                  {t('docBoard.table.appointmentTime')}
-                                </TableHead>
-                                <TableHead className="font-semibold text-gray-600 dark:text-gray-400 text-xs uppercase tracking-wider py-5">
-                                  {t('docBoard.table.status')}
-                                </TableHead>
-                                <TableHead className="font-semibold text-gray-600 dark:text-gray-400 text-xs uppercase tracking-wider py-5 text-center">
-                                  {t('docBoard.table.labReports', { defaultValue: 'Lab reports' })}
-                                </TableHead>
-
-                                <TableHead className="hidden lg:table-cell font-semibold text-gray-600 dark:text-gray-400 text-xs uppercase tracking-wider py-5">
-                                  {t('docBoard.table.case')}
-                                </TableHead>
-                                <TableHead className="font-semibold text-gray-600 dark:text-gray-400 text-xs uppercase tracking-wider py-5 text-center">
-                                  {t('docBoard.table.actions')}
-                                </TableHead>
-                                <TableHead className="hidden lg:table-cell font-semibold text-gray-600 dark:text-gray-400 text-xs uppercase tracking-wider py-5 text-center">
-                                  {t('docBoard.table.printRx')}
-                                </TableHead>
-                              </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                              {currentAppointments.length > 0 ? (
-                                currentAppointments.map((appointment) => (
-                                  <TableRow
-                                    key={appointment.appointmentId}
-                                    className="group border-b border-gray-100 dark:border-gray-800 hover:bg-brand-50/40 dark:hover:bg-brand-900/10 transition-all duration-200"
-                                  >
-                                    <TableCell className="py-4 pl-6 align-middle font-medium">
-                                      <button
-                                        onClick={() => handlePatientIdClick(appointment)}
-                                        className="text-sm font-semibold text-brand-600 dark:text-brand-400 hover:text-brand-700 dark:hover:text-brand-300 inline-flex items-center gap-1.5 transition-colors group-hover:underline decoration-brand-300 underline-offset-4"
-                                      >
-                                        {appointment.patientId}
-                                        <ExternalLink className="h-3 w-3 opacity-50 group-hover:opacity-100 transition-opacity" />
-                                      </button>
-                                    </TableCell>
-                                    <TableCell className="hidden xl:table-cell py-4 align-middle text-sm text-gray-700 dark:text-gray-300">
-                                      <div className="flex flex-col">
-                                        <span className="font-medium text-gray-900 dark:text-white">{appointment.patientFullName?.split('-')[0].trim()}</span>
-                                        {appointment.patientFullName?.includes('-') && (
-                                          <span className="text-[10px] text-gray-500 dark:text-gray-400 truncate block leading-tight">
-                                            {appointment.patientFullName.split('-').slice(1).join('-').trim()}
-                                          </span>
-                                        )}
-                                        {appointment.phone && (
-                                          <span className="text-xs text-gray-500 dark:text-gray-400 font-mono mt-0.5">{appointment.phone}</span>
-                                        )}
-                                      </div>
-                                    </TableCell>
-                                    <TableCell className="py-4 align-middle">
-                                      <div className="inline-flex items-center gap-1.5 rounded-full bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 px-3 py-1 text-xs font-bold border border-gray-200 dark:border-gray-700">
-                                        <span className="text-[10px] text-gray-400 dark:text-gray-500 uppercase tracking-wider">#</span>
-                                        <span>{appointment.tokenDetails?.tokenNumber || '-'}</span>
-                                      </div>
-                                    </TableCell>
-                                    <TableCell className="hidden md:table-cell py-4 align-middle">
-                                      <div className="flex flex-col">
-                                        <div className="text-sm font-semibold text-gray-900 dark:text-white tabular-nums tracking-tight">
-                                          {format(new Date(appointment.startAt), 'HH:mm')} - {format(new Date(appointment.endAt), 'HH:mm')}
-                                        </div>
-                                        <div className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-                                          {format(new Date(appointment.startAt), 'EEE, MMM dd')}
-                                        </div>
-                                      </div>
-                                    </TableCell>
-                                    <TableCell className="py-4 align-middle">
-                                      <div className="transform transition-transform duration-200 hover:scale-105 origin-left flex flex-col gap-1 items-start">
-                                        {getStatusBadge(appointment.finalStatusCode)}
-                                        <AdmissionStatusBadge referral={referralsByPatient[appointment.patientId]} />
-                                        <LabReportReadyBadge reports={labReportsByPatient[appointment.patientId]} />
-                                      </div>
-                                    </TableCell>
-                                    <TableCell className="py-4 align-middle text-center">
-                                      {['LAB_REQUIRED', 'AWAITING_RECONSULT', 'COMPLETED'].includes(
-                                        String(appointment.finalStatusCode || '').toUpperCase()
-                                      ) ? (
-                                        <TooltipProvider>
-                                          <Tooltip delayDuration={300}>
-                                            <TooltipTrigger asChild>
-                                              <Button
-                                                variant="ghost"
-                                                size="icon"
-                                                onClick={() => handleOpenLabAttachments(appointment)}
-                                                className="h-8 w-8 rounded-full text-brand-600 dark:text-brand-400 hover:bg-brand-50 dark:hover:bg-brand-900/20"
-                                              >
-                                                <FlaskConical className="h-4 w-4" />
-                                              </Button>
-                                            </TooltipTrigger>
-                                            <TooltipContent>Add Lab Report</TooltipContent>
-                                          </Tooltip>
-                                        </TooltipProvider>
-                                      ) : (
-                                        <span className="text-gray-300 dark:text-gray-700 text-xl font-light">·</span>
-                                      )}
-                                    </TableCell>
-
-                                    <TableCell className="hidden lg:table-cell py-4 align-middle">
-                                      <Badge variant="outline" className="text-[10px] uppercase font-bold tracking-wider bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-900/20 dark:text-purple-300 dark:border-purple-800">
-                                        {(!appointment.appointmentType || appointment.appointmentType === 'New' || appointment.appointmentType === 'New/Fee' || appointment.appointmentType === 'New / Fee') ? t('docBoard.table.newCase', { defaultValue: 'New' }) : appointment.appointmentType}
-                                      </Badge>
-                                    </TableCell>
-                                    <TableCell className="py-4 align-middle text-center">
-                                      <Button
-                                        variant="ghost"
-                                        size="sm"
-                                        className="h-8 px-2 text-brand-600 hover:bg-brand-50 hover:text-brand-700 dark:hover:bg-brand-900/20 rounded-lg transition-colors mr-1"
-                                        onClick={() => handleInkRxClick(appointment)}
-                                        title="InkRx — handwritten prescription"
-                                      >
-                                        <PenLine className="h-4 w-4" />
-                                      </Button>
-                                      {appointment.finalStatusCode === 'COMPLETED' && (
-                                        <AbdmLinkButton hospitalId={hospitalId || ''} sourceType="OPD" sourceId={appointment.appointmentId} />
-                                      )}
-                                      <AdviseAdmissionSheet
-                                        hospitalId={hospitalId || ''}
-                                        doctorId={doctorId || ''}
-                                        patientId={appointment.patientId}
-                                        appointmentId={appointment.appointmentId}
-                                        trigger={
-                                          <Button
-                                            variant="ghost"
-                                            size="sm"
-                                            className="h-8 px-2 text-blue-600 hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-900/20 rounded-lg transition-colors mr-1"
-                                            title="Advise Admission"
-                                          >
-                                            <BedDouble className="h-4 w-4" />
-                                          </Button>
-                                        }
-                                      />
-                                      {!['COMPLETED', 'CANCELLED'].includes(appointment.finalStatusCode) && (
-                                        <>
-                                          <Button
-                                            variant="ghost"
-                                            size="sm"
-                                            className="h-8 px-2 text-green-600 hover:bg-green-50 hover:text-green-700 dark:hover:bg-green-900/20 rounded-lg transition-colors mr-1"
-                                            onClick={() => handleMarkDoneClick(appointment)}
-                                            title={t('docBoard.markDoneDialog.title', { defaultValue: 'Mark Done' })}
-                                          >
-                                            <CircleCheck className="h-4 w-4" />
-                                          </Button>
-                                          {!['UNDER_CONSULT', 'LAB_REQUIRED', 'AWAITING_RECONSULT'].includes(appointment.finalStatusCode) && (
-                                            <>
-                                              <Button
-                                                variant="ghost"
-                                                size="sm"
-                                                className="h-8 px-2 text-orange-500 hover:bg-orange-50 hover:text-orange-600 dark:hover:bg-orange-900/20 rounded-lg transition-colors mr-1"
-                                                onClick={() => handleRescheduleClick(appointment)}
-                                                title={t('common.reschedule', { defaultValue: 'Reschedule' })}
-                                              >
-                                                <Calendar className="h-4 w-4" />
-                                              </Button>
-                                              <Button
-                                                variant="ghost"
-                                                size="sm"
-                                                className="h-8 px-2 text-red-500 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20 rounded-lg transition-colors"
-                                                onClick={() => handleCancelClick(appointment)}
-                                              >
-                                                <span className="sr-only">{t('common.cancel')}</span>
-                                                <X className="h-4 w-4" />
-                                              </Button>
-                                            </>
-                                          )}
-                                        </>
-                                      )
-                                      }
-                                    </TableCell>
-                                    <TableCell className="hidden lg:table-cell py-4 align-middle text-center">
-                                      <Button
-                                        variant="ghost"
-                                        size="icon"
-                                        className="h-8 w-8 rounded-full text-gray-500 hover:text-brand-600 hover:bg-brand-50 dark:text-gray-400 dark:hover:text-brand-400 dark:hover:bg-brand-900/20"
-                                        disabled={!hospitalId || !doctorId}
-                                        onClick={() => openPrescriptionPreview(appointment)}
-                                      >
-                                        <PrinterIcon className="h-4 w-4" />
-                                      </Button>
-                                    </TableCell>
-                                  </TableRow>
-                                ))
-                              ) : (
-                                <TableRow>
-                                  <TableCell colSpan={10} className="h-96 text-center">
-                                    <div className="flex flex-col items-center justify-center text-gray-400 dark:text-gray-500">
-                                      <div className="bg-gray-50 dark:bg-gray-800/50 p-6 rounded-full mb-4">
-                                        <Calendar className="h-12 w-12 opacity-50" />
-                                      </div>
-                                      <p className="text-lg font-medium text-gray-900 dark:text-gray-200">{t('docBoard.empty.current')}</p>
-                                      <p className="text-sm max-w-xs mx-auto mt-1">No appointments found matching your filters.</p>
-                                    </div>
-                                  </TableCell>
-                                </TableRow>
-                              )}
-                            </TableBody>
-                          </Table>
-                        </div>
-                      </div>
-                    </div>
-                    {totalPages > 1 && (
-                      <>
-                        {/* Desktop Pagination */}
-                        <div className="hidden sm:flex justify-center mt-4 pb-2">
-                          <Pagination>
-                            <PaginationContent>
-                              <PaginationItem>
-                                <PaginationPrevious
-                                  onClick={() => handlePageChange(currentPage - 1)}
-                                  className={currentPage === 1 || totalPages === 0 ? 'pointer-events-none opacity-50' : 'cursor-pointer'}
-                                />
-                              </PaginationItem>
-                              {renderPaginationItems()}
-                              <PaginationItem>
-                                <PaginationNext
-                                  onClick={() => handlePageChange(currentPage + 1)}
-                                  className={currentPage === totalPages || totalPages === 0 ? 'pointer-events-none opacity-50' : 'cursor-pointer'}
-                                />
-                              </PaginationItem>
-                            </PaginationContent>
-                          </Pagination>
-                        </div>
-
-                        {/* Mobile Pagination */}
-                        <div className="flex sm:hidden items-center justify-between w-full gap-2 mt-4 pb-2 px-1">
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => handlePageChange(Math.max(1, currentPage - 1))}
-                            disabled={currentPage === 1}
-                            className="flex-1 h-9 gap-1 text-xs"
-                          >
-                            <ChevronLeft className="h-4 w-4" />
-                            {t('common.previous', 'Previous')}
-                          </Button>
-                          <div className="flex-none px-3 py-1.5 bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 rounded-lg text-xs font-bold text-gray-700 dark:text-zinc-200">
-                            {currentPage} / {totalPages}
-                          </div>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => handlePageChange(Math.min(totalPages, currentPage + 1))}
-                            disabled={currentPage === totalPages}
-                            className="flex-1 h-9 gap-1 text-xs"
-                          >
-                            {t('common.next', 'Next')}
-                            <ChevronRight className="h-4 w-4" />
-                          </Button>
-                        </div>
-                      </>
-                    )}
-
-                    {/* Past - Mobile Responsive */}
+                    <TodayQueue
+                      appointments={todayAppointments}
+                      referralsByPatient={referralsByPatient}
+                      labReportsByPatient={labReportsByPatient}
+                      lastUpdateTime={lastUpdateTime}
+                      onRefresh={handleManualRefresh}
+                      onOpenPad={handlePatientIdClick}
+                      onReschedule={handleRescheduleClick}
+                      onCancel={handleCancelClick}
+                      onCompleteWithoutRx={handleMarkDoneClick}
+                      onPreviewRx={openPrescriptionPreview}
+                      rxDisabled={!hospitalId || !doctorId}
+                    />
                   </TabsContent>
 
                   <TabsContent value="past" className="space-y-4 pt-2">
@@ -2528,7 +2004,7 @@ export const ClinicalDashboard: React.FC = () => {
           <AlertDialogHeader>
             <AlertDialogTitle>{t('docBoard.markDoneDialog.title')}</AlertDialogTitle>
             <AlertDialogDescription>
-              {t('docBoard.markDoneDialog.description')}
+              {t('docBoard.markDoneDialog.description', { name: appointmentToMarkDone?.patientFullName?.split('-')[0].trim() ?? '' })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
