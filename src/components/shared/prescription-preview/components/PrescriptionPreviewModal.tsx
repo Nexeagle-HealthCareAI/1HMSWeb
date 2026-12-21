@@ -17,6 +17,8 @@ export interface PrescriptionPreviewModalProps {
   onNavigateToSettings?: () => void;
   /** Hidden sections that have content still print for this patient (Doc Board D75). */
   forcePrintKeys?: string[];
+  /** Doc Board D56: line "Admission advised: ..." printed on the prescription. */
+  admissionAdvised?: string;
 }
 
 const PreviewModalBody = ({
@@ -26,13 +28,15 @@ const PreviewModalBody = ({
   onOpenChange,
   onNavigateToSettings,
   forcePrintKeys,
+  admissionAdvised,
 }: Omit<PrescriptionPreviewModalProps, 'open'> & { onOpenChange: (open: boolean) => void }) => {
   const { t } = useTranslation();
   const [targetLanguage, setTargetLanguage] = useState<string | undefined>(undefined);
   const { previewUrl, templateUrl, isLoading, error, regeneratePreview } = usePrescriptionPreview({
     request,
     targetLanguage,
-    forcePrintKeys
+    forcePrintKeys,
+    admissionAdvised
   });
 
   const buildPdfEmbed = (url: string | null) => {
@@ -223,6 +227,7 @@ export const PrescriptionPreviewModal = ({
   description,
   onNavigateToSettings,
   forcePrintKeys,
+  admissionAdvised,
 }: PrescriptionPreviewModalProps) => {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -234,6 +239,7 @@ export const PrescriptionPreviewModal = ({
           onOpenChange={onOpenChange}
           onNavigateToSettings={onNavigateToSettings}
           forcePrintKeys={forcePrintKeys}
+          admissionAdvised={admissionAdvised}
         />
       ) : null}
     </Dialog>

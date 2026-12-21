@@ -57,6 +57,11 @@ import { InvestigationsDialog } from './consult/InvestigationsDialog';
 import { LabReportsDialog } from './consult/LabReportsDialog';
 import { useLabReports } from './consult/useLabReports';
 import { MOCK_LAST_RX } from './consult/padMock';
+import { admissionSummary } from './consult/admissionAdvice';
+import { SavedItemsDialog } from './consult/SavedItemsDialog';
+import { orderQuickPicks } from './consult/savedItems';
+import { loadPins, type SavedCategory } from './consult/savedItemsMock';
+import type { AdmissionReferralItem } from '@/features/ipd-redesign/services/admissionReferralApi';
 import { USE_DOCBOARD_MOCK } from '@/features/doctor/config/docboardMock';
 import { InkRxPad } from './DrawingBoard/InkRxPad';
 
@@ -585,6 +590,8 @@ export interface EPrescriptionPadRef {
   reloadVitals: () => Promise<void>;
   /** D75 content wins: stored keys of Hidden sections that have content now and so must still print (for Preview). */
   getKeptPrintKeys: () => string[];
+  /** D56: "Admission advised" one-liner for the printed prescription, or undefined when none is pending. */
+  getAdmissionAdvised: () => string | undefined;
 }
 
 interface EPrescriptionPadProps {
@@ -779,6 +786,7 @@ const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(
   /* Submit Logic exposed via ref */
   useImperativeHandle(ref, () => ({
     getKeptPrintKeys: () => keptPrintKeys(layoutFields, padContent),
+    getAdmissionAdvised: () => (admissionAdvice && admissionAdvice.statusCode === 'PENDING' ? admissionSummary(admissionAdvice) : undefined),
     reloadVitals: async () => {
       await loadVitals();
     },
@@ -886,7 +894,7 @@ const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(
               patientId: resolvedPatientId,
               hospitalId: hid,
               doctorId: did
-            }, undefined, { forcePrintKeys: keptPrintKeys(layoutFields, padContent) });
+            }, undefined, { forcePrintKeys: keptPrintKeys(layoutFields, padContent), admissionAdvised: admissionAdvice && admissionAdvice.statusCode === 'PENDING' ? admissionSummary(admissionAdvice) : undefined });
 
             // Create validated file object
             const file = new File([blob], `Prescription-${resolvedAppointmentId}.pdf`, { type: 'application/pdf' });
@@ -1492,6 +1500,13 @@ const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(
   const { t } = useTranslation();
   const [labReportsOpen, setLabReportsOpen] = useState(false);
   // Advise admission (D56): one dialog opened from the tools row and from the banner's Edit.
+  // My saved items (D46): opened from the Edit quick picks links.
+  const [savedItemsOpen, setSavedItemsOpen] = useState(false);
+  const [savedItemsCat, setSavedItemsCat] = useState<SavedCategory>('complaint');
+  const openSavedItems = (cat: SavedCategory) => { setSavedItemsCat(cat); setSavedItemsOpen(true); };
+  const [admissionOpen, setAdmissionOpen] = useState(false);
+  const [admissionVersion, setAdmissionVersion] = useState(0);
+  const [admissionAdvice, setAdmissionAdvice] = useState<AdmissionReferralItem | null>(null);
   const labCtx = {
     hospitalId: getHospitalId?.() || '',
     doctorId: getDoctorId() || '',
@@ -1789,6 +1804,12 @@ const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(
                 break;
             }
           });
+          // D46: pinned first, then most used. Order only; the pad being written keeps working as before.
+          if (USE_DOCBOARD_MOCK) {
+            const pins = loadPins();
+            newQuickPicks.chiefComplaint = orderQuickPicks(newQuickPicks.chiefComplaint, 'complaint', pins);
+            newQuickPicks.diagnosis = orderQuickPicks(newQuickPicks.diagnosis, 'dx', pins);
+          }
           setQuickPicks(newQuickPicks);
         }
       } catch (err) {
@@ -2179,6 +2200,19 @@ const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(
     }));
   };
 
+  // What a "my template" keeps from the pad now (D35): complaint, diagnosis, medicines, advice, follow-up.
+  const getPadTemplateFields = (): VoiceRxFields => ({
+    chiefComplaint: prescriptionData.chiefComplaint,
+    diagnosis: prescriptionData.diagnosis,
+    medications: prescriptionData.medications
+      .filter(m => (m.name || '').trim())
+      .map(m => ({ name: m.name, dose: m.dosage, frequency: m.frequency, duration: m.duration, instructions: m.instructions })),
+    advice: prescriptionData.nonPharmacologicalAdvice
+      .filter(a => (a.advice || '').trim())
+      .map(a => ({ advice: a.advice, duration: a.durationValue, notes: a.notes })),
+    followUp: prescriptionData.followUp?.reason ? { reason: prescriptionData.followUp.reason } : undefined,
+  });
+
   // Renders the input for a doctor's custom field, by its type.
   const renderCustomFieldInput = (field: { key: string; type?: string; options?: string[]; label: string }) => {
     const val = customFieldValues[field.key] ?? '';
@@ -2555,12 +2589,20 @@ const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(
           <div className="flex-1 overflow-visible">
             {/* flex-col + per-section CSS `order` lets the doctor's personalized field order drive layout */}
             <div className="w-full flex flex-col gap-4">
-              <AdmissionStatusBanner hospitalId={getHospitalId?.() || ''} patientId={resolvedPatientId} />
+              <AdmissionStatusBanner
+                hospitalId={getHospitalId?.() || ''}
+                patientId={resolvedPatientId}
+                version={admissionVersion}
+                onEdit={() => setAdmissionOpen(true)}
+                onLoaded={setAdmissionAdvice}
+              />
 {/* Tools row (D14, D47, D60). Order as in the prototype; Lab reports and Advise admission reuse the existing sheets. */}
                 <ConsultToolsRow
                   mockOn={USE_DOCBOARD_MOCK}
                   onRepeatLast={() => applyVoiceRx(MOCK_LAST_RX)}
                   onApplyTemplate={applyVoiceRx}
+                  getPadFields={getPadTemplateFields}
+                  onOpenSavedItems={() => openSavedItems('complaint')}
                   onOpenInvestigations={() => setInvestigationsDialogOpen(true)}
                   labReports={(
                 <Button variant="outline" size="sm" className="gap-2" onClick={() => setLabReportsOpen(true)} data-testid="tool-lab-reports">
@@ -2579,14 +2621,24 @@ const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(
                   doctorId={getDoctorId() || ''}
                   patientId={resolvedPatientId}
                   appointmentId={resolvedAppointmentId}
+                  open={admissionOpen}
+                  onOpenChange={setAdmissionOpen}
+                  onSaved={() => setAdmissionVersion(v => v + 1)}
                   trigger={(
-                    <Button variant="outline" size="sm" className="gap-2">
+                    <Button variant="outline" size="sm" className="gap-2" data-testid="tool-advise-admission">
                       <BedDouble className="w-4 h-4" />
-                      Advise admission
+                      {t('consultPad.adviseAdmission', 'Advise admission')}
                     </Button>
                   )}
                 />
                   )}
+                />
+                <SavedItemsDialog
+                  open={savedItemsOpen}
+                  onOpenChange={setSavedItemsOpen}
+                  doctorId={getDoctorId() || ''}
+                  hospitalId={getHospitalId?.() || ''}
+                  initialCategory={savedItemsCat}
                 />
                 <LabReportsDialog
                   open={labReportsOpen}
@@ -3099,7 +3151,10 @@ const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(
                     </div>
                   </div>
                   <div className="space-y-2">
-                    <div className="text-sm font-semibold text-gray-600 dark:text-gray-300">Quick picks</div>
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="text-sm font-semibold text-gray-600 dark:text-gray-300">Quick picks</div>
+                      <Button type="button" variant="ghost" size="sm" className="h-6 px-2 text-xs text-muted-foreground" onClick={() => openSavedItems('complaint')} data-testid="edit-quick-picks-complaint">{t('consultPad.editQuickPicks', 'Edit quick picks')}</Button>
+                    </div>
                     <div className="space-y-2">
                       <div className="flex flex-wrap gap-2">
                         {quickPicks.chiefComplaint.map(item => {
@@ -4401,7 +4456,10 @@ const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(
                   </div>
 
                   <div className="space-y-2">
-                    <div className="text-sm font-semibold text-gray-600">Quick picks</div>
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="text-sm font-semibold text-gray-600">Quick picks</div>
+                      <Button type="button" variant="ghost" size="sm" className="h-6 px-2 text-xs text-muted-foreground" onClick={() => openSavedItems('dx')} data-testid="edit-quick-picks-dx">{t('consultPad.editQuickPicks', 'Edit quick picks')}</Button>
+                    </div>
                     <div className="flex flex-wrap gap-2">
                       {quickPicks.diagnosis.map(item => {
                         const isSelected = selectedDiagnoses.includes(item.name);

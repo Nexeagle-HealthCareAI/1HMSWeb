@@ -1003,6 +1003,13 @@ export const buildTemplateBoundPreview = async ({ templateFile, layout, typograp
     }
   }
 
+  // Doc Board D56: "Admission advised: ..." line after the sections (client-side only).
+  if (payload.admissionAdvised && payload.admissionAdvised.trim()) {
+    await ensureFirstSpacing();
+    const hAdm = await renderTabularItem('Admission advised', payload.admissionAdvised.trim(), leftPad, contentWidth);
+    if (hAdm) cursorY -= (hAdm + 6);
+  }
+
   // --- Doctor's freehand drawings — each one gets its own full page, appended after all other
   //     content, in the order they were saved. Mirrors the QR code's embedPng/drawImage pattern
   //     above; a broken/unreachable image is skipped rather than failing the whole PDF. ---

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -19,6 +19,11 @@ interface Props {
     // Custom trigger content (e.g. a compact row-action icon button) — falls back to the default
     // full-size button when not supplied.
     trigger?: React.ReactNode;
+    // Optional controlled mode: the pad opens this dialog from the tools row and from the banner's Edit.
+    open?: boolean;
+    onOpenChange?: (open: boolean) => void;
+    // Called after the advice is saved, so the banner can reload.
+    onSaved?: () => void;
 }
 
 const CASE_TYPES: { value: CaseType; label: string }[] = [
@@ -29,9 +34,12 @@ const CASE_TYPES: { value: CaseType; label: string }[] = [
 
 /** Advise Admission — a doctor flags that a patient needs to be admitted, optionally attaching
  *  an OT Plan; it shows up on the IPD board's Referred Admissions tab for front-desk follow-up. */
-export const AdviseAdmissionSheet: React.FC<Props> = ({ hospitalId, doctorId, patientId, appointmentId, trigger }) => {
+export const AdviseAdmissionSheet: React.FC<Props> = ({ hospitalId, doctorId, patientId, appointmentId, trigger, open: openProp, onOpenChange, onSaved }) => {
     const { toast } = useToast();
-    const [open, setOpen] = useState(false);
+    const [openState, setOpenState] = useState(false);
+    const controlled = openProp !== undefined;
+    const open = controlled ? openProp : openState;
+    const setOpen = (o: boolean) => { if (!controlled) setOpenState(o); onOpenChange?.(o); };
     const [plans, setPlans] = useState<OTPlanItem[]>([]);
     const [plansLoaded, setPlansLoaded] = useState(false);
 
@@ -117,6 +125,7 @@ export const AdviseAdmissionSheet: React.FC<Props> = ({ hospitalId, doctorId, pa
             if (!res?.success) throw new Error(res?.message || 'Could not save the admission advice.');
 
             setSuccess(true);
+            onSaved?.();
             toast({
                 title: existingReferralId ? 'Admission advice updated' : 'Admission advised',
                 description: 'Visible on the IPD board’s Referred Admissions tab.',
@@ -129,22 +138,33 @@ export const AdviseAdmissionSheet: React.FC<Props> = ({ hospitalId, doctorId, pa
         }
     };
 
+    // Opening from outside (controlled) must load the same data a trigger click does.
+    const wasOpen = React.useRef(false);
+    React.useEffect(() => {
+        if (open && !wasOpen.current) { fetchPlans(); fetchExistingAdvice(); }
+        if (!open && wasOpen.current) reset();
+        wasOpen.current = open;
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [open]);
+
     return (
-        <Sheet open={open} onOpenChange={(o) => { setOpen(o); if (o) { fetchPlans(); fetchExistingAdvice(); } else reset(); }}>
-            <SheetTrigger asChild>
-                {trigger ?? (
-                    <Button variant="outline" size="sm" className="gap-2 bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-800 shadow-sm text-brand-600 dark:text-brand-400 hover:text-brand-700 dark:hover:text-brand-300">
-                        <BedDouble className="w-4 h-4" />
-                        Advise Admission
-                    </Button>
-                )}
-            </SheetTrigger>
-            <SheetContent side="right" className="w-[90vw] sm:w-[480px] sm:max-w-none p-0 flex flex-col h-full bg-slate-50 dark:bg-slate-950 border-gray-200 dark:border-gray-800 [&>button]:right-6 [&>button]:top-4">
-                <SheetHeader className="px-6 py-4 border-b border-gray-100 dark:border-gray-800/60 bg-white dark:bg-slate-900">
-                    <SheetTitle className="text-xl font-semibold flex items-center gap-2 text-brand-700 dark:text-brand-300">
-                        <BedDouble className="h-5 w-5" /> Advise Admission
-                    </SheetTitle>
-                </SheetHeader>
+        <Dialog open={open} onOpenChange={setOpen}>
+            {trigger !== null && (
+                <DialogTrigger asChild>
+                    {trigger ?? (
+                        <Button variant="outline" size="sm" className="gap-2 bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-800 shadow-sm text-brand-600 dark:text-brand-400 hover:text-brand-700 dark:hover:text-brand-300">
+                            <BedDouble className="w-4 h-4" />
+                            Advise Admission
+                        </Button>
+                    )}
+                </DialogTrigger>
+            )}
+            <DialogContent className="max-w-lg p-0 gap-0 flex flex-col max-h-[90vh] overflow-hidden" data-testid="advise-admission-dialog">
+                <DialogHeader className="px-6 py-4 border-b">
+                    <DialogTitle className="text-xl font-semibold flex items-center gap-2">
+                        <BedDouble className="h-5 w-5" /> Advise admission
+                    </DialogTitle>
+                </DialogHeader>
 
                 <div className="flex-1 overflow-y-auto p-6 space-y-5">
                     {checkingExisting && (
@@ -212,7 +232,7 @@ export const AdviseAdmissionSheet: React.FC<Props> = ({ hospitalId, doctorId, pa
                     </div>
                 </div>
 
-                <div className="px-6 py-3 border-t border-slate-200 dark:border-gray-800 bg-white dark:bg-slate-900 flex justify-end gap-2">
+                <div className="px-6 py-3 border-t flex justify-end gap-2">
                     <Button variant="ghost" onClick={() => setOpen(false)} disabled={submitting}>Cancel</Button>
                     <Button onClick={handleSubmit} disabled={submitting || success || checkingExisting} className="gap-1.5 bg-brand-600 hover:bg-brand-700">
                         {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : success ? <CheckCircle2 className="h-4 w-4" /> : null}
@@ -221,8 +241,8 @@ export const AdviseAdmissionSheet: React.FC<Props> = ({ hospitalId, doctorId, pa
                             : (existingReferralId ? 'Update Advice' : 'Advise Admission')}
                     </Button>
                 </div>
-            </SheetContent>
-        </Sheet>
+            </DialogContent>
+        </Dialog>
     );
 };
 

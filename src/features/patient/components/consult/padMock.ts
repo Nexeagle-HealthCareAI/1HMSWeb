@@ -25,18 +25,8 @@ export const MOCK_LAST_RX: VoiceRxFields = {
   followUp: { reason: 'Review after 1 week' },
 };
 
+// 'mine' templates are the doctor's own, kept in myTemplates.ts; this list is the read-only hospital and starter sets.
 export const MOCK_TEMPLATES: PadTemplate[] = [
-  {
-    id: 'mine-viral',
-    group: 'mine',
-    name: 'Viral fever',
-    fields: {
-      chiefComplaint: 'Fever',
-      diagnosis: 'Viral fever',
-      medications: [{ name: 'Paracetamol 500 mg', dose: '500 mg', frequency: '1-1-1', duration: '3 days' }],
-      advice: [{ advice: 'Plenty of fluids and rest' }],
-    },
-  },
   {
     id: 'hospital-htn',
     group: 'hospital',

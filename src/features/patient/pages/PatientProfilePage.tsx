@@ -103,6 +103,7 @@ export const PatientProfilePage: React.FC = () => {
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const { t } = useTranslation();
   const { toast } = useToast();
+  const [previewAdmission, setPreviewAdmission] = useState<string | undefined>(undefined);
   const [previewModalOpen, setPreviewModalOpen] = useState(false);
   const [previewRequest, setPreviewRequest] = useState<GeneratePrescriptionDetailsRequest | null>(null);
   // D75 content wins: hidden sections with content that still print in this preview.
@@ -289,6 +290,7 @@ export const PatientProfilePage: React.FC = () => {
       patientId,
       hospitalId,
       doctorId,
+    setPreviewAdmission(ePrescriptionPadRef.current?.getAdmissionAdvised());
       appointmentDate: appointmentDate ?? undefined,
     });
     setPreviewForceKeys(ePrescriptionPadRef.current?.getKeptPrintKeys());
@@ -470,6 +472,7 @@ export const PatientProfilePage: React.FC = () => {
                                 {(saveStatus === 'saved' || saveStatus === 'idle') && (<><CheckCircle className="h-3.5 w-3.5" />{t('consultPad.saved', 'Saved')}</>)}
                               </span>
                             )}
+          admissionAdvised={previewAdmission}
                           </>
                         )}
                       </div>
