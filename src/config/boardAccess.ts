@@ -120,3 +120,19 @@ export function getBoardAccessRule(path: string): BoardAccessRule | undefined {
 export function getRequiredPermissions(path: string): PermissionKey[] | undefined {
   return getBoardAccessRule(path)?.permissionKeys;
 }
+
+/**
+ * Doc Board redesign (D39, D64, D80): a doctor-only account sees just these items, in this order.
+ * UI hiding only. The server still grants the Doctor role more keys, see docs/docboard/backend-needs.md.
+ */
+export const DOCTOR_NAV_IDS = ['dashboard', 'ipd-workspace', 'ot-board', 'icu-board', 'chat', 'health-wiki'] as const;
+
+/** Pure Doctor role (not Admin or AdminDoctor) gets the doctor strip; everyone else is unchanged. */
+export function isDoctorOnlyRole(roles: string[]): boolean {
+  return roles.includes('Doctor') && !roles.includes('Admin') && !roles.includes('AdminDoctor');
+}
+
+/** Whether a nav item id may be shown for these roles. */
+export function isNavIdAllowedForRoles(id: string, roles: string[]): boolean {
+  return !isDoctorOnlyRole(roles) || (DOCTOR_NAV_IDS as readonly string[]).includes(id);
+}

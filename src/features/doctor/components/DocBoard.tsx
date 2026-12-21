@@ -1042,91 +1042,20 @@ export const ClinicalDashboard: React.FC = () => {
         className="flex flex-col flex-1 w-full"
         style={{ pointerEvents: isDoctorExperienceLocked ? 'none' : 'auto', opacity: isDoctorExperienceLocked ? 0.5 : 1 }}
       >
-        {/* Header Card (Unified Theme & Layout matching IPD, Appointment, and Billing Dashboards) */}
-        <div ref={headerRef} className="px-3 sm:px-4 lg:px-6 pt-4 pb-2 shrink-0">
-          <div className="bg-gradient-to-r from-brand-600 via-brand-600 to-violet-600 dark:from-brand-900/80 dark:via-brand-900/80 dark:to-violet-900/80 p-5 rounded-[2rem] text-white shadow-lg relative overflow-hidden">
-            {/* Decorative flare */}
-            <div className="absolute top-0 right-0 w-64 h-64 bg-white/10 rounded-full blur-3xl -translate-y-1/3 translate-x-1/3 pointer-events-none" />
-
-            <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              {/* Left: icon + title + subtitle */}
-              <div className="flex items-center gap-3">
-                <div className="h-10 w-10 rounded-xl bg-white/10 flex items-center justify-center backdrop-blur-md border border-white/20 shrink-0">
-                  <Stethoscope className="h-5 w-5 text-white" />
-                </div>
-                <div>
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <h1 className="text-xl font-bold tracking-tight text-white leading-tight">
-                      {t('docBoard.header.title')}
-                    </h1>
-                    {clampedProfileCompletion < 100 && (
-                      <button
-                        type="button"
-                        onClick={() => navigate('/profile?tab=professional')}
-                        className="flex items-center gap-1.5 px-2 py-0.5 text-[10px] font-bold rounded-full bg-white/10 hover:bg-white/20 border border-white/20 text-white transition-colors"
-                        title={t('docBoard.header.viewProfessionalProfile')}
-                      >
-                        <span>{clampedProfileCompletion}% Complete</span>
-                      </button>
-                    )}
-                    {!doctorProfileRestricted && profileCompletionPercentage === 100 && (
-                      <Badge className="bg-white/20 text-white border-white/30 text-[10px] font-bold shadow-sm">
-                        <UserCheck className="h-2.5 w-2.5 mr-1" />
-                        {t('docBoard.header.verified')}
-                      </Badge>
-                    )}
-                  </div>
-                  <p className="text-[11px] text-brand-100 mt-0.5 leading-tight">Practice oversight, calendar and clinical records.</p>
-                </div>
-              </div>
-
-              {/* Right: online status + navigation tab capsule, same row as the title */}
-              <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3 shrink-0">
-                <div className="flex items-center justify-center sm:justify-end gap-2">
-                  <span className={cn('inline-block h-1.5 w-1.5 rounded-full', isOnlineNow ? 'bg-emerald-400 animate-pulse' : 'bg-white/40')} />
-                  <span className="text-xs font-medium text-white">
-                    {isOnlineNow ? t('docBoard.header.onlineNow', 'Online now') : t('docBoard.header.offline', 'Offline')}
-                  </span>
-                  <Switch
-                    checked={isOnlineNow}
-                    disabled={isSavingOnlineStatus || (needsProfileConfirmation && !isOnlineNow)}
-                    title={needsProfileConfirmation ? 'Confirm your profile before going online' : undefined}
-                    onCheckedChange={handleToggleOnlineNow}
-                  />
-                </div>
-
-                <nav className="grid grid-cols-4 gap-1 p-1 rounded-2xl bg-black/15 dark:bg-black/30 backdrop-blur-sm sm:min-w-[300px]">
-                  {navButtons.map(({ key, shortLabel, Icon, requiresProfile, description }) => {
-                    const isActive = activeNavButton === key;
-                    const locked = requiresProfile && doctorProfileRestricted;
-                    return (
-                      <button
-                        key={key}
-                        onClick={() => {
-                          if (!locked) setActiveNavButton(key);
-                        }}
-                        disabled={locked}
-                        aria-disabled={locked}
-                        aria-pressed={isActive}
-                        tabIndex={locked ? -1 : 0}
-                        title={locked ? (doctorProfileMessage || t('docBoard.nav.lockedMessage')) : description}
-                        className={cn(
-                          "flex flex-col items-center justify-center py-2 text-center rounded-xl transition-all h-auto bg-transparent border-0 px-1 select-none whitespace-normal flex-1",
-                          isActive
-                            ? "bg-white dark:bg-zinc-900 text-brand-600 dark:text-brand-400 shadow-sm"
-                            : "text-brand-100 hover:bg-white/10 hover:text-white",
-                          locked && "opacity-40 cursor-not-allowed"
-                        )}
-                      >
-                        <Icon className="h-5 w-5 mb-1 shrink-0" />
-                        <span className="text-[9px] font-bold tracking-wide leading-tight">{shortLabel}</span>
-                      </button>
-                    );
-                  })}
-                </nav>
-              </div>
-            </div>
-          </div>
+        {/* S8b (D4, D32, D36, D54): the purple banner, Offline toggle and the Cal / Stats / Settings pills are gone from
+            the Doc Board. Those views stay reachable in code (My practice link, Rx preview "open settings"), so a slim
+            back link is shown whenever one of them is open. */}
+        <div ref={headerRef} className="px-3 sm:px-4 lg:px-6 pt-4 shrink-0">
+          {activeNavButton !== 'appointments' && (
+            <button
+              type="button"
+              onClick={() => setActiveNavButton('appointments')}
+              className="inline-flex items-center gap-1.5 text-sm font-semibold text-brand-600 hover:underline dark:text-brand-400"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              {t('docBoard.backToQueue', 'Back to Doc Board')}
+            </button>
+          )}
         </div>
 
         {activeNavButton === 'appointments' && (
@@ -1331,113 +1260,44 @@ export const ClinicalDashboard: React.FC = () => {
                   setSelectedStatus('all'); // ✅ reset status when switching tabs
                   setCurrentPage(1);
                 }}
-                className="flex flex-col lg:flex-row gap-3 lg:gap-6 items-start"
+                className="flex flex-col gap-3 items-start"
               >
-                <div
-                  className={`w-full ${isSidebarCollapsed ? 'lg:w-[4.5rem] xl:w-20' : 'lg:w-64 xl:w-72'} sticky lg:self-start transition-all duration-300 z-50`}
-                  style={{ top: `${tabBarStickyOffset}px` }}
-                >
-                  <div className="bg-white/95 dark:bg-slate-900/95 border border-gray-200/70 dark:border-slate-800 rounded-2xl lg:shadow-sm lg:h-full lg:min-h-[calc(100vh-160px)] flex lg:flex-col backdrop-blur-xl shadow-[0_4px_20px_rgb(0,0,0,0.08)] max-lg:p-1">
-                    <div className={`hidden lg:flex p-4 items-center ${isSidebarCollapsed ? 'justify-center lg:flex-col lg:gap-4' : 'justify-between'}`}>
-                      {!isSidebarCollapsed && (
-                        <div className="text-xs font-bold text-gray-400 uppercase tracking-widest pl-2">
-                          Views
-                        </div>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => setIsSidebarCollapsed((prev) => !prev)}
-                        className="inline-flex items-center justify-center rounded-xl bg-gray-50 dark:bg-gray-800 p-2 text-gray-500 hover:text-brand-600 dark:text-gray-400 dark:hover:text-brand-300 transition-all hover:shadow-md"
-                        aria-label={isSidebarCollapsed ? t('docBoard.tabs.expandSidebar') : t('docBoard.tabs.collapseSidebar')}
+                <div className="flex w-full flex-wrap items-baseline gap-x-3 gap-y-2">
+                  <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
+                    {activeTab === 'current'
+                      ? t('docBoard.queue.title', "Today's queue")
+                      : activeTab === 'past'
+                        ? t('docBoard.queue.pastTitle', 'Past visits')
+                        : t('docBoard.queue.upcomingTitle', 'Upcoming')}
+                  </h1>
+                  {activeTab === 'current' && (
+                    <span className="text-sm font-medium text-gray-500 dark:text-gray-400">
+                      {new Date().toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}
+                    </span>
+                  )}
+                  <TabsList
+                    id="appointment-views-nav"
+                    aria-label={t('docBoard.queue.switchLabel', 'Doc Board view')}
+                    className="ml-auto h-auto rounded-xl border border-gray-200 bg-white p-1 dark:border-gray-700 dark:bg-gray-900"
+                  >
+                    {appointmentTabsConfig.map(({ value }) => (
+                      <TabsTrigger
+                        key={value}
+                        value={value}
+                        disabled={isDoctorExperienceLocked}
+                        className="rounded-lg px-3 py-1.5 text-sm font-semibold data-[state=active]:bg-brand-50 data-[state=active]:text-brand-700 dark:data-[state=active]:bg-brand-900/30 dark:data-[state=active]:text-brand-300"
                       >
-                        {isSidebarCollapsed ? (
-                          <Expand className="h-4 w-4" />
-                        ) : (
-                          <Minimize2 className="h-4 w-4" />
-                        )}
-                      </button>
-                    </div>
-
-                    <TooltipProvider delayDuration={0}>
-                      <TabsList
-                        id="appointment-views-nav"
-                        className={`flex flex-row overflow-x-auto lg:flex-col w-full bg-transparent h-auto gap-1 lg:gap-2 p-0 lg:p-3 max-lg:hide-scrollbar`}
-                      >
-                        {appointmentTabsConfig.map(({ value, label, subLabel, Icon }) => {
-                          const isActive = activeTab === value;
-
-                          if (isSidebarCollapsed) {
-                            return (
-                              <Tooltip key={value}>
-                                <TooltipTrigger asChild>
-                                  <TabsTrigger
-                                    value={value}
-                                    disabled={isDoctorExperienceLocked}
-                                    className={`relative flex flex-col items-center justify-center w-full gap-1 h-auto py-2 rounded-xl transition-all duration-300 hidden lg:flex ${isActive
-                                      ? 'bg-brand-600 text-white shadow-lg shadow-brand-500/30'
-                                      : 'hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-500 dark:text-gray-400'
-                                      } ${isDoctorExperienceLocked ? 'opacity-50 cursor-not-allowed' : ''}`}
-                                  >
-                                    <Icon className="h-5 w-5" />
-                                    <span className="text-[10px] font-semibold leading-tight text-center w-full px-1 break-words">
-                                      {label}
-                                    </span>
-                                  </TabsTrigger>
-                                </TooltipTrigger>
-                                <TooltipContent side="right" className="ml-2 font-medium bg-gray-900 text-white border-0">
-                                  {label}
-                                </TooltipContent>
-                              </Tooltip>
-                            );
-                          }
-
-                          return (
-                            <TabsTrigger
-                              key={value}
-                              value={value}
-                              disabled={isDoctorExperienceLocked}
-                              className={`group relative flex flex-1 lg:w-full items-center justify-center lg:justify-start gap-1.5 lg:gap-3 px-3 lg:px-4 py-2 lg:py-3 rounded-xl transition-all duration-300 border border-transparent whitespace-nowrap ${isActive
-                                ? 'bg-white dark:bg-gray-800 shadow-sm border-gray-200/50 dark:border-gray-700 max-lg:bg-gray-100 dark:max-lg:bg-gray-800'
-                                : 'hover:bg-gray-100/50 dark:hover:bg-gray-800/50 max-lg:text-gray-500'
-                                } ${isDoctorExperienceLocked ? 'opacity-50 cursor-not-allowed' : ''}`}
-                            >
-                              <div className={`p-1.5 lg:p-2 rounded-lg transition-colors hidden lg:block ${isActive ? 'bg-brand-50 dark:bg-brand-900/30 text-brand-600 dark:text-brand-400' : 'bg-gray-100 dark:bg-gray-800 text-gray-500'}`}>
-                                <Icon className="h-4 w-4 lg:h-5 lg:w-5" />
-                              </div>
-                              <div className={`block lg:hidden ${isActive ? 'text-brand-600 dark:text-brand-400' : 'text-gray-500'}`}>
-                                <Icon className="h-4 w-4" />
-                              </div>
-
-                              <div className="flex flex-col flex-none lg:flex-1 min-w-0 items-center lg:items-start">
-                                <span className={`font-bold text-xs lg:text-sm ${isActive ? 'text-gray-900 dark:text-white' : 'text-gray-600 dark:text-gray-400'}`}>
-                                  {label}
-                                </span>
-                                <span className="hidden lg:block text-xs text-gray-400 truncate">
-                                  {subLabel}
-                                </span>
-                              </div>
-
-                              {isActive && (
-                                <div className={`hidden lg:block absolute left-0 top-1/2 -translate-y-1/2 w-1 h-8 rounded-r-lg bg-brand-600`}></div>
-                              )}
-                            </TabsTrigger>
-                          );
-                        })}
-                      </TabsList>
-                    </TooltipProvider>
-                  </div>
+                        {value === 'current'
+                          ? t('docBoard.queue.switchToday', 'Today')
+                          : value === 'past'
+                            ? t('docBoard.queue.switchPast', 'Past')
+                            : t('docBoard.queue.switchUpcoming', 'Upcoming')}
+                      </TabsTrigger>
+                    ))}
+                  </TabsList>
                 </div>
 
-                <div className="flex-1 w-full min-w-0 lg:pl-4 xl:pl-6">
-                  {activeAppointmentTab && (
-                    <div className="mb-3">
-                      <h2 className="text-xl font-semibold text-gray-900 dark:text-white">{activeAppointmentTab.label}</h2>
-                      {activeAppointmentTab.subLabel && (
-                        <p className="text-sm text-gray-500 dark:text-gray-400">{activeAppointmentTab.subLabel}</p>
-                      )}
-                    </div>
-                  )}
-
+                <div className="flex-1 w-full min-w-0">
                   {/* Current: Today's queue (D4-D6, D22-D26) */}
                   <TabsContent value="current" className="space-y-4 pt-2">
                     <TodayQueue
