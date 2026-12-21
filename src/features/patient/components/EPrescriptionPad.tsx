@@ -42,18 +42,20 @@ import {
   Loader2
 } from 'lucide-react';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
-import { PatientLabTests } from './PatientLabTests';
 import { PatientTimeline } from './PatientTimeline';
 import { timelineApi, TimelineEventData } from '../services/timelineApi';
 import { VoiceRxSheet } from './VoiceRxSheet';
 import { AdviseAdmissionSheet } from './AdviseAdmissionSheet';
 import { AdmissionStatusBanner } from './AdmissionStatusBanner';
 import type { VoiceRxFields } from '../services/voiceRxApi';
+import { useTranslation } from 'react-i18next';
 import { ConsultToolsRow } from './consult/ConsultToolsRow';
 import { PadCustomizeDialog } from './consult/PadCustomizeDialog';
-import { hasContentByKey, keptKeys, keptPrintKeys } from './consult/padLayoutModel';
 import { usePadLayout } from './consult/usePadLayout';
+import { hasContentByKey, keptKeys, keptPrintKeys } from './consult/padLayoutModel';
 import { InvestigationsDialog } from './consult/InvestigationsDialog';
+import { LabReportsDialog } from './consult/LabReportsDialog';
+import { useLabReports } from './consult/useLabReports';
 import { MOCK_LAST_RX } from './consult/padMock';
 import { USE_DOCBOARD_MOCK } from '@/features/doctor/config/docboardMock';
 import { InkRxPad } from './DrawingBoard/InkRxPad';
@@ -1487,6 +1489,17 @@ const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(
   const diagnosisRootRef = useRef<HTMLDivElement | null>(null);
   const [investigationOptions, setInvestigationOptions] = useState<LookupItem[]>([]);
   const [selectedInvestigations, setSelectedInvestigations] = useState<string[]>([]);
+  const { t } = useTranslation();
+  const [labReportsOpen, setLabReportsOpen] = useState(false);
+  // Advise admission (D56): one dialog opened from the tools row and from the banner's Edit.
+  const labCtx = {
+    hospitalId: getHospitalId?.() || '',
+    doctorId: getDoctorId() || '',
+    patientId: resolvedPatientId,
+    patientName: resolvedPatientName,
+    appointmentId: resolvedAppointmentId || '',
+  };
+  const labReportsData = useLabReports(labCtx);
   const [investigationOpen, setInvestigationOpen] = useState(false);
   const [investigationQuery, setInvestigationQuery] = useState('');
   const [investigationActiveIndex, setInvestigationActiveIndex] = useState(0);
@@ -2550,22 +2563,15 @@ const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(
                   onApplyTemplate={applyVoiceRx}
                   onOpenInvestigations={() => setInvestigationsDialogOpen(true)}
                   labReports={(
-                <Sheet>
-                  <SheetTrigger asChild>
-                    <Button variant="outline" size="sm" className="gap-2">
-                      <TestTube className="w-4 h-4" />
-                      Lab reports
-                    </Button>
-                  </SheetTrigger>
-                  <SheetContent side="right" className="w-[90vw] sm:w-[600px] md:w-[800px] lg:w-[900px] sm:max-w-none p-0 flex flex-col h-full bg-slate-50 dark:bg-slate-950 border-gray-200 dark:border-gray-800 [&>button]:right-6 [&>button]:top-4 [&>button]:text-gray-500 hover:[&>button]:text-gray-700">
-                    <SheetHeader className="px-6 py-4 border-b border-gray-100 dark:border-gray-800/60 bg-white dark:bg-slate-900">
-                      <SheetTitle className="text-xl font-semibold bg-clip-text text-transparent bg-gradient-to-r from-brand-700 to-brand-500 dark:from-brand-400 dark:to-brand-300">Lab Reports & Tests</SheetTitle>
-                    </SheetHeader>
-                    <div className="flex-1 overflow-y-auto w-full custom-scrollbar p-4 md:p-6">
-                      <PatientLabTests patientId={resolvedPatientId} appointmentId={resolvedAppointmentId} />
-                    </div>
-                  </SheetContent>
-                </Sheet>
+                <Button variant="outline" size="sm" className="gap-2" onClick={() => setLabReportsOpen(true)} data-testid="tool-lab-reports">
+                  <TestTube className="w-4 h-4" />
+                  {t('consultPad.labReports', 'Lab reports')}
+                  {labReportsData.newCount > 0 && (
+                    <span className="rounded-full bg-primary/10 text-primary px-2 py-0.5 text-[11px] font-semibold" data-testid="lab-new-badge">
+                      {t('consultPad.labNew', '{{count}} new', { count: labReportsData.newCount })}
+                    </span>
+                  )}
+                </Button>
                   )}
                   adviseAdmission={(
                 <AdviseAdmissionSheet
@@ -2581,6 +2587,14 @@ const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(
                   )}
                 />
                   )}
+                />
+                <LabReportsDialog
+                  open={labReportsOpen}
+                  onOpenChange={setLabReportsOpen}
+                  ctx={labCtx}
+                  reports={labReportsData}
+                  onAddInvestigation={addInvestigationItem}
+                  selectedInvestigations={selectedInvestigations}
                 />
                 <InvestigationsDialog
                   open={investigationsDialogOpen}
