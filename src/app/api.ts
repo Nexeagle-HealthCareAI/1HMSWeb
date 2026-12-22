@@ -117,6 +117,7 @@ export const API_ENDPOINTS = {
         `hospitals/analytics/growth-curve?hospitalId=${hospitalId}&measure=${encodeURIComponent(measure)}&period=${encodeURIComponent(period)}`,
     GET_CATCHMENT: (hospitalId: string, from?: string, to?: string) =>
         `hospitals/analytics/catchment?hospitalId=${hospitalId}${from ? `&from=${from}` : ''}${to ? `&to=${to}` : ''}`,
+    GET_CATCHMENT_SHAPES: (hospitalId: string) => `hospitals/analytics/catchment/shapes?hospitalId=${hospitalId}`,
     GET_CLINICAL_BOARD: (hospitalId: string) => `hospitals/analytics/clinical?hospitalId=${hospitalId}`,
     GET_PATIENT_RISK: (hospitalId: string, admissionId: string) => `hospitals/analytics/clinical/patient?hospitalId=${hospitalId}&admissionId=${admissionId}`,
     GET_CLINICAL_TRACK_RECORD: (hospitalId: string, days = 90) => `hospitals/analytics/clinical/track-record?hospitalId=${hospitalId}&days=${days}`,

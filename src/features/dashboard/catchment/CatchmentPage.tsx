@@ -4,12 +4,12 @@ import { RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { LoadingState, ErrorState } from '@/features/billing/components/StatePanel';
-import { fetchCatchment, type CatchmentArea, type CatchmentData } from './catchmentApi';
+import { fetchCatchment, fetchCatchmentShapes, type CatchmentArea, type CatchmentData } from './catchmentApi';
 import {
   changePercent, countOf, femalePer1000, formatDistance, KM_PER_MILE, MAX_KM, placeDetails, shown, summarise, toDistricts,
-  emptyCounts, type CountKind, type SexFilter, type Unit,
+  emptyCounts, reachKm, shadeBands, shadeStep, NO_PATIENTS, SHADES, type CountKind, type SexFilter, type Unit,
 } from './catchmentMath';
-import { CatchmentMapView, type MapArea } from './CatchmentMapView';
+import { CatchmentMapView, type MapArea, type ShadedBlocks } from './CatchmentMapView';
 
 const KINDS: { key: CountKind; label: string; noun: string }[] = [
   { key: 'patients', label: 'Patients', noun: 'patients' },
@@ -60,6 +60,7 @@ export const CatchmentPage: React.FC<Props> = ({ hospitalId }) => {
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [outlines, setOutlines] = useState<{ shapes: GeoJSON.FeatureCollection; attribution: string } | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -80,6 +81,17 @@ export const CatchmentPage: React.FC<Props> = ({ hospitalId }) => {
 
   useEffect(() => { load(); }, [load]);
 
+  // Official block outlines, once per hospital, when the server has them. The map works without them.
+  const hasShapes = !!data?.hasBlockShapes;
+  useEffect(() => {
+    if (!hasShapes) { setOutlines(null); return; }
+    let live = true;
+    fetchCatchmentShapes(hospitalId)
+      .then(res => { if (live && res?.success && res.shapes) setOutlines({ shapes: res.shapes, attribution: res.attribution }); })
+      .catch(() => { /* bubbles stay in place of outlines */ });
+    return () => { live = false; };
+  }, [hospitalId, hasShapes]);
+
   const noun = KINDS.find(k => k.key === kind)!.noun;
   const hospital: [number, number] | null = data?.hospitalLatitude != null && data.hospitalLongitude != null
     ? [data.hospitalLatitude, data.hospitalLongitude] : null;
@@ -93,7 +105,9 @@ export const CatchmentPage: React.FC<Props> = ({ hospitalId }) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data, level, selectedBlock]);
 
-  const inCircle = (a: CatchmentArea) => selectedBlock != null || a.distanceKm <= radiusKm;
+  // A block is inside once any part of it is: the nearest edge of its outline, else its centre.
+  const inCircle = (a: CatchmentArea) => selectedBlock != null || reachKm(a) <= radiusKm;
+  const shading = !!outlines && level === 'block';
   const rows = useMemo(() => areas.filter(inCircle).map(a => {
     const now = countOf(a.counts, kind, sex);
     const pick = kind === 'patients' ? a.counts.patients : kind === 'visits' ? a.counts.visits : a.counts.admissions;
@@ -108,10 +122,34 @@ export const CatchmentPage: React.FC<Props> = ({ hospitalId }) => {
     const pick = kind === 'patients' ? a.counts.patients : kind === 'visits' ? a.counts.visits : a.counts.admissions;
     return {
       key: a.key, name: a.name, latitude: a.latitude, longitude: a.longitude, distanceKm: a.distanceKm, count: now,
-      inside: inCircle(a), labelled: labelled.has(a.key),
+      inside: inCircle(a), labelled: labelled.has(a.key), shaped: shading && !selectedBlock && !!a.hasShape,
       details: placeDetails(now, noun, a.distanceKm, unit, changePercent(now, countOf(a.counts, kind, sex, true)), pick[0], pick[1]),
     };
   });
+
+  // Shade each outline by its count; blocks with no patients stay light so the edge of the catchment shows.
+  const maxShaded = Math.max(0, ...mapAreas.filter(a => a.shaped && a.inside).map(a => a.count));
+  const shadedBlocks = useMemo<ShadedBlocks | null>(() => {
+    if (!shading || !outlines) return null;
+    const byKey = new Map(mapAreas.map(a => [a.key, a]));
+    const features = outlines.shapes.features.flatMap(f => {
+      const code = Number(f.properties?.code);
+      const key = `lgd:${code}`;
+      if (selectedBlock && selectedBlock.key !== key) return [];
+      const a = byKey.get(key);
+      const nearest = Number(f.properties?.nearestKm ?? 0);
+      const inside = a ? a.inside : nearest <= radiusKm;
+      const name = String(f.properties?.name ?? '');
+      const details = a ? [a.name, ...a.details] : [name, `No ${noun} · ${formatDistance(nearest, unit)} away at the nearest edge`];
+      return [{
+        ...f, id: code,
+        properties: { key, step: selectedBlock ? -1 : shadeStep(a?.count ?? 0, maxShaded), inside, selected: selectedBlock?.key === key, details: JSON.stringify(details) },
+      }];
+    });
+    return { type: 'FeatureCollection', features };
+    // mapAreas follows the filters listed here
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shading, outlines, data, selectedBlock, radiusKm, kind, sex, unit, maxShaded]);
 
   const summary = data ? summarise(areas, selectedBlock ? emptyCounts() : data.unplaced, selectedBlock ? Infinity : radiusKm, kind, sex) : null;
   const change = summary ? changePercent(summary.count, summary.prev) : null;
@@ -204,10 +242,26 @@ export const CatchmentPage: React.FC<Props> = ({ hospitalId }) => {
                 ) : <span className="font-semibold text-slate-900 dark:text-white">{level === 'block' ? 'All blocks' : 'All districts'}</span>}
               </nav>
               <CatchmentMapView hospital={hospital} hospitalName={data.hospitalName} areas={mapAreas} radiusKm={selectedBlock ? 0 : radiusKm}
-                unit={unit} selectedKey={null}
-                onSelect={key => { if (selectedBlock) return; const b = level === 'block' ? key : null; if (b) setSelected(b); else setLevel('block'); }} />
+                unit={unit} selectedKey={null} blocks={shadedBlocks}
+                onSelect={key => {
+                  if (selectedBlock) return;
+                  if (level !== 'block') { setLevel('block'); return; }
+                  if (data.blocks.some(b => b.key === key)) setSelected(key);
+                }} />
+              {shadedBlocks && !selectedBlock && (
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-1 text-xs text-slate-700 dark:text-slate-300" aria-label={`Shading: ${noun} per block`}>
+                  <span className="font-semibold">{KINDS.find(k => k.key === kind)!.label} per block</span>
+                  {shadeBands(maxShaded).map((band, i) => (
+                    <span key={band} className="inline-flex items-center gap-1"><span aria-hidden="true" className="h-3 w-4 rounded-sm" style={{ background: SHADES[i] }} />{band}</span>
+                  ))}
+                  <span className="inline-flex items-center gap-1"><span aria-hidden="true" className="h-3 w-4 rounded-sm border border-slate-300" style={{ background: NO_PATIENTS }} />None</span>
+                  <span className="inline-flex items-center gap-1"><span aria-hidden="true" className="h-3 w-4 rounded-sm bg-slate-200" />Outside the circle</span>
+                </div>
+              )}
               <p className="px-1 text-xs text-slate-600 dark:text-slate-400">
-                Point at a place for its numbers; click a block to see its towns and pincodes. Distances are straight lines.
+                Point at a place for its numbers; click a block to see its towns and pincodes. Distances are straight lines
+                {shadedBlocks ? ', and a block counts as inside once its edge is.' : '.'}
+                {outlines?.attribution ? ` ${outlines.attribution}.` : ''}
               </p>
             </div>
 

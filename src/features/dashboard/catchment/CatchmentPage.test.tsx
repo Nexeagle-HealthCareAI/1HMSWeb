@@ -3,13 +3,24 @@ import { render, screen, fireEvent, waitFor, within } from '@testing-library/rea
 import type { CatchmentArea } from './catchmentApi';
 
 const fetchCatchment = vi.hoisted(() => vi.fn());
-vi.mock('./catchmentApi', () => ({ fetchCatchment }));
+const fetchCatchmentShapes = vi.hoisted(() => vi.fn());
+vi.mock('./catchmentApi', () => ({ fetchCatchment, fetchCatchmentShapes }));
 // Mapbox needs WebGL; the map itself is replaced by a list of what it would draw.
 vi.mock('./CatchmentMapView', () => ({
-  CatchmentMapView: ({ areas, radiusKm, onSelect }: { areas: { key: string; name: string; inside: boolean }[]; radiusKm: number; onSelect: (k: string) => void }) => (
-    <ul aria-label="map" data-radius={radiusKm}>
-      {areas.map(a => <li key={a.key}><button type="button" onClick={() => onSelect(a.key)}>{a.name}{a.inside ? ' (inside)' : ''}</button></li>)}
-    </ul>
+  CatchmentMapView: ({ areas, radiusKm, onSelect, blocks }: {
+    areas: { key: string; name: string; inside: boolean; shaped?: boolean }[]; radiusKm: number; onSelect: (k: string) => void;
+    blocks?: { features: { properties: { key: string; step: number; inside: boolean } }[] } | null;
+  }) => (
+    <>
+      <ul aria-label="map" data-radius={radiusKm}>
+        {areas.map(a => <li key={a.key}><button type="button" onClick={() => onSelect(a.key)}>{a.name}{a.inside ? ' (inside)' : ''}{a.shaped ? ' (outline)' : ''}</button></li>)}
+      </ul>
+      {blocks && (
+        <ul aria-label="outlines">
+          {blocks.features.map(f => <li key={f.properties.key}><button type="button" onClick={() => onSelect(f.properties.key)}>{`${f.properties.key} step ${f.properties.step}${f.properties.inside ? ' inside' : ''}`}</button></li>)}
+        </ul>
+      )}
+    </>
   ),
 }));
 globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} } as unknown as typeof ResizeObserver;
@@ -36,7 +47,7 @@ const payload = (over: Record<string, unknown> = {}) => ({
 });
 
 describe('CatchmentPage', () => {
-  beforeEach(() => fetchCatchment.mockReset());
+  beforeEach(() => { fetchCatchment.mockReset(); fetchCatchmentShapes.mockReset(); });
 
   it('shows what is inside the circle, adds up to the whole, and follows the slider', async () => {
     fetchCatchment.mockResolvedValue(payload());
@@ -82,5 +93,49 @@ describe('CatchmentPage', () => {
     expect(await screen.findByText(/Settings › Hospital Info/)).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Period'), { target: { value: '365' } });
     await waitFor(() => expect(fetchCatchment).toHaveBeenCalledTimes(2));
+  });
+
+  it('shades official block outlines by count and counts a block inside once its edge is', async () => {
+    const shaped = (key: string, name: string, km: number, nearest: number, p: number[]) => ({ ...block(key, name, km, p), blockCode: Number(key.slice(4)), nearestKm: nearest, hasShape: true });
+    fetchCatchment.mockResolvedValue(payload({
+      hasBlockShapes: true,
+      blocks: [shaped('lgd:2001', 'Kasba', 18, 9, [300, 320, 0, 0]), shaped('lgd:2002', 'Kishanganj', 70, 48, [200, 150, 0, 0])],
+      places: [],
+    }));
+    const square = (code: number, nearestKm: number) => ({
+      type: 'Feature', properties: { code, name: `Block ${code}`, nearestKm },
+      geometry: { type: 'Polygon', coordinates: [[[87, 25], [87.1, 25], [87.1, 25.1], [87, 25]]] },
+    });
+    fetchCatchmentShapes.mockResolvedValue({
+      success: true, message: 'ok', attribution: 'Boundaries: Survey of India; blocks: Local Government Directory',
+      shapes: { type: 'FeatureCollection', features: [square(2001, 9), square(2002, 48), square(2003, 30), square(2004, 120)] },
+    });
+    render(<CatchmentPage hospitalId="h1" />);
+
+    const outlines = await screen.findByRole('list', { name: 'outlines' });
+    expect(fetchCatchmentShapes).toHaveBeenCalledWith('h1');
+    // Kishanganj's centre is 70 km away, but its edge is inside 50 km.
+    expect(within(outlines).getByText('lgd:2001 step 4 inside')).toBeInTheDocument();
+    expect(within(outlines).getByText('lgd:2002 step 2 inside')).toBeInTheDocument();
+    expect(within(outlines).getByText('lgd:2003 step -1 inside')).toBeInTheDocument();
+    expect(within(outlines).getByText('lgd:2004 step -1')).toBeInTheDocument();
+    expect(within(screen.getByRole('list', { name: 'map' })).getByText('Kishanganj (inside) (outline)')).toBeInTheDocument();
+    expect(screen.getByText('970')).toBeInTheDocument();
+    expect(screen.getByText(/Survey of India/)).toBeInTheDocument();
+    expect(screen.getByText('Outside the circle', { selector: 'span' })).toBeInTheDocument();
+
+    // A block with no patients opens nothing; a block with patients opens its towns.
+    fireEvent.click(within(outlines).getByText('lgd:2003 step -1 inside'));
+    expect(screen.getByRole('heading', { name: 'Inside 50 km' })).toBeInTheDocument();
+    fireEvent.click(within(outlines).getByText('lgd:2001 step 4 inside'));
+    expect(await screen.findByRole('heading', { name: 'Towns and pincodes in Kasba' })).toBeInTheDocument();
+  });
+
+  it('keeps bubbles when the server has no outlines', async () => {
+    fetchCatchment.mockResolvedValue(payload());
+    render(<CatchmentPage hospitalId="h1" />);
+    await screen.findByRole('heading', { name: 'Inside 50 km' });
+    expect(fetchCatchmentShapes).not.toHaveBeenCalled();
+    expect(screen.queryByRole('list', { name: 'outlines' })).not.toBeInTheDocument();
   });
 });

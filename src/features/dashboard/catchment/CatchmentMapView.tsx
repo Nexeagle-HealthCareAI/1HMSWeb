@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import mapboxgl from 'mapbox-gl';
 import 'mapbox-gl/dist/mapbox-gl.css';
-import { circleRing, formatDistance, MAX_KM, type Unit } from './catchmentMath';
+import { circleRing, formatDistance, MAX_KM, NO_PATIENTS, SHADES, type Unit } from './catchmentMath';
 
 const MAPBOX_TOKEN = import.meta.env.VITE_MAPBOX_TOKEN as string | undefined;
 const RINGS_KM = [10, 25, 50, 100, 160];
@@ -18,7 +18,12 @@ export interface MapArea {
   labelled: boolean;
   /** Lines for the pop-up shown when pointing at it. */
   details: string[];
+  /** Drawn as a shaded outline instead of a bubble. */
+  shaped?: boolean;
 }
+
+/** Block outlines to shade. Each feature's properties: key, step (-1 for no patients, else 0 to 4), inside, selected, details (JSON lines). */
+export type ShadedBlocks = GeoJSON.FeatureCollection;
 
 interface Props {
   hospital: [number, number];
@@ -28,6 +33,7 @@ interface Props {
   unit: Unit;
   selectedKey: string | null;
   onSelect: (key: string) => void;
+  blocks?: ShadedBlocks | null;
 }
 
 type Collection = GeoJSON.FeatureCollection;
@@ -36,10 +42,11 @@ const collection = (features: GeoJSON.Feature[]): Collection => ({ type: 'Featur
 /**
  * The catchment map on Mapbox, with India's worldview so national borders follow India's
  * requirements. Draws the distance circle, faint rings, a flow line from each place inside the
- * circle to the hospital, and a bubble per place sized by its count. Patient names never reach
+ * circle to the hospital, and a bubble per place sized by its count. Blocks with an official outline are shaded by count
+ * instead of drawn as a bubble. Patient names never reach
  * the map: places carry counts only.
  */
-export const CatchmentMapView: React.FC<Props> = ({ hospital, hospitalName, areas, radiusKm, unit, selectedKey, onSelect }) => {
+export const CatchmentMapView: React.FC<Props> = ({ hospital, hospitalName, areas, radiusKm, unit, selectedKey, onSelect, blocks }) => {
   const box = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<mapboxgl.Map | null>(null);
   const ready = useRef(false);
@@ -49,9 +56,10 @@ export const CatchmentMapView: React.FC<Props> = ({ hospital, hospitalName, area
   radiusRef.current = radiusKm;
   const [lat, lng] = hospital;
 
-  const data = useRef<{ circle: Collection; rings: Collection; flows: Collection; areas: Collection; hospital: Collection }>();
+  const data = useRef<{ blocks: Collection; circle: Collection; rings: Collection; flows: Collection; areas: Collection; hospital: Collection }>();
   const maxCount = Math.max(1, ...areas.map(a => a.count));
   data.current = {
+    blocks: blocks ?? collection([]),
     circle: collection(radiusKm > 0 ? [{ type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [circleRing(lat, lng, radiusKm)] } }] : []),
     rings: collection(RINGS_KM.filter(k => k <= MAX_KM).flatMap(k => [
       { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: circleRing(lat, lng, k) } } as GeoJSON.Feature,
@@ -64,7 +72,7 @@ export const CatchmentMapView: React.FC<Props> = ({ hospital, hospitalName, area
     areas: collection(areas.map(a => ({
       type: 'Feature',
       properties: {
-        key: a.key, r: 4 + Math.sqrt(a.count / maxCount) * 18, inside: a.inside, selected: a.key === selectedKey,
+        key: a.key, r: 4 + Math.sqrt(a.count / maxCount) * 18, inside: a.inside, selected: a.key === selectedKey, shaped: !!a.shaped,
         label: a.labelled || a.key === selectedKey ? a.name : '', details: JSON.stringify([a.name, ...a.details]),
       },
       geometry: { type: 'Point', coordinates: [a.longitude, a.latitude] },
@@ -90,7 +98,24 @@ export const CatchmentMapView: React.FC<Props> = ({ hospital, hospitalName, area
     const popup = new mapboxgl.Popup({ closeButton: false, closeOnClick: false, offset: 12 });
     map.on('load', () => {
       const d = data.current!;
+      map.addSource('blocks', { type: 'geojson', data: d.blocks });
       map.addSource('circle', { type: 'geojson', data: d.circle });
+      // Block outlines go under everything else: shaded by count inside the circle, grey outside it.
+      map.addLayer({
+        id: 'blocks-fill', type: 'fill', source: 'blocks',
+        paint: {
+          'fill-color': ['case', ['<', ['get', 'step'], 0], NO_PATIENTS, ['!', ['get', 'inside']], '#e2e8f0',
+            ['match', ['get', 'step'], 0, SHADES[0], 1, SHADES[1], 2, SHADES[2], 3, SHADES[3], SHADES[4]]],
+          'fill-opacity': ['case', ['get', 'inside'], 0.78, 0.55],
+        },
+      });
+      map.addLayer({
+        id: 'blocks-line', type: 'line', source: 'blocks',
+        paint: {
+          'line-color': ['case', ['get', 'selected'], '#111827', '#94a3b8'],
+          'line-width': ['case', ['get', 'selected'], 2.5, 0.6],
+        },
+      });
       map.addSource('rings', { type: 'geojson', data: d.rings });
       map.addSource('flows', { type: 'geojson', data: d.flows });
       map.addSource('areas', { type: 'geojson', data: d.areas });
@@ -104,7 +129,7 @@ export const CatchmentMapView: React.FC<Props> = ({ hospital, hospitalName, area
       });
       map.addLayer({ id: 'flows', type: 'line', source: 'flows', layout: { 'line-cap': 'round' }, paint: { 'line-color': '#a5b4fc', 'line-opacity': 0.7, 'line-width': ['get', 'w'] } });
       map.addLayer({
-        id: 'areas', type: 'circle', source: 'areas',
+        id: 'areas', type: 'circle', source: 'areas', filter: ['!', ['get', 'shaped']],
         paint: {
           'circle-radius': ['get', 'r'],
           'circle-color': ['case', ['get', 'inside'], '#4f46e5', '#cbd5e1'],
@@ -128,10 +153,10 @@ export const CatchmentMapView: React.FC<Props> = ({ hospital, hospitalName, area
       fit(map, lat, lng, radiusRef.current);
     });
 
-    map.on('mouseenter', 'areas', e => {
+    const show = (e: mapboxgl.MapLayerMouseEvent) => {
       map.getCanvas().style.cursor = 'pointer';
       const f = e.features?.[0];
-      if (!f || f.geometry.type !== 'Point') return;
+      if (!f) return;
       let lines: string[] = [];
       try { lines = JSON.parse(String(f.properties?.details ?? '[]')); } catch { lines = []; }
       // Text nodes only: names come from patient records.
@@ -144,12 +169,19 @@ export const CatchmentMapView: React.FC<Props> = ({ hospital, hospitalName, area
         if (i === 0) p.style.fontWeight = '600';
         el.appendChild(p);
       });
-      popup.setLngLat(f.geometry.coordinates as [number, number]).setDOMContent(el).addTo(map);
-    });
-    map.on('mouseleave', 'areas', () => { map.getCanvas().style.cursor = ''; popup.remove(); });
-    map.on('click', 'areas', e => {
+      const at = f.geometry.type === 'Point' ? (f.geometry.coordinates as [number, number]) : e.lngLat;
+      popup.setLngLat(at).setDOMContent(el).addTo(map);
+    };
+    const hide = () => { map.getCanvas().style.cursor = ''; popup.remove(); };
+    const pick = (e: mapboxgl.MapLayerMouseEvent) => {
       const key = e.features?.[0]?.properties?.key;
       if (typeof key === 'string') onSelectRef.current(key);
+    };
+    (['areas', 'blocks-fill'] as const).forEach(layer => {
+      map.on('mouseenter', layer, show);
+      map.on('mousemove', layer, show);
+      map.on('mouseleave', layer, hide);
+      map.on('click', layer, pick);
     });
 
     return () => { ready.current = false; map.remove(); mapRef.current = null; };

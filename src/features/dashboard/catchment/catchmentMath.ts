@@ -41,6 +41,24 @@ export const addCounts = (into: CatchmentCounts, c: CatchmentCounts) => {
   return into;
 };
 
+/** How far a place reaches towards the hospital: the nearest edge of its outline, else its centre. */
+export const reachKm = (a: CatchmentArea) => a.nearestKm ?? a.distanceKm;
+
+/** Five shades for block outlines, light to dark, with the count bands they stand for. */
+export const SHADES = ['#e0e7ff', '#a5b4fc', '#6366f1', '#4338ca', '#312e81'];
+export const NO_PATIENTS = '#f8fafc';
+
+/** The shade step (0 to 4) for a count, scaled to the largest count; -1 for none. */
+export const shadeStep = (count: number, max: number) =>
+  count <= 0 || max <= 0 ? -1 : Math.min(4, Math.floor((count / max) * 5 - 1e-9));
+
+/** The counts each shade covers, for the legend: "1–20", "21–40" and so on. */
+export const shadeBands = (max: number): string[] => SHADES.map((_, i) => {
+  const lo = i === 0 ? 1 : Math.floor((max * i) / 5) + 1;
+  const hi = Math.max(lo, Math.floor((max * (i + 1)) / 5));
+  return i === 4 ? `${lo.toLocaleString('en-IN')} or more` : `${lo.toLocaleString('en-IN')}–${hi.toLocaleString('en-IN')}`;
+});
+
 /** Straight-line km between two points. */
 export const distanceKm = (lat1: number, lng1: number, lat2: number, lng2: number) => {
   const r = (d: number) => (d * Math.PI) / 180;
@@ -63,6 +81,8 @@ export const toDistricts = (blocks: CatchmentArea[], hospital: [number, number])
     return {
       key, name: g[0].district ?? 'District not recorded', blockKey: null, block: null, district: g[0].district, state: g[0].state, pincode: null,
       latitude, longitude, distanceKm: Math.round(distanceKm(hospital[0], hospital[1], latitude, longitude) * 10) / 10,
+      // A district reaches the circle once any of its blocks does.
+      nearestKm: Math.min(...g.map(reachKm)),
       placedBy: 'block', counts: g.reduce((acc, b) => addCounts(acc, b.counts), emptyCounts()),
     };
   });
@@ -93,11 +113,11 @@ export interface InsideSummary {
 
 /** Totals for the areas within km, with outside and not placed, so the three always add up. */
 export const summarise = (areas: CatchmentArea[], unplaced: CatchmentCounts, km: number, kind: CountKind, sex: SexFilter): InsideSummary => {
-  const inside = areas.filter(a => a.distanceKm <= km);
+  const inside = areas.filter(a => reachKm(a) <= km);
   const sum = (list: CatchmentArea[], prev = false) => list.reduce((a, x) => a + countOf(x.counts, kind, sex, prev), 0);
   const byKind = (i: number) => inside.reduce((a, x) => a + pick(x.counts, kind)[i], 0);
   const count = sum(inside);
-  const outside = sum(areas.filter(a => a.distanceKm > km));
+  const outside = sum(areas.filter(a => reachKm(a) > km));
   const unplacedCount = countOf(unplaced, kind, sex);
   return {
     count, prev: sum(inside, true), male: byKind(0), female: byKind(1), other: byKind(2) + byKind(3),

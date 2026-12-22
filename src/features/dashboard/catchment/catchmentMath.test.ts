@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { changePercent, circleRing, countOf, distanceKm, emptyCounts, femalePer1000, formatDistance, shown, summarise, toDistricts } from './catchmentMath';
+import { changePercent, circleRing, countOf, distanceKm, emptyCounts, femalePer1000, formatDistance, shadeBands, shadeStep, shown, summarise, toDistricts } from './catchmentMath';
 import type { CatchmentArea } from './catchmentApi';
 
 const area = (key: string, km: number, patients: number[], prev: number[] = [0, 0, 0, 0], district = 'Purnia', lat = 25.8, lng = 87.5): CatchmentArea => ({
@@ -55,5 +55,22 @@ describe('catchment maths', () => {
     expect(purnia.counts.patients).toEqual([10, 10, 0, 0]);
     expect(purnia.latitude).toBeGreaterThan(25.8);
     expect(purnia.latitude).toBeLessThan(25.82);
+  });
+
+  it('counts a block with an outline as inside once its nearest edge is', () => {
+    const a = { ...area('A', 60, [10, 10, 0, 0]), nearestKm: 45, hasShape: true };
+    const b = area('B', 60, [5, 5, 0, 0]);
+    const s = summarise([a, b], emptyCounts(), 50, 'patients', 'all');
+    expect(s.count).toBe(20);
+    expect(s.outside).toBe(10);
+    // A district reaches as far in as its nearest block.
+    expect(toDistricts([a, b], [25.78, 87.48])[0].nearestKm).toBe(45);
+  });
+
+  it('shades counts in five steps scaled to the largest, with readable bands', () => {
+    expect(shadeStep(0, 100)).toBe(-1);
+    expect([1, 20, 21, 50, 99, 100].map(n => shadeStep(n, 100))).toEqual([0, 0, 1, 2, 4, 4]);
+    expect(shadeBands(100)).toEqual(['1–20', '21–40', '41–60', '61–80', '81 or more']);
+    expect(shadeBands(3)[0]).toBe('1–1');
   });
 });

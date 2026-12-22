@@ -22,6 +22,12 @@ export interface CatchmentArea {
   latitude: number;
   longitude: number;
   distanceKm: number;
+  /** Km from the hospital to the nearest edge of the block's outline; the same as distanceKm without one. */
+  nearestKm?: number;
+  /** The block's code in the Local Government Directory, when its name matched. */
+  blockCode?: number | null;
+  /** The block has an official outline on the map. */
+  hasShape?: boolean;
   /** pincode, block or district: how the position was found. */
   placedBy: string;
   counts: CatchmentCounts;
@@ -47,6 +53,8 @@ export interface CatchmentData {
   unplaced: CatchmentCounts;
   seriesUnit: 'week' | 'month';
   series: CatchmentBucket[];
+  /** Official block outlines are loaded on the server. */
+  hasBlockShapes?: boolean;
 }
 
 export interface CatchmentResponse {
@@ -57,3 +65,15 @@ export interface CatchmentResponse {
 
 export const fetchCatchment = (hospitalId: string, from?: string, to?: string) =>
   apiClient.get<CatchmentResponse>(API_ENDPOINTS.HOSPITALS.GET_CATCHMENT(hospitalId, from, to));
+
+export interface CatchmentShapesResponse {
+  success: boolean;
+  message: string;
+  /** Credit for the boundaries, shown on the map. */
+  attribution: string;
+  /** Block outlines within 200 km: properties code, name, district, state, lat, lng, nearestKm. */
+  shapes: GeoJSON.FeatureCollection | null;
+}
+
+export const fetchCatchmentShapes = (hospitalId: string) =>
+  apiClient.get<CatchmentShapesResponse>(API_ENDPOINTS.HOSPITALS.GET_CATCHMENT_SHAPES(hospitalId));
