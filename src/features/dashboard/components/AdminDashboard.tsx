@@ -61,6 +61,7 @@ import { useToast } from '@/hooks/use-toast';
 import { SystemConfigModule } from './SystemConfigModule';
 // import { BillingDashboard } from '@/features/billing/pages/BillingDashboard';
 import { LapsedPatientsPanel } from './LapsedPatientsPanel';
+import { GrowthCurveCard } from './GrowthCurveCard';
 import { ClinicalBoard } from '@/features/analytics/components/ClinicalBoard';
 import { GrowthBoard } from '@/features/analytics/components/GrowthBoard';
 import { DecisionSupportPill } from '@/features/analytics/components/analyticsUi';
@@ -470,6 +471,7 @@ export const AdminDashboard = () => {
             <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Hospital growth and forecast</h1>
             <p className="text-sm text-slate-500 dark:text-slate-400">Forecasts by day, week and month, where patients come from, who they are, seasons and the time each visit takes</p>
           </header>
+          <GrowthCurveCard hospitalId={hospitalId} />
           <GrowthBoard hospitalId={hospitalId} />
           <LapsedPatientsPanel hospitalId={hospitalId} />
         </div>
