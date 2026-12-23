@@ -7,12 +7,18 @@ export interface UsePrescriptionPreviewOptions {
   request: GeneratePrescriptionDetailsRequest | null;
   auto?: boolean;
   targetLanguage?: string;
+  /** Doc Board D75 content wins: hidden sections with content that still print for this patient. */
+  forcePrintKeys?: string[];
+  /** Doc Board D56: "Admission advised: ..." line for the printed prescription. */
+  admissionAdvised?: string;
 }
 
 export const usePrescriptionPreview = ({
   request,
   auto = true,
   targetLanguage,
+  forcePrintKeys,
+  admissionAdvised,
 }: UsePrescriptionPreviewOptions) => {
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [templateUrl, setTemplateUrl] = useState<string | null>(null);
@@ -40,7 +46,7 @@ export const usePrescriptionPreview = ({
     setError(null);
     try {
       setTemplateUrl(null);
-      const { blob, templateUrl: sourceTemplateUrl, fallbackReason } = await buildPreviewFromRequest(request, targetLanguage);
+      const { blob, templateUrl: sourceTemplateUrl, fallbackReason } = await buildPreviewFromRequest(request, targetLanguage, { forcePrintKeys, admissionAdvised });
       const nextUrl = URL.createObjectURL(blob);
       revokeUrl(lastObjectUrlRef.current);
       lastObjectUrlRef.current = nextUrl;
@@ -64,7 +70,7 @@ export const usePrescriptionPreview = ({
     } finally {
       setIsLoading(false);
     }
-  }, [request, targetLanguage, revokeUrl, toast]);
+  }, [request, targetLanguage, forcePrintKeys, admissionAdvised, revokeUrl, toast]);
 
   const resetPreview = useCallback(() => {
     revokeUrl(lastObjectUrlRef.current);

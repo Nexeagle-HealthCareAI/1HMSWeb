@@ -158,6 +158,8 @@ export interface GeneratePrescriptionDetailsPayload {
   // client-side QR generation involved, see prescriptionPreviewService.ts.
   qrImageBytes?: ArrayBuffer;
   drawings?: { url: string; label?: string }[];
+  /** Doc Board D56: one line for "Admission advised: ...". Client-side only, printed after the sections, never sent to the server. */
+  admissionAdvised?: string;
 }
 
 export interface GeneratePrescriptionDetailsResponse {

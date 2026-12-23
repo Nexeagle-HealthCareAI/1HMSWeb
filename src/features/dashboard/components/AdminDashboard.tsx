@@ -48,7 +48,8 @@ import {
   Receipt,
   Copy,
   IndianRupee,
-  Sparkles
+  Sparkles,
+  MapPinned,
 } from 'lucide-react';
 import {
   UserManagementModule,
@@ -61,12 +62,14 @@ import { useToast } from '@/hooks/use-toast';
 import { SystemConfigModule } from './SystemConfigModule';
 // import { BillingDashboard } from '@/features/billing/pages/BillingDashboard';
 import { LapsedPatientsPanel } from './LapsedPatientsPanel';
+import { GrowthCurveCard } from './GrowthCurveCard';
+import { CatchmentPage } from '../catchment/CatchmentPage';
 import { ClinicalBoard } from '@/features/analytics/components/ClinicalBoard';
 import { GrowthBoard } from '@/features/analytics/components/GrowthBoard';
 import { DecisionSupportPill } from '@/features/analytics/components/analyticsUi';
 
 // Old links to the analytics board (?view=growth / ?view=clinical) open the matching tab.
-const VIEW_FROM_QUERY: Record<string, string> = { growth: 'dashboard', clinical: 'ai-predictive-analysis' };
+const VIEW_FROM_QUERY: Record<string, string> = { growth: 'dashboard', clinical: 'ai-predictive-analysis', catchment: 'catchment' };
 
 
 
@@ -155,6 +158,7 @@ export const AdminDashboard = () => {
 
   const adminModules = [
     { id: 'dashboard', name: t('admin.dashboard'), icon: LayoutDashboard, description: 'Growth, forecasts and where patients come from' },
+    { id: 'catchment', name: 'Where patients come from', icon: MapPinned, description: 'Distance circle, blocks and patient flow' },
     { id: 'ai-predictive-analysis', name: 'AI Predictive Analysis', icon: Sparkles, description: 'Inpatient risk, alerts and how right they were' },
     { id: 'user-management', name: t('admin.userManagement'), icon: Users, description: t('admin.usersRolesPermissions') },
     { id: 'patient-management', name: t('admin.patientManagement'), icon: UserCheck, description: t('admin.patientRecordsData') },
@@ -470,8 +474,15 @@ export const AdminDashboard = () => {
             <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Hospital growth and forecast</h1>
             <p className="text-sm text-slate-500 dark:text-slate-400">Forecasts by day, week and month, where patients come from, who they are, seasons and the time each visit takes</p>
           </header>
+          <GrowthCurveCard hospitalId={hospitalId} />
           <GrowthBoard hospitalId={hospitalId} />
           <LapsedPatientsPanel hospitalId={hospitalId} />
+        </div>
+      )}
+
+      {currentView === 'catchment' && hospitalId && (
+        <div className="space-y-6 animate-in fade-in duration-500">
+          <CatchmentPage hospitalId={hospitalId} />
         </div>
       )}
 

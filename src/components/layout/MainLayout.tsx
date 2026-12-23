@@ -19,7 +19,6 @@ import { SubscriptionUpsellModal } from '@/features/subscription/components/Subs
 import {
   Calendar,
   Users,
-  Clock,
   UserX,
   TrendingUp,
   Bell,
@@ -113,79 +112,8 @@ import { AlertBell } from '@/features/alerts/components/AlertBell';
 import { ChatBell } from '@/features/chat/components/ChatBell';
 import { cn } from '@/lib/utils';
 import { motion, AnimatePresence } from 'framer-motion';
-import { BOARD_ACCESS } from '@/config/boardAccess';
+import { BOARD_ACCESS, DOCTOR_NAV_IDS, isDoctorOnlyRole, isNavIdAllowedForRoles } from '@/config/boardAccess';
 import { RoleService } from '@/features/auth/services/roleService';
-
-// --- Animated Gamified Clock Component ---
-const GamifiedClock = ({ currentTime }: { currentTime: Date }) => {
-  const hours = currentTime.getHours().toString().padStart(2, '0');
-  const minutes = currentTime.getMinutes().toString().padStart(2, '0');
-  const seconds = currentTime.getSeconds().toString().padStart(2, '0');
-
-  const flipVariants = {
-    initial: { y: -15, opacity: 0, scale: 0.9 },
-    animate: { y: 0, opacity: 1, scale: 1 },
-    exit: { y: 15, opacity: 0, scale: 0.9, position: 'absolute' }
-  };
-
-  const DigitRender = ({ val, id }: { val: string, id: string }) => (
-    <div className="relative overflow-hidden bg-white/20 dark:bg-black/40 rounded-md min-w-[28px] h-[32px] flex items-center justify-center font-mono font-bold shadow-inner border border-white/10 dark:border-gray-700/50 backdrop-blur-sm">
-      <AnimatePresence initial={false}>
-        <motion.span
-          key={`${id}-${val}`}
-          variants={flipVariants}
-          initial="initial"
-          animate="animate"
-          exit="exit"
-          transition={{ duration: 0.2, ease: "easeOut" }}
-          className="absolute"
-        >
-          {val}
-        </motion.span>
-      </AnimatePresence>
-    </div>
-  );
-
-  return (
-    <motion.div
-      whileHover={{ scale: 1.02 }}
-      className="hidden lg:flex items-center gap-3 pl-1.5 pr-4 py-1.5 bg-gradient-to-r from-brand-50/80 to-brand-50/80 dark:from-brand-900/20 dark:to-brand-900/20 backdrop-blur-md border border-brand-200/50 dark:border-brand-800/50 rounded-2xl shadow-sm hover:shadow-md transition-all duration-300 group cursor-default relative overflow-hidden"
-    >
-      {/* Background sweep effect */}
-      <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/40 dark:via-white/5 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-1000"></div>
-
-      {/* Clock Icon container with pulse */}
-      <motion.div
-        animate={{ rotate: 360 }}
-        transition={{ duration: 60, repeat: Infinity, ease: "linear" }}
-        className="p-2 bg-gradient-to-br from-brand-500 to-purple-600 rounded-xl shadow-lg shadow-brand-500/30 text-white relative"
-      >
-        <motion.div
-          animate={{ scale: [1, 1.2, 1] }}
-          transition={{ duration: 2, repeat: Infinity }}
-          className="absolute inset-0 bg-white/20 rounded-xl"
-        />
-        <Clock className="h-4 w-4 relative z-10" />
-      </motion.div>
-
-      <div className="flex flex-col items-start pt-0.5">
-        <span className="text-[10px] font-bold text-brand-600/80 dark:text-brand-400/80 uppercase tracking-widest leading-none mb-1">
-          {currentTime.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })}
-        </span>
-
-        {/* Gamified Time Display */}
-        <div className="flex items-center gap-1 text-base lg:text-lg text-gray-800 dark:text-gray-100 leading-none tracking-tight">
-          <DigitRender val={hours} id="h" />
-          <span className="text-brand-400 dark:text-brand-500 animate-pulse font-bold">:</span>
-          <DigitRender val={minutes} id="m" />
-          <span className="text-brand-400 dark:text-brand-500 font-bold">:</span>
-          <DigitRender val={seconds} id="s" />
-        </div>
-      </div>
-    </motion.div>
-  );
-};
-// ----------------------------------------
 
 // Vita assistant dock (Ctrl+K). Loaded only when VITE_VITA_API_URL is set.
 const VitaDock = lazy(() => import('@/features/vita/components/VitaDock'));
@@ -229,12 +157,6 @@ export const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
   const [isTileMenuOpen, setIsTileMenuOpen] = useState(false);
   const { currentLanguage, isRTL } = useLanguage();
   const { t } = useTranslation();
-  const [currentTime, setCurrentTime] = useState(new Date());
-
-  useEffect(() => {
-    const timer = setInterval(() => setCurrentTime(new Date()), 1000);
-    return () => clearInterval(timer);
-  }, []);
 
   // Profile completion hook
   const { completionPercentage, doctorProfileCompletion } = useProfileCompletion();
@@ -287,7 +209,6 @@ export const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
     { id: 'leads', name: t('mainNav.hcrm'), icon: Megaphone, path: '/leads' },
     { id: 'health-wiki', name: 'Health Wiki', icon: BookOpen, path: '/health-wiki', badge: healthWikiPending },
     { id: 'hr', name: t('mainNav.hr'), icon: Users2, path: '/hr' },
-    { id: 'my-hr', name: t('mainNav.myHr'), icon: CalendarCheck2, path: '/my-hr' },
     { id: 'chat', name: t('mainNav.chat'), icon: MessageSquare, path: '/chat' },
   ];
 
@@ -297,15 +218,21 @@ export const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
   // dead routeConfig.ts, all three of which had drifted out of sync with each other). An id
   // with no matching BOARD_ACCESS rule stays unrestricted, matching the old switch's default.
   const navigation: NavigationItem[] = allNavigationItems.filter(item => {
+    if (!isNavIdAllowedForRoles(item.id, roles)) return false;
     const rule = BOARD_ACCESS.find(b => b.id === item.id);
     if (!rule) return true;
     return rule.permissionKeys.some(key => RoleService.hasPermission(key));
+  }).sort((a, b) => {
+    // Doctor strip order is fixed (D49: Team chat sits between ICU Board and Health Wiki).
+    if (!isDoctorOnlyRole(roles)) return 0;
+    return (DOCTOR_NAV_IDS as readonly string[]).indexOf(a.id) - (DOCTOR_NAV_IDS as readonly string[]).indexOf(b.id);
   });
 
   // Same rule lookup, used to gate the mobile bottom nav's buttons (previously shown to
   // every authenticated role with no check at all, regardless of whether tapping them would
   // actually succeed).
   const canAccessBoard = (boardId: string): boolean => {
+    if (!isNavIdAllowedForRoles(boardId, roles)) return false;
     const rule = BOARD_ACCESS.find(b => b.id === boardId);
     if (!rule) return true;
     return rule.permissionKeys.some(key => RoleService.hasPermission(key));
@@ -430,19 +357,22 @@ export const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
 
               {/* Page Title and Welcome */}
               <div className="hidden lg:block border-l border-gray-200 dark:border-gray-700 pl-6">
-                <h2 className="text-lg font-semibold text-gray-900 dark:text-white capitalize tracking-tight">
-                  {currentPage === 'dashboard' ? t('header.clinicalDashboard') : navigation.find(n => n.id === currentPage)?.name}
-                </h2>
-                <p className="text-sm text-gray-600 dark:text-gray-300 mt-0.5 font-medium">
-                  {t('header.welcomeBack')}, {getUserDisplayName()}
-                </p>
+                {currentPage === 'dashboard' ? (
+                  // Doc Board (S8b): the page carries its own heading ("Today's queue"), so the bar shows only who is signed in.
+                  <p className="text-sm font-semibold text-gray-700 dark:text-gray-200">{getUserDisplayName()}</p>
+                ) : (
+                  <>
+                    <h2 className="text-lg font-semibold text-gray-900 dark:text-white capitalize tracking-tight">
+                      {navigation.find(n => n.id === currentPage)?.name}
+                    </h2>
+                    <p className="text-sm text-gray-600 dark:text-gray-300 mt-0.5 font-medium">
+                      {t('header.welcomeBack')}, {getUserDisplayName()}
+                    </p>
+                  </>
+                )}
               </div>
             </div>
 
-            {/* Center Section - Date/Time Display */}
-            <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-auto">
-              <GamifiedClock currentTime={currentTime} />
-            </div>
 
             <div className="flex items-center gap-2 lg:gap-4">
               {/* Free-Tier Usage — visible to everyone at the hospital, not just Admin, since
@@ -512,6 +442,10 @@ export const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
                   <DropdownMenuItem onClick={() => navigate(profileTarget)} className="text-gray-900 dark:text-white hover:bg-gray-100 dark:hover:bg-gray-700 focus:bg-gray-100 dark:focus:bg-gray-700">
                     <User className="mr-2 h-4 w-4 text-gray-600 dark:text-gray-300" />
                     <span>{t('header.profile')}</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => navigate('/my-hr')} className="text-gray-900 dark:text-white hover:bg-gray-100 dark:hover:bg-gray-700 focus:bg-gray-100 dark:focus:bg-gray-700">
+                    <CalendarCheck2 className="mr-2 h-4 w-4 text-gray-600 dark:text-gray-300" />
+                    <span>{t('mainNav.myHr')}</span>
                   </DropdownMenuItem>
                   <DropdownMenuSeparator className="bg-gray-200 dark:bg-gray-600" />
                   <DropdownMenuItem 

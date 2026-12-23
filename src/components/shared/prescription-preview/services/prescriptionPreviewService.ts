@@ -55,7 +55,10 @@ export interface BuildPreviewResult {
 
 export const buildPreviewFromRequest = async (
   request: GeneratePrescriptionDetailsRequest,
-  targetLanguage?: string
+  targetLanguage?: string,
+  // Doc Board D75 "content wins": sections the doctor hid but filled in for this patient still print.
+  // Client-side only: never sent to the server (the request above is).
+  options?: { forcePrintKeys?: string[]; admissionAdvised?: string }
 ): Promise<BuildPreviewResult> => {
   const response = await generatePrescriptionDetailsService.fetch(request);
 
@@ -97,7 +100,7 @@ export const buildPreviewFromRequest = async (
   const printFields: PrintFieldConfig[] = mergeFieldsWithDefaults(layoutFields).map(f => ({
     key: f.key,
     label: f.label,
-    showInPrint: f.showInPrint,
+    showInPrint: f.showInPrint || (options?.forcePrintKeys?.includes(f.key) ?? false),
   }));
 
   const { blob, usedFallbackLetterhead, fallbackReason } = await buildPreviewBlob({
@@ -111,6 +114,7 @@ export const buildPreviewFromRequest = async (
       qrImageBytes: await eprescriptionApi.getVisitSummaryQrCode(response.appointmentId).catch(() => undefined),
       validUptoDate: response.validUptoDate,
       drawings,
+      admissionAdvised: options?.admissionAdvised,
     },
     templateUrl: templateConfig.templateUrl,
     printFields,
