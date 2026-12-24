@@ -139,6 +139,7 @@ const MyPractice = lazy(() => import('./myPractice/MyPractice').then(module => (
 import { MobileAppointmentCard } from './MobileAppointmentCard';
 import { PastVisits } from './pastVisits/PastVisits';
 import { TodayQueue } from './todayQueue/TodayQueue';
+import { DocBoardHeader, type DocBoardView } from './DocBoardHeader';
 
 export interface PatientAppointment {
   appointmentId: string;
@@ -1262,40 +1263,12 @@ export const ClinicalDashboard: React.FC = () => {
                 }}
                 className="flex flex-col gap-3 items-start"
               >
-                <div className="flex w-full flex-wrap items-baseline gap-x-3 gap-y-2">
-                  <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
-                    {activeTab === 'current'
-                      ? t('docBoard.queue.title', "Today's queue")
-                      : activeTab === 'past'
-                        ? t('docBoard.queue.pastTitle', 'Past visits')
-                        : t('docBoard.queue.upcomingTitle', 'Upcoming')}
-                  </h1>
-                  {activeTab === 'current' && (
-                    <span className="text-sm font-medium text-gray-500 dark:text-gray-400">
-                      {new Date().toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}
-                    </span>
-                  )}
-                  <TabsList
-                    id="appointment-views-nav"
-                    aria-label={t('docBoard.queue.switchLabel', 'Doc Board view')}
-                    className="ml-auto h-auto rounded-xl border border-gray-200 bg-white p-1 dark:border-gray-700 dark:bg-gray-900"
-                  >
-                    {appointmentTabsConfig.map(({ value }) => (
-                      <TabsTrigger
-                        key={value}
-                        value={value}
-                        disabled={isDoctorExperienceLocked}
-                        className="rounded-lg px-3 py-1.5 text-sm font-semibold data-[state=active]:bg-brand-50 data-[state=active]:text-brand-700 dark:data-[state=active]:bg-brand-900/30 dark:data-[state=active]:text-brand-300"
-                      >
-                        {value === 'current'
-                          ? t('docBoard.queue.switchToday', 'Today')
-                          : value === 'past'
-                            ? t('docBoard.queue.switchPast', 'Past')
-                            : t('docBoard.queue.switchUpcoming', 'Upcoming')}
-                      </TabsTrigger>
-                    ))}
-                  </TabsList>
-                </div>
+                <DocBoardHeader
+                  active={activeTab}
+                  views={appointmentTabsConfig.map(({ value }) => value as DocBoardView)}
+                  disabled={isDoctorExperienceLocked}
+                  onOpenMyPractice={() => setActiveNavButton('analytics')}
+                />
 
                 <div className="flex-1 w-full min-w-0">
                   {/* Current: Today's queue (D4-D6, D22-D26) */}

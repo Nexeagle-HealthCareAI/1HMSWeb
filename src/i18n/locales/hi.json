@@ -3389,6 +3389,7 @@
   },
   "docBoard": {
     "header": {
+      "boardTitle": "डॉक बोर्ड",
       "title": "क्लीनिकल डैशबोर्ड",
       "subtitle": "अपने दैनिक कार्यों और रोगी कतार का अवलोकन करें",
       "defaultDoctorName": "डॉक्टर",
