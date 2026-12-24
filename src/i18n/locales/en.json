@@ -3342,6 +3342,7 @@
   },
   "docBoard": {
     "header": {
+      "boardTitle": "Doc Board",
       "title": "Clinical Dashboard",
       "subtitle": "Overview of your daily tasks and patient queue",
       "defaultDoctorName": "Doctor",
