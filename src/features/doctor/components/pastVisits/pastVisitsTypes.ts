@@ -28,7 +28,5 @@ export interface PastCounts {
 
 /** Past visits can be searched or picked for the last 90 days only (D71). */
 export const PAST_MAX_DAYS_BACK = 90;
-/** A picked range is one day up to 7 days (D71). */
-export const PAST_MAX_RANGE_DAYS = 7;
 /** Rows shown before "Show 50 more" (D71). */
 export const PAST_PAGE_SIZE = 50;

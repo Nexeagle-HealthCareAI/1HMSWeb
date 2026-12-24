@@ -1,14 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { addDays, differenceInCalendarDays, format, startOfDay, subDays } from 'date-fns';
-import type { DateRange } from 'react-day-picker';
-import { ArrowRight, Calendar as CalendarIcon, Printer, Search, X } from 'lucide-react';
+import { format, startOfDay, subDays } from 'date-fns';
+import { Printer, Search } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Calendar } from '@/components/ui/calendar';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
@@ -17,7 +14,6 @@ import type { PatientAppointment } from '../DocBoard';
 import { PAST_SEARCH_AVAILABLE, usePastVisits } from './pastVisitsData';
 import {
   PAST_MAX_DAYS_BACK,
-  PAST_MAX_RANGE_DAYS,
   PAST_PAGE_SIZE,
   type PastOutcome,
   type PastVisitRow,
@@ -29,9 +25,11 @@ interface PastVisitsProps {
   doctorName?: string;
   /** Opens the existing prescription preview (with Print) for a completed visit. */
   onPreviewRx: (appointment: PatientAppointment) => void;
-  /** Goes to the existing My practice (analytics) view. */
-  onOpenMyPractice: () => void;
+  /** Kept for the caller; My practice is already in the Doc Board header, so it is not repeated here. */
+  onOpenMyPractice?: () => void;
 }
+
+type DateMode = 'YESTERDAY' | 'ALL' | 'RANGE';
 
 const ISO = 'yyyy-MM-dd';
 const OUTCOMES: Array<{ key: PastOutcome; labelKey: string; fallback: string }> = [
@@ -40,21 +38,29 @@ const OUTCOMES: Array<{ key: PastOutcome; labelKey: string; fallback: string }> 
   { key: 'Cancelled', labelKey: 'docBoard.pastVisits.cancelled', fallback: 'Cancelled' },
 ];
 
-export const PastVisits: React.FC<PastVisitsProps> = ({ hospitalId, doctorId, doctorName, onPreviewRx, onOpenMyPractice }) => {
+export const PastVisits: React.FC<PastVisitsProps> = ({ hospitalId, doctorId, doctorName, onPreviewRx }) => {
   const { t } = useTranslation();
   const { toast } = useToast();
 
   const today = useMemo(() => startOfDay(new Date()), []);
   const yesterday = subDays(today, 1);
   const earliest = subDays(today, PAST_MAX_DAYS_BACK);
-  const quickDays = [subDays(today, 3), subDays(today, 2), yesterday];
+  const yesterdayIso = format(yesterday, ISO);
+  const earliestIso = format(earliest, ISO);
 
-  const [range, setRange] = useState<{ from: string; to: string }>({ from: format(yesterday, ISO), to: format(yesterday, ISO) });
+  const [dateMode, setDateMode] = useState<DateMode>('YESTERDAY');
+  const [rangeFrom, setRangeFrom] = useState(yesterdayIso);
+  const [rangeTo, setRangeTo] = useState(yesterdayIso);
   const [outcome, setOutcome] = useState<PastOutcome | 'all'>('all');
   const [query, setQuery] = useState('');
   const [shown, setShown] = useState(PAST_PAGE_SIZE);
-  const [pickerOpen, setPickerOpen] = useState(false);
-  const [draft, setDraft] = useState<DateRange | undefined>(undefined);
+
+  const range =
+    dateMode === 'YESTERDAY'
+      ? { from: yesterdayIso, to: yesterdayIso }
+      : dateMode === 'ALL'
+        ? { from: earliestIso, to: yesterdayIso }
+        : { from: rangeFrom, to: rangeTo };
 
   const searching = PAST_SEARCH_AVAILABLE && query.trim().length > 0;
 
@@ -75,23 +81,27 @@ export const PastVisits: React.FC<PastVisitsProps> = ({ hospitalId, doctorId, do
   const dl = (d: Date) => format(d, 'd MMM');
   const isoToDate = (iso: string) => new Date(`${iso}T00:00:00`);
   const single = range.from === range.to;
-  const isQuickDay = single && quickDays.some((d) => format(d, ISO) === range.from);
-  const customActive = !searching && !isQuickDay;
   const rangeLabel = single ? dl(isoToDate(range.from)) : `${dl(isoToDate(range.from))} to ${dl(isoToDate(range.to))}`;
 
-  const draftDays = draft?.from ? differenceInCalendarDays(draft.to ?? draft.from, draft.from) + 1 : 0;
-  const draftTooLong = draftDays > PAST_MAX_RANGE_DAYS;
+  // An empty or out-of-window date box is clamped into the last 90 days (never today or later).
+  const clampIso = (v: string) => (v < earliestIso ? earliestIso : v > yesterdayIso ? yesterdayIso : v);
 
-  const pickQuickDay = (d: Date) => {
-    setQuery('');
-    setRange({ from: format(d, ISO), to: format(d, ISO) });
+  const changeFrom = (v: string) => {
+    if (!v) return;
+    const f = clampIso(v);
+    setRangeFrom(f);
+    if (rangeTo < f) setRangeTo(f);
+  };
+  const changeTo = (v: string) => {
+    if (!v) return;
+    const t = clampIso(v);
+    setRangeTo(t);
+    if (rangeFrom > t) setRangeFrom(t);
   };
 
-  const applyDraft = () => {
-    if (!draft?.from || draftTooLong) return;
+  const pickMode = (m: DateMode) => {
     setQuery('');
-    setRange({ from: format(draft.from, ISO), to: format(draft.to ?? draft.from, ISO) });
-    setPickerOpen(false);
+    setDateMode(m);
   };
 
   const openRx = (r: PastVisitRow) => {
@@ -114,6 +124,7 @@ export const PastVisits: React.FC<PastVisitsProps> = ({ hospitalId, doctorId, do
   const emptyText = () => {
     if (searching) return t('docBoard.pastVisits.noMatchSearch', 'No visits match this search');
     if (rows.length > 0) return t('docBoard.pastVisits.noMatchFilter', 'No visits match this filter');
+    if (dateMode === 'ALL') return t('docBoard.pastVisits.noVisitsAll', 'No visits in the last 90 days');
     return single
       ? t('docBoard.pastVisits.noVisitsOn', { date: rangeLabel, defaultValue: 'No visits on {{date}}' })
       : t('docBoard.pastVisits.noVisitsRange', { date: rangeLabel, defaultValue: 'No visits from {{date}}' });
@@ -147,64 +158,57 @@ export const PastVisits: React.FC<PastVisitsProps> = ({ hospitalId, doctorId, do
         </div>
       ) : (
         <div className="flex flex-wrap items-center gap-2">
-          {quickDays.map((d) => {
-            const on = single && range.from === format(d, ISO);
-            return (
-              <Button
-                key={format(d, ISO)}
-                size="sm"
-                variant={on ? 'default' : 'outline'}
-                className="rounded-full"
-                aria-pressed={on}
-                onClick={() => pickQuickDay(d)}
-              >
-                {dl(d)}
-              </Button>
-            );
-          })}
-          <Popover
-            open={pickerOpen}
-            onOpenChange={(o) => {
-              setPickerOpen(o);
-              if (o) setDraft({ from: isoToDate(range.from), to: isoToDate(range.to) });
-            }}
-          >
-            <PopoverTrigger asChild>
-              <Button size="sm" variant={customActive ? 'default' : 'outline'} className="rounded-full" aria-pressed={customActive}>
-                <CalendarIcon className="h-4 w-4 mr-1.5" />
-                {customActive ? rangeLabel : t('docBoard.pastVisits.pickDate', 'Pick a date')}
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent className="w-auto p-0" align="start">
-              <Calendar
-                mode="range"
-                selected={draft}
-                onSelect={setDraft}
-                defaultMonth={draft?.from ?? yesterday}
-                disabled={[{ after: yesterday }, { before: earliest }]}
-                max={PAST_MAX_RANGE_DAYS}
+          <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+            {t('docBoard.pastVisits.visitsOn', 'Visits on')}
+          </span>
+          <div className="inline-flex rounded-full bg-muted p-1" role="group" aria-label={t('docBoard.pastVisits.visitsOn', 'Visits on')}>
+            {(
+              [
+                { value: 'YESTERDAY', key: 'yesterday', fallback: 'Yesterday' },
+                { value: 'ALL', key: 'allDates', fallback: 'All dates' },
+                { value: 'RANGE', key: 'range', fallback: 'Range' },
+              ] as const
+            ).map((o) => {
+              const on = dateMode === o.value;
+              return (
+                <button
+                  key={o.value}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => pickMode(o.value)}
+                  className={cn(
+                    'rounded-full px-4 py-1.5 text-sm font-semibold transition-colors',
+                    on ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
+                  )}
+                >
+                  {t(`docBoard.pastVisits.${o.key}`, o.fallback)}
+                </button>
+              );
+            })}
+          </div>
+          {dateMode === 'RANGE' && (
+            <div className="flex items-center gap-1.5">
+              <Input
+                type="date"
+                aria-label={t('docBoard.pastVisits.fromDate', 'From date')}
+                value={rangeFrom}
+                min={earliestIso}
+                max={yesterdayIso}
+                onChange={(e) => changeFrom(e.target.value)}
+                className="h-9 w-36 text-xs"
               />
-              <div className="flex items-center justify-between gap-3 border-t p-3">
-                <span className={cn('text-xs', draftTooLong ? 'text-destructive' : 'text-muted-foreground')}>
-                  {draftTooLong
-                    ? t('docBoard.pastVisits.maxDays', { count: PAST_MAX_RANGE_DAYS, defaultValue: 'Pick up to {{count}} days' })
-                    : t('docBoard.pastVisits.pickHint', { count: PAST_MAX_RANGE_DAYS, defaultValue: 'One day or up to {{count}} days, last 90 days' })}
-                </span>
-                <Button size="sm" disabled={!draft?.from || draftTooLong} onClick={applyDraft}>
-                  {t('docBoard.pastVisits.apply', 'Apply')}
-                </Button>
-              </div>
-            </PopoverContent>
-          </Popover>
-          <span className="flex-1" />
-          <button
-            type="button"
-            onClick={onOpenMyPractice}
-            className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-primary hover:underline"
-          >
-            {t('docBoard.pastVisits.myPractice', 'My practice')}
-            <ArrowRight className="h-4 w-4" aria-hidden="true" />
-          </button>
+              <span className="text-xs font-semibold text-muted-foreground">{t('docBoard.pastVisits.to', 'to')}</span>
+              <Input
+                type="date"
+                aria-label={t('docBoard.pastVisits.toDate', 'To date')}
+                value={rangeTo}
+                min={earliestIso}
+                max={yesterdayIso}
+                onChange={(e) => changeTo(e.target.value)}
+                className="h-9 w-36 text-xs"
+              />
+            </div>
+          )}
         </div>
       )}
 
