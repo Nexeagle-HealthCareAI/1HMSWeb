@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { addDays, format, startOfDay } from 'date-fns';
-import { MoreHorizontal, Printer, RefreshCw, Search, X } from 'lucide-react';
+import { MoreVertical, Printer, RefreshCw, Search, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -19,7 +19,7 @@ import { LabReportReadyBadge } from '../LabReportReadyBadge';
 import type { PatientAppointment } from '../DocBoard';
 import { CaseTag, PatientLine } from '../todayQueue/QueueRow';
 import { useUpcoming } from './upcomingData';
-import { UPCOMING_NEXT_DAYS, UPCOMING_PAGE_SIZE, type UpcomingCard, type UpcomingRow, type UpcomingWindow } from './upcomingTypes';
+import { UPCOMING_NEXT_DAYS, UPCOMING_PAGE_SIZE, type UpcomingRow, type UpcomingWindow } from './upcomingTypes';
 
 interface UpcomingProps {
   hospitalId: string;
@@ -66,7 +66,6 @@ export const UpcomingAppointments: React.FC<UpcomingProps> = ({
   const [windowMode, setWindowMode] = useState<UpcomingWindow>('TOMORROW');
   const [rangeFrom, setRangeFrom] = useState(tomorrowIso);
   const [rangeTo, setRangeTo] = useState(next30Iso);
-  const [card, setCard] = useState<UpcomingCard>('all');
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(1);
   const [admitFor, setAdmitFor] = useState<PatientAppointment | null>(null);
@@ -85,11 +84,7 @@ export const UpcomingAppointments: React.FC<UpcomingProps> = ({
     doctorId,
   });
 
-  // Changing the date filter resets the card to All.
-  const pickWindow = (m: UpcomingWindow) => {
-    setWindowMode(m);
-    setCard('all');
-  };
+  const pickWindow = (m: UpcomingWindow) => setWindowMode(m);
 
   const clampIso = (v: string) => (v < tomorrowIso ? tomorrowIso : v);
   const changeFrom = (v: string) => {
@@ -97,24 +92,20 @@ export const UpcomingAppointments: React.FC<UpcomingProps> = ({
     const f = clampIso(v);
     setRangeFrom(f);
     if (rangeTo < f) setRangeTo(f);
-    setCard('all');
   };
   const changeTo = (v: string) => {
     if (!v) return;
     const to = clampIso(v);
     setRangeTo(to);
     if (rangeFrom > to) setRangeFrom(to);
-    setCard('all');
   };
 
   const q = query.trim().toLowerCase();
   const qDigits = q.replace(/\D/g, '');
   const referralAdvised = (r: UpcomingRow) => (r.isMock ? !!r.mockAdmissionAdvised : !!referralsByPatient[r.apt.patientId]);
-  const labReady = (r: UpcomingRow) => (r.isMock ? !!r.mockLabReady : (labReportsByPatient[r.apt.patientId]?.length ?? 0) > 0);
 
-  // Cards count what the table would show for the chosen dates and the search, so the numbers always match the rows.
-  // A patient with both tags counts in both cards (they are filters, not a split of All).
-  const searched = useMemo(
+  // The card counts what the table shows for the chosen dates and the search.
+  const list = useMemo(
     () =>
       q
         ? rows.filter(
@@ -126,20 +117,10 @@ export const UpcomingAppointments: React.FC<UpcomingProps> = ({
         : rows,
     [rows, q, qDigits],
   );
-  const counts = useMemo(
-    () => ({ all: searched.length, admission: searched.filter(referralAdvised).length, lab: searched.filter(labReady).length }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [searched, referralsByPatient, labReportsByPatient],
-  );
-  const list = useMemo(
-    () => (card === 'admission' ? searched.filter(referralAdvised) : card === 'lab' ? searched.filter(labReady) : searched),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [searched, card, referralsByPatient, labReportsByPatient],
-  );
 
   useEffect(() => {
     setPage(1);
-  }, [windowMode, rangeFrom, rangeTo, card, q]);
+  }, [windowMode, rangeFrom, rangeTo, q]);
 
   const totalPages = Math.max(1, Math.ceil(list.length / UPCOMING_PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
@@ -158,12 +139,6 @@ export const UpcomingAppointments: React.FC<UpcomingProps> = ({
     if (q) {
       emptyText = t('docBoard.upcoming.emptySearch', { q: query.trim(), defaultValue: 'No patient found for "{{q}}"' });
       emptyButton = { label: t('docBoard.upcoming.clearSearch', 'Clear search'), run: () => setQuery('') };
-    } else if (card !== 'all' && rows.length > 0) {
-      emptyText =
-        card === 'admission'
-          ? t('docBoard.upcoming.emptyAdmission', 'No admission advised appointments')
-          : t('docBoard.upcoming.emptyLab', 'No lab report ready appointments');
-      emptyButton = { label: t('docBoard.upcoming.showAll', 'Show all'), run: () => setCard('all') };
     } else if (windowMode === 'TOMORROW') {
       emptyText = t('docBoard.upcoming.emptyTomorrow', 'No appointments tomorrow');
       emptyButton = { label: t('docBoard.upcoming.viewNext30', 'View next 30 days'), run: viewNext30 };
@@ -232,7 +207,7 @@ export const UpcomingAppointments: React.FC<UpcomingProps> = ({
             size="icon"
             aria-label={t('docBoard.queue.moreActions', { name: nameOf(r.apt), defaultValue: 'More actions for {{name}}' })}
           >
-            <MoreHorizontal className="h-4 w-4" />
+            <MoreVertical className="h-4 w-4" />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
@@ -263,11 +238,6 @@ export const UpcomingAppointments: React.FC<UpcomingProps> = ({
     </Button>
   );
 
-  const CARDS: Array<{ key: UpcomingCard; label: string; count: number }> = [
-    { key: 'all', label: t('docBoard.upcoming.cardAll', 'All'), count: counts.all },
-    { key: 'admission', label: t('docBoard.upcoming.cardAdmission', 'Admission advised'), count: counts.admission },
-    { key: 'lab', label: t('docBoard.upcoming.cardLab', 'Lab report ready'), count: counts.lab },
-  ];
   const CHIPS: Array<{ value: UpcomingWindow; label: string }> = [
     { value: 'TOMORROW', label: t('docBoard.upcoming.tomorrow', 'Tomorrow') },
     { value: 'NEXT30', label: t('docBoard.upcoming.next30', 'Next 30 days') },
@@ -278,30 +248,10 @@ export const UpcomingAppointments: React.FC<UpcomingProps> = ({
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-1 gap-3 sm:max-w-2xl sm:grid-cols-3">
-        {CARDS.map((c) => {
-          const on = card === c.key;
-          return (
-            <Card
-              key={c.key}
-              role="button"
-              tabIndex={0}
-              aria-pressed={on}
-              onClick={() => setCard(c.key)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  setCard(c.key);
-                }
-              }}
-              className={cn('cursor-pointer p-4 text-left hover:shadow-md', on && 'border-2 border-primary bg-primary/5')}
-            >
-              <div className="text-3xl font-bold leading-tight">{c.count}</div>
-              <div className="text-xs font-bold uppercase tracking-wider text-muted-foreground">{c.label}</div>
-            </Card>
-          );
-        })}
-      </div>
+      <Card className="w-full border-2 border-primary bg-primary/5 p-4 text-left sm:w-56" aria-label={t('docBoard.upcoming.cardAll', 'All')}>
+        <div className="text-3xl font-bold leading-tight">{list.length}</div>
+        <div className="text-xs font-bold uppercase tracking-wider text-muted-foreground">{t('docBoard.upcoming.cardAll', 'All')}</div>
+      </Card>
 
       <div className="flex flex-wrap items-center gap-2">
         <div className="inline-flex rounded-full bg-muted p-1" role="group" aria-label={t('docBoard.upcoming.dateFilter', 'Filter by date')}>

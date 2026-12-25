@@ -3406,7 +3406,6 @@
     },
     "upcoming": {
     "cardAll": "All",
-    "cardAdmission": "Admission advised",
     "scheduled": "Scheduled",
     "admissionAdvised": "Admission advised",
     "labReady": "Lab report ready",
@@ -3437,10 +3436,6 @@
     "emptyNext30": "No appointments in the next 30 days",
     "emptyRange": "No appointments between these dates",
     "emptySearch": "No patient found for \"{{q}}\"",
-    "emptyAdmission": "No admission advised appointments",
-      "emptyLab": "No lab report ready appointments",
-      "cardLab": "Lab report ready",
-    "showAll": "Show all",
     "viewNext30": "View next 30 days",
     "loadError": "Could not load upcoming appointments"
     },
