@@ -1293,6 +1293,10 @@ export const ClinicalDashboard: React.FC = () => {
                     <PastVisits
                       hospitalId={hospitalId || ''}
                       doctorId={doctorId}
+                      referralsByPatient={referralsByPatient}
+                      labReportsByPatient={labReportsByPatient}
+                      rxDisabled={!hospitalId || !doctorId}
+                      onOpenPatient={handlePatientIdClick}
                       onPreviewRx={openPrescriptionPreview}
                       onOpenMyPractice={() => setActiveNavButton('analytics')}
                     />
