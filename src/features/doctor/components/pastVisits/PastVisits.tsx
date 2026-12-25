@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { format, startOfDay, subDays } from 'date-fns';
-import { Printer, Search } from 'lucide-react';
+import { Printer, RefreshCw, Search, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -11,10 +11,11 @@ import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import { USE_DOCBOARD_MOCK } from '../../config/docboardMock';
 import type { PatientAppointment } from '../DocBoard';
-import { PAST_SEARCH_AVAILABLE, usePastVisits } from './pastVisitsData';
+import { usePastVisits } from './pastVisitsData';
 import {
   PAST_MAX_DAYS_BACK,
   PAST_PAGE_SIZE,
+  type PastCounts,
   type PastOutcome,
   type PastVisitRow,
 } from './pastVisitsTypes';
@@ -32,6 +33,7 @@ interface PastVisitsProps {
 type DateMode = 'YESTERDAY' | 'ALL' | 'RANGE';
 
 const ISO = 'yyyy-MM-dd';
+const SEARCH_MIN_CHARS = 2;
 const OUTCOMES: Array<{ key: PastOutcome; labelKey: string; fallback: string }> = [
   { key: 'Completed', labelKey: 'docBoard.pastVisits.seen', fallback: 'Seen' },
   { key: 'No show', labelKey: 'docBoard.pastVisits.noShow', fallback: 'No show' },
@@ -55,28 +57,56 @@ export const PastVisits: React.FC<PastVisitsProps> = ({ hospitalId, doctorId, do
   const [query, setQuery] = useState('');
   const [shown, setShown] = useState(PAST_PAGE_SIZE);
 
-  const range =
+  // Search looks at the whole last 90 days (not only the picked dates), so a patient is never
+  // "missing" just because the pill says Yesterday. It starts after 2 typed characters.
+  const [debouncedQuery, setDebouncedQuery] = useState('');
+  useEffect(() => {
+    const id = setTimeout(() => setDebouncedQuery(query.trim()), 300);
+    return () => clearTimeout(id);
+  }, [query]);
+  const searching = debouncedQuery.length >= SEARCH_MIN_CHARS;
+
+  const pillRange =
     dateMode === 'YESTERDAY'
       ? { from: yesterdayIso, to: yesterdayIso }
       : dateMode === 'ALL'
         ? { from: earliestIso, to: yesterdayIso }
         : { from: rangeFrom, to: rangeTo };
+  const range = searching ? { from: earliestIso, to: yesterdayIso } : pillRange;
 
-  const searching = PAST_SEARCH_AVAILABLE && query.trim().length > 0;
-
-  const { rows, counts, isLoading, isError, refetch } = usePastVisits({
+  const { rows, isLoading, isFetching, isError, refetch } = usePastVisits({
     fromIso: range.from,
     toIso: range.to,
-    query: searching ? query : '',
     hospitalId,
     doctorId,
   });
 
-  const list = useMemo(() => (outcome === 'all' ? rows : rows.filter((r) => r.outcome === outcome)), [rows, outcome]);
+  const q = debouncedQuery.toLowerCase();
+  const qDigits = q.replace(/\D/g, '');
+  const searched = useMemo(
+    () =>
+      searching
+        ? rows.filter(
+            (r) =>
+              r.name.toLowerCase().includes(q) ||
+              r.patientId.toLowerCase().includes(q) ||
+              (qDigits.length > 0 && r.phone.replace(/\D/g, '').includes(qDigits)),
+          )
+        : rows,
+    [rows, q, qDigits, searching],
+  );
+  const counts = useMemo<PastCounts>(() => {
+    const c: PastCounts = { Completed: 0, 'No show': 0, Cancelled: 0 };
+    searched.forEach((r) => {
+      c[r.outcome] += 1;
+    });
+    return c;
+  }, [searched]);
+  const list = useMemo(() => (outcome === 'all' ? searched : searched.filter((r) => r.outcome === outcome)), [searched, outcome]);
 
   useEffect(() => {
     setShown(PAST_PAGE_SIZE);
-  }, [range.from, range.to, outcome, query]);
+  }, [range.from, range.to, outcome, debouncedQuery]);
 
   const dl = (d: Date) => format(d, 'd MMM');
   const isoToDate = (iso: string) => new Date(`${iso}T00:00:00`);
@@ -99,8 +129,10 @@ export const PastVisits: React.FC<PastVisitsProps> = ({ hospitalId, doctorId, do
     if (rangeFrom > t) setRangeFrom(t);
   };
 
+  // Picking a date filter ends the search and goes back to that date view.
   const pickMode = (m: DateMode) => {
     setQuery('');
+    setDebouncedQuery('');
     setDateMode(m);
   };
 
@@ -122,7 +154,9 @@ export const PastVisits: React.FC<PastVisitsProps> = ({ hospitalId, doctorId, do
   };
 
   const emptyText = () => {
-    if (searching) return t('docBoard.pastVisits.noMatchSearch', 'No visits match this search');
+    if (searching) {
+      return t('docBoard.pastVisits.noMatchSearch', { q: debouncedQuery, defaultValue: 'No visits found in the last 90 days for "{{q}}"' });
+    }
     if (rows.length > 0) return t('docBoard.pastVisits.noMatchFilter', 'No visits match this filter');
     if (dateMode === 'ALL') return t('docBoard.pastVisits.noVisitsAll', 'No visits in the last 90 days');
     return single
@@ -134,82 +168,88 @@ export const PastVisits: React.FC<PastVisitsProps> = ({ hospitalId, doctorId, do
 
   return (
     <div className="space-y-4">
-      {PAST_SEARCH_AVAILABLE && (
-        <div className="relative max-w-md">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="inline-flex rounded-full bg-muted p-1" role="group" aria-label={t('docBoard.pastVisits.dateFilter', 'Filter by date')}>
+          {(
+            [
+              { value: 'YESTERDAY', key: 'yesterday', fallback: 'Yesterday' },
+              { value: 'ALL', key: 'allDates', fallback: 'All' },
+              { value: 'RANGE', key: 'range', fallback: 'Range' },
+            ] as const
+          ).map((o) => {
+            const on = !searching && dateMode === o.value;
+            return (
+              <button
+                key={o.value}
+                type="button"
+                aria-pressed={on}
+                onClick={() => pickMode(o.value)}
+                className={cn(
+                  'rounded-full px-4 py-1.5 text-sm font-semibold transition-colors',
+                  on ? 'bg-primary text-primary-foreground shadow-sm' : 'text-foreground hover:bg-background/60',
+                )}
+              >
+                {t(`docBoard.pastVisits.${o.key}`, o.fallback)}
+              </button>
+            );
+          })}
+        </div>
+        {dateMode === 'RANGE' && !searching && (
+          <div className="flex items-center gap-1.5">
+            <Input
+              type="date"
+              aria-label={t('docBoard.pastVisits.fromDate', 'From date')}
+              value={rangeFrom}
+              min={earliestIso}
+              max={yesterdayIso}
+              onChange={(e) => changeFrom(e.target.value)}
+              className="h-9 w-36 text-xs"
+            />
+            <span className="text-xs font-semibold text-muted-foreground">{t('docBoard.pastVisits.to', 'to')}</span>
+            <Input
+              type="date"
+              aria-label={t('docBoard.pastVisits.toDate', 'To date')}
+              value={rangeTo}
+              min={earliestIso}
+              max={yesterdayIso}
+              onChange={(e) => changeTo(e.target.value)}
+              className="h-9 w-36 text-xs"
+            />
+          </div>
+        )}
+        <div className="relative min-w-[14rem] flex-1">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder={t('docBoard.pastVisits.searchPlaceholder', 'Search name or patient ID')}
+            placeholder={t('docBoard.pastVisits.searchPlaceholder', 'Search name, patient ID or phone')}
             aria-label={t('docBoard.pastVisits.searchAria', 'Search all past visits')}
-            className="pl-9"
+            className="pl-9 pr-9"
           />
-        </div>
-      )}
-
-      {searching ? (
-        <div className="flex items-center gap-3 text-sm">
-          <span className="font-semibold text-muted-foreground">
-            {t('docBoard.pastVisits.searchNote', 'Matches in all past visits, last 90 days')}
-          </span>
-          <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => setQuery('')}>
-            {t('docBoard.pastVisits.clearSearch', 'Clear search')}
-          </Button>
-        </div>
-      ) : (
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-            {t('docBoard.pastVisits.visitsOn', 'Visits on')}
-          </span>
-          <div className="inline-flex rounded-full bg-muted p-1" role="group" aria-label={t('docBoard.pastVisits.visitsOn', 'Visits on')}>
-            {(
-              [
-                { value: 'YESTERDAY', key: 'yesterday', fallback: 'Yesterday' },
-                { value: 'ALL', key: 'allDates', fallback: 'All dates' },
-                { value: 'RANGE', key: 'range', fallback: 'Range' },
-              ] as const
-            ).map((o) => {
-              const on = dateMode === o.value;
-              return (
-                <button
-                  key={o.value}
-                  type="button"
-                  aria-pressed={on}
-                  onClick={() => pickMode(o.value)}
-                  className={cn(
-                    'rounded-full px-4 py-1.5 text-sm font-semibold transition-colors',
-                    on ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
-                  )}
-                >
-                  {t(`docBoard.pastVisits.${o.key}`, o.fallback)}
-                </button>
-              );
-            })}
-          </div>
-          {dateMode === 'RANGE' && (
-            <div className="flex items-center gap-1.5">
-              <Input
-                type="date"
-                aria-label={t('docBoard.pastVisits.fromDate', 'From date')}
-                value={rangeFrom}
-                min={earliestIso}
-                max={yesterdayIso}
-                onChange={(e) => changeFrom(e.target.value)}
-                className="h-9 w-36 text-xs"
-              />
-              <span className="text-xs font-semibold text-muted-foreground">{t('docBoard.pastVisits.to', 'to')}</span>
-              <Input
-                type="date"
-                aria-label={t('docBoard.pastVisits.toDate', 'To date')}
-                value={rangeTo}
-                min={earliestIso}
-                max={yesterdayIso}
-                onChange={(e) => changeTo(e.target.value)}
-                className="h-9 w-36 text-xs"
-              />
-            </div>
+          {query && (
+            <button
+              type="button"
+              onClick={() => {
+                setQuery('');
+                setDebouncedQuery('');
+              }}
+              aria-label={t('docBoard.pastVisits.clearSearch', 'Clear search')}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+            >
+              <X className="h-4 w-4" />
+            </button>
           )}
         </div>
+        <Button variant="outline" onClick={() => refetch()} disabled={isFetching} className="font-semibold">
+          <RefreshCw className={cn('mr-1.5 h-4 w-4', isFetching && 'animate-spin')} />
+          {t('docBoard.pastVisits.refresh', 'Refresh')}
+        </Button>
+      </div>
+
+      {searching && (
+        <p className="text-sm font-semibold text-muted-foreground">
+          {t('docBoard.pastVisits.searchNote', 'Searching all visits, last 90 days')}
+        </p>
       )}
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">

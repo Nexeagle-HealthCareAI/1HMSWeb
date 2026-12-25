@@ -4,6 +4,8 @@ export interface PastVisitRow {
   key: string;
   appointmentId: string;
   patientId: string;
+  /** patient mobile, used by search only */
+  phone: string;
   name: string;
   age: number;
   sex: string;
