@@ -36,6 +36,7 @@ function buildDay(d: Date): PastVisitRow[] {
       key: `mock-${iso}-${k}`,
       appointmentId: `mock-appt-${iso}-${k}`,
       patientId: `PTID${6900000 + ((h >>> 3) % 90000)}`,
+      phone: `${6 + ((h >>> 2) % 4)}${String(((h >>> 4) * 7919) % 1000000000).padStart(9, '0')}`,
       name: `${FIRST[(h >>> 5) % 16]} ${LAST[(h >>> 11) % 16]}`,
       age: 6 + ((h >>> 7) % 78),
       sex: (h >>> 9) % 2 ? 'Male' : 'Female',
@@ -69,15 +70,4 @@ export function mockVisitsForRange(fromIso: string, toIso: string): PastVisitRow
     out.push(...buildDay(d));
   }
   return out;
-}
-
-/** Mock rows matching name or patient ID across the last 90 days. */
-export function mockSearch(query: string): PastVisitRow[] {
-  const q = query.trim().toLowerCase();
-  if (!q) return [];
-  const yesterday = format(subDays(new Date(), 1), 'yyyy-MM-dd');
-  const earliest = format(subDays(new Date(), PAST_MAX_DAYS_BACK), 'yyyy-MM-dd');
-  return mockVisitsForRange(earliest, yesterday).filter(
-    (r) => r.name.toLowerCase().includes(q) || r.patientId.toLowerCase().includes(q),
-  );
 }
