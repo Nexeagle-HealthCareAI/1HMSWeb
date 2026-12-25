@@ -1,7 +1,6 @@
 import type { PatientAppointment } from '../DocBoard';
 
 export type UpcomingWindow = 'TOMORROW' | 'NEXT30' | 'RANGE';
-export type UpcomingCard = 'all' | 'admission' | 'lab';
 
 /** One upcoming appointment. The mock flags are only set on browser-only fake rows. */
 export interface UpcomingRow {
