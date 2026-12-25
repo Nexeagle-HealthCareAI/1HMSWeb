@@ -188,21 +188,23 @@ export const VitalsForm: React.FC<VitalsFormProps> = ({
 
   const drawerContent = (
     <AnimatePresence>
+      {/* Centered pop-up container */}
+      <div className="fixed inset-0 z-[70] flex items-center justify-center p-4">
       {/* Backdrop */}
       <motion.div
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
         onClick={onCancel}
-        className="fixed inset-0 bg-slate-950/40 backdrop-blur-sm z-[70]"
+        className="absolute inset-0 bg-slate-950/40 backdrop-blur-sm"
       />
-      {/* Drawer */}
+      {/* Pop-up */}
       <motion.div
-        initial={{ x: '100%' }}
-        animate={{ x: 0 }}
-        exit={{ x: '100%' }}
-        transition={{ type: 'spring', damping: 25, stiffness: 200 }}
-        className="fixed inset-y-0 right-0 w-full sm:w-[500px] md:w-[600px] bg-white dark:bg-gray-900 shadow-2xl z-[70] flex flex-col overflow-hidden border-l border-gray-200 dark:border-gray-800"
+        initial={{ opacity: 0, scale: 0.95 }}
+        animate={{ opacity: 1, scale: 1 }}
+        exit={{ opacity: 0, scale: 0.95 }}
+        transition={{ duration: 0.2, ease: 'easeOut' }}
+        className="relative w-full max-w-2xl max-h-[90vh] bg-white dark:bg-gray-900 shadow-2xl rounded-xl flex flex-col overflow-hidden border border-gray-200 dark:border-gray-800"
       >
         <div className="p-4 sm:p-5 border-b border-gray-200 dark:border-gray-800 bg-brand-50/50 dark:bg-brand-900/10 shrink-0">
           <div className="flex items-start justify-between">
@@ -498,6 +500,7 @@ export const VitalsForm: React.FC<VitalsFormProps> = ({
           </div>
         </div>
       </motion.div>
+      </div>
     </AnimatePresence>
   );
 
