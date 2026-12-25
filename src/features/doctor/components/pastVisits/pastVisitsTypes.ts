@@ -1,28 +1,24 @@
+import type { PatientAppointment } from '../DocBoard';
+
 export type PastOutcome = 'Completed' | 'No show' | 'Cancelled';
 
 export interface PastVisitRow {
   key: string;
-  appointmentId: string;
-  patientId: string;
-  /** patient mobile, used by search only */
-  phone: string;
-  name: string;
-  age: number;
-  sex: string;
+  /** Same shape the Today and Upcoming rows use, so the patient block and the Rx preview are shared. */
+  apt: PatientAppointment;
   /** yyyy-MM-dd of the visit */
   iso: string;
-  /** HH:mm */
-  time: string;
-  startAt: string;
-  endAt: string;
-  kase: 'New' | 'Follow-up';
   outcome: PastOutcome;
-  appointmentType: string | null;
   /** true for browser-only mock rows (no real appointment behind them) */
   isMock: boolean;
+  mockAdmissionAdvised?: boolean;
+  mockLabReady?: boolean;
 }
 
+export type PastCard = 'all' | PastOutcome;
+
 export interface PastCounts {
+  all: number;
   Completed: number;
   'No show': number;
   Cancelled: number;

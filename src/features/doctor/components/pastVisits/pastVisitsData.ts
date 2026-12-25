@@ -4,6 +4,7 @@ import { useDoctorAppointmentDetails } from '../../hooks/useDoctorAppointmentDet
 import type { DoctorAppointmentDetail } from '../../services/doctorApi';
 import { USE_DOCBOARD_MOCK } from '../../config/docboardMock';
 import { mockVisitsForRange } from './pastVisitsMock';
+import type { PatientAppointment } from '../DocBoard';
 import type { PastOutcome, PastVisitRow } from './pastVisitsTypes';
 
 interface Params {
@@ -25,28 +26,27 @@ function outcomeOf(statusCode: string): PastOutcome | null {
 function toRow(a: DoctorAppointmentDetail): PastVisitRow | null {
   const outcome = outcomeOf(a.finalStatusCode);
   if (!outcome) return null;
-  const start = new Date(a.startAt);
-  return {
-    key: a.appointmentId,
+  const apt: PatientAppointment = {
     appointmentId: a.appointmentId,
+    patientFullName: a.patientFullName,
     patientId: a.patientId,
-    phone: a.patientMobile || '',
-    name: (a.patientFullName || '').split('-')[0].trim(),
-    age: a.patientAgeYears,
-    sex: a.patientSex,
-    iso: format(start, 'yyyy-MM-dd'),
-    time: format(start, 'HH:mm'),
+    doctorName: '',
+    tokenDetails: { tokenNumber: a.tokenDetails?.tokenNumber || 0 },
     startAt: a.startAt,
     endAt: a.endAt,
-    kase: /follow/i.test(a.appointmentType || '') ? 'Follow-up' : 'New',
-    outcome,
+    finalStatusCode: a.finalStatusCode as PatientAppointment['finalStatusCode'],
     appointmentType: a.appointmentType ?? null,
-    isMock: false,
+    phone: a.patientMobile,
+    lastStatusAt: a.lastStatusAt,
+    ageYears: a.patientAgeYears,
+    sex: a.patientSex,
   };
+  return { key: a.appointmentId, apt, iso: format(new Date(a.startAt), 'yyyy-MM-dd'), outcome, isMock: false };
 }
 
+// Same order as before: by date, then by visit time (the time itself is no longer shown).
 const byDateThenTime = (a: PastVisitRow, b: PastVisitRow) =>
-  a.iso === b.iso ? a.time.localeCompare(b.time) : a.iso.localeCompare(b.iso);
+  a.iso === b.iso ? a.apt.startAt.localeCompare(b.apt.startAt) : a.iso.localeCompare(b.iso);
 
 export function usePastVisits({ fromIso, toIso, hospitalId, doctorId }: Params) {
   const real = useDoctorAppointmentDetails({
