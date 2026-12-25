@@ -49,7 +49,7 @@ const TokenBadge: React.FC<{ apt: PatientAppointment; large?: boolean }> = ({ ap
   </div>
 );
 
-const PatientLine: React.FC<{ apt: PatientAppointment }> = ({ apt }) => {
+export const PatientLine: React.FC<{ apt: PatientAppointment }> = ({ apt }) => {
   const { t } = useTranslation();
   const sex = apt.sex ? (apt.sex.toUpperCase().startsWith('M') ? t('docBoard.queue.male', 'Male') : t('docBoard.queue.female', 'Female')) : '';
   const age = apt.ageYears ? `${apt.ageYears} y` : '';
@@ -65,7 +65,7 @@ const PatientLine: React.FC<{ apt: PatientAppointment }> = ({ apt }) => {
   );
 };
 
-const CaseTag: React.FC<{ apt: PatientAppointment }> = ({ apt }) => {
+export const CaseTag: React.FC<{ apt: PatientAppointment }> = ({ apt }) => {
   const { t } = useTranslation();
   const isNew = !apt.appointmentType || /^new/i.test(apt.appointmentType);
   return <Badge variant="outline">{isNew ? t('docBoard.queue.caseNew', 'New') : apt.appointmentType}</Badge>;
