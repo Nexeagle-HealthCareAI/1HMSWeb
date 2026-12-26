@@ -120,8 +120,8 @@ export const CatchmentMapView: React.FC<Props> = ({ hospital, hospitalName, area
       map.addSource('flows', { type: 'geojson', data: d.flows });
       map.addSource('areas', { type: 'geojson', data: d.areas });
       map.addSource('hospital', { type: 'geojson', data: d.hospital });
-      map.addLayer({ id: 'circle-fill', type: 'fill', source: 'circle', paint: { 'fill-color': '#4f46e5', 'fill-opacity': 0.07 } });
-      map.addLayer({ id: 'circle-line', type: 'line', source: 'circle', paint: { 'line-color': '#4f46e5', 'line-width': 2 } });
+      map.addLayer({ id: 'circle-fill', type: 'fill', source: 'circle', paint: { 'fill-color': '#0b6fcc', 'fill-opacity': 0.07 } });
+      map.addLayer({ id: 'circle-line', type: 'line', source: 'circle', paint: { 'line-color': '#0b6fcc', 'line-width': 2 } });
       map.addLayer({ id: 'rings', type: 'line', source: 'rings', filter: ['==', ['geometry-type'], 'LineString'], paint: { 'line-color': '#94a3b8', 'line-width': 1, 'line-dasharray': [2, 3] } });
       map.addLayer({
         id: 'ring-labels', type: 'symbol', source: 'rings', filter: ['==', ['geometry-type'], 'Point'],
@@ -132,7 +132,7 @@ export const CatchmentMapView: React.FC<Props> = ({ hospital, hospitalName, area
         id: 'areas', type: 'circle', source: 'areas', filter: ['!', ['get', 'shaped']],
         paint: {
           'circle-radius': ['get', 'r'],
-          'circle-color': ['case', ['get', 'inside'], '#4f46e5', '#cbd5e1'],
+          'circle-color': ['case', ['get', 'inside'], '#0b6fcc', '#cbd5e1'],
           'circle-opacity': ['case', ['get', 'inside'], 0.8, 0.9],
           'circle-stroke-color': ['case', ['get', 'selected'], '#111827', '#ffffff'],
           'circle-stroke-width': ['case', ['get', 'selected'], 3, 1.5],

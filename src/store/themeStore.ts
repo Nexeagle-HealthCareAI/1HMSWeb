@@ -110,12 +110,12 @@ const colorSchemes: Record<ColorScheme, ThemeColors> = {
     info: '#2563eb',
   },
   purple: {
-    primary: '#7c3aed', // Softer purple
-    secondary: '#6d28d9',
-    accent: '#8b5cf6',
+    primary: '#085aa8', // Softer purple
+    secondary: '#085aa8',
+    accent: '#0b6fcc',
     background: '#faf5ff', // Softer background
     surface: '#f3e8ff',
-    text: '#4338ca', // Softer text
+    text: '#085aa8', // Softer text
     textSecondary: '#6b7280',
     border: '#e9d5ff',
     error: '#ef4444',

@@ -19,7 +19,7 @@ const KINDS: { key: CountKind; label: string; noun: string }[] = [
 const PERIODS = [{ days: 30, label: 'Last 30 days' }, { days: 90, label: 'Last 90 days' }, { days: 365, label: 'Last 12 months' }];
 const QUICK_KM = [10, 25, 50, 100, 160];
 const QUICK_MI = [5, 10, 25, 50, 100];
-const BAND_COLOURS = ['#312e81', '#4f46e5', '#818cf8', '#c7d2fe', '#e0e7ff', '#cbd5e1', '#e5e7eb'];
+const BAND_COLOURS = ['#312e81', '#0b6fcc', '#4c93dc', '#c7d2fe', '#e0e7ff', '#cbd5e1', '#e5e7eb'];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 const isoDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -373,7 +373,7 @@ export const CatchmentPage: React.FC<Props> = ({ hospitalId }) => {
                   <YAxis tick={{ fontSize: 11, fill: '#6b7280' }} tickLine={false} axisLine={false} width={44} allowDecimals={false} />
                   <Tooltip />
                   {split === 'sex'
-                    ? ['Male', 'Female', 'Other or not recorded'].map((k, i) => <Bar key={k} dataKey={k} stackId="s" fill={['#4f46e5', '#d97706', '#cbd5e1'][i]} isAnimationActive={false} />)
+                    ? ['Male', 'Female', 'Other or not recorded'].map((k, i) => <Bar key={k} dataKey={k} stackId="s" fill={['#0b6fcc', '#d97706', '#cbd5e1'][i]} isAnimationActive={false} />)
                     : bandNames.map((name, i) => <Bar key={name} dataKey={String(i)} name={name} stackId="s" fill={BAND_COLOURS[i]} isAnimationActive={false} />)}
                 </BarChart>
               </ResponsiveContainer>
@@ -381,7 +381,7 @@ export const CatchmentPage: React.FC<Props> = ({ hospitalId }) => {
             <div className="flex flex-wrap gap-3 text-xs text-slate-700 dark:text-slate-300">
               {(split === 'sex' ? ['Male', 'Female', 'Other or not recorded'] : bandNames).map((name, i) => (
                 <span key={name} className="inline-flex items-center gap-1.5">
-                  <span aria-hidden="true" className="h-3 w-3 rounded" style={{ background: split === 'sex' ? ['#4f46e5', '#d97706', '#cbd5e1'][i] : BAND_COLOURS[i] }} />{name}
+                  <span aria-hidden="true" className="h-3 w-3 rounded" style={{ background: split === 'sex' ? ['#0b6fcc', '#d97706', '#cbd5e1'][i] : BAND_COLOURS[i] }} />{name}
                 </span>
               ))}
             </div>

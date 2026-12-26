@@ -23,11 +23,23 @@ export default {
 				sans: ['Inter Variable', 'Inter', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'],
 			},
 			colors: {
-				// Single brand scale (the one primary colour for the whole platform). Seeded to the
-				// existing indigo so the rename is visually lossless; change here to re-theme everywhere.
+				// NexEagle design system (27 Dec 2026): one blue for every NexEagle product, 600 = #0B6FCC.
+				// indigo, violet and purple point at the same scale so older screens follow without edits.
 				brand: {
-					50: '#eef2ff', 100: '#e0e7ff', 200: '#c7d2fe', 300: '#a5b4fc', 400: '#818cf8',
-					500: '#6366f1', 600: '#4f46e5', 700: '#4338ca', 800: '#3730a3', 900: '#312e81', 950: '#1e1b4b',
+					50: '#eaf3fc', 100: '#d5e7f8', 200: '#abcef0', 300: '#7fb3e8', 400: '#4c93dc',
+					500: '#2580d4', 600: '#0b6fcc', 700: '#085aa8', 800: '#0a4a86', 900: '#0b3c6b', 950: '#0a2747',
+				},
+				indigo: {
+					50: '#eaf3fc', 100: '#d5e7f8', 200: '#abcef0', 300: '#7fb3e8', 400: '#4c93dc',
+					500: '#2580d4', 600: '#0b6fcc', 700: '#085aa8', 800: '#0a4a86', 900: '#0b3c6b', 950: '#0a2747',
+				},
+				violet: {
+					50: '#eaf3fc', 100: '#d5e7f8', 200: '#abcef0', 300: '#7fb3e8', 400: '#4c93dc',
+					500: '#2580d4', 600: '#0b6fcc', 700: '#085aa8', 800: '#0a4a86', 900: '#0b3c6b', 950: '#0a2747',
+				},
+				purple: {
+					50: '#eaf3fc', 100: '#d5e7f8', 200: '#abcef0', 300: '#7fb3e8', 400: '#4c93dc',
+					500: '#2580d4', 600: '#0b6fcc', 700: '#085aa8', 800: '#0a4a86', 900: '#0b3c6b', 950: '#0a2747',
 				},
 				border: 'hsl(var(--border))',
 				input: 'hsl(var(--input))',

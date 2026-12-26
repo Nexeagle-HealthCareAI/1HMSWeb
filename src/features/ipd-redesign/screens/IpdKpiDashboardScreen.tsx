@@ -18,7 +18,7 @@ const toDateKey = (d: Date) => d.toLocaleDateString('en-CA', { timeZone: 'Asia/K
 const todayKey = () => toDateKey(new Date());
 const daysAgoKey = (n: number) => { const d = new Date(); d.setDate(d.getDate() - n); return toDateKey(d); };
 
-const SERIES_BLUE = '#6366f1';
+const SERIES_BLUE = '#2580d4';
 const GRID = 'rgba(161, 161, 170, 0.15)';
 const AXIS_INK = '#71717a';
 

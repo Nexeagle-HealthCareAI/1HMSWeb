@@ -65,7 +65,7 @@ export const VisitFrequencyChart: React.FC<VisitFrequencyChartProps> = ({ data }
                         labelStyle={{ fontWeight: 'bold', color: '#374151', marginBottom: '4px' }}
                         formatter={(value: any) => [value, 'Visits']}
                     />
-                    <Bar dataKey="visits" fill="#6366f1" radius={[4, 4, 0, 0]} barSize={40} />
+                    <Bar dataKey="visits" fill="#2580d4" radius={[4, 4, 0, 0]} barSize={40} />
                 </BarChart>
             </ResponsiveContainer>
         </div>

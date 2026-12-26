@@ -252,47 +252,47 @@ All colors MUST be HSL.
 @layer base {
   :root {
     /* Eye-friendly light mode colors - softer, warmer tones */
-    --background: 220 14% 96%; /* Soft warm white */
-    --foreground: 220 9% 46%; /* Softer dark text */
+    --background: 210 37% 97%; /* NexEagle page #F4F7FA */
+    --foreground: 214 65% 11%; /* NexEagle navy text #0A1A2F */
 
     --card: 0 0% 100%;
-    --card-foreground: 220 9% 46%;
+    --card-foreground: 214 65% 11%;
 
     --popover: 0 0% 100%;
-    --popover-foreground: 220 9% 46%;
+    --popover-foreground: 214 65% 11%;
 
-    --primary: 243 75% 59%; /* Brand indigo */
+    --primary: 209 90% 42%; /* NexEagle blue #0B6FCC */
     --primary-foreground: 0 0% 100%;
 
-    --secondary: 220 14% 96%; /* Matching background */
-    --secondary-foreground: 220 9% 46%;
+    --secondary: 210 75% 95%; /* NexEagle blue-soft #EAF3FC */
+    --secondary-foreground: 214 65% 11%;
 
-    --muted: 220 14% 96%; /* Softer muted */
-    --muted-foreground: 220 8% 46%; /* Softer text */
+    --muted: 210 37% 97%;
+    --muted-foreground: 209 13% 38%; /* NexEagle ink-muted #55626E */
 
-    --accent: 142 76% 36%; /* Softer green */
+    --accent: 143 60% 26%; /* NexEagle good #1B6B3A */
     --accent-foreground: 0 0% 100%;
 
-    --destructive: 0 84% 60%;
+    --destructive: 4 70% 38%; /* NexEagle bad #A3261D */
     --destructive-foreground: 0 0% 100%;
 
-    --border: 220 13% 91%; /* Softer borders */
-    --input: 220 13% 91%;
-    --ring: 243 75% 59%;
+    --border: 207 16% 89%; /* NexEagle line #DFE4E8 */
+    --input: 209 16% 76%; /* NexEagle box-line #B9C3CC */
+    --ring: 209 90% 42%;
 
     --radius: 0.75rem;
 
     /* Eye-friendly healthcare specific colors */
-    --healthcare-primary: 243 75% 59%; /* Brand indigo */
-    --healthcare-secondary: 142 76% 36%; /* Softer green */
-    --healthcare-success: 142 76% 36%; /* Softer success */
-    --healthcare-warning: 38 95% 45%; /* Softer warning */
-    --healthcare-error: 0 84% 60%; /* Keep error prominent */
-    --healthcare-info: 200 98% 39%; /* Softer info */
+    --healthcare-primary: 209 90% 42%; /* NexEagle blue #0B6FCC */
+    --healthcare-secondary: 143 60% 26%;
+    --healthcare-success: 143 60% 26%; /* NexEagle good */
+    --healthcare-warning: 20 89% 36%; /* NexEagle due #B0410A */
+    --healthcare-error: 4 70% 38%; /* NexEagle bad */
+    --healthcare-info: 209 90% 42%; /* NexEagle blue */
     
     /* Eye-friendly gradients */
-    --gradient-primary: linear-gradient(135deg, hsl(243 75% 59%), hsl(142 76% 36%));
-    --gradient-secondary: linear-gradient(135deg, hsl(142 76% 36%), hsl(243 75% 59%));
+    --gradient-primary: linear-gradient(hsl(209 90% 42%), hsl(209 90% 42%)); /* no gradients: solid NexEagle blue */
+    --gradient-secondary: linear-gradient(hsl(209 90% 42%), hsl(209 90% 42%));
     --gradient-subtle: linear-gradient(180deg, hsl(220 14% 96%), hsl(220 10% 94%));
     
     /* Eye-friendly slot states */
@@ -319,9 +319,9 @@ All colors MUST be HSL.
     --animation-delay-300: 0.3s;
     --animation-delay-500: 0.5s;
 
-    --sidebar-background: 0 0% 98%;
+    --sidebar-background: 0 0% 100%;
 
-    --sidebar-foreground: 240 5.3% 26.1%;
+    --sidebar-foreground: 214 65% 11%;
 
     --sidebar-primary: 240 5.9% 10%;
 
@@ -333,7 +333,7 @@ All colors MUST be HSL.
 
     --sidebar-border: 220 13% 91%;
 
-    --sidebar-ring: 217.2 91.2% 59.8%;
+    --sidebar-ring: 209 90% 42%;
   }
 
   .dark {
@@ -347,7 +347,7 @@ All colors MUST be HSL.
     --popover: 220 13% 18%;
     --popover-foreground: 220 9% 90%;
 
-    --primary: 243 75% 59%; /* Brand indigo */
+    --primary: 209 90% 42%; /* NexEagle blue #0B6FCC */
     --primary-foreground: 0 0% 100%;
 
     --secondary: 220 13% 22%; /* Slightly lighter than background */
@@ -364,10 +364,10 @@ All colors MUST be HSL.
 
     --border: 220 13% 25%; /* Softer borders */
     --input: 220 13% 25%;
-    --ring: 243 75% 59%;
+    --ring: 209 90% 42%;
 
     /* Eye-friendly healthcare specific colors for dark mode */
-    --healthcare-primary: 243 75% 59%; /* Brand indigo */
+    --healthcare-primary: 209 90% 42%; /* NexEagle blue #0B6FCC */
     --healthcare-secondary: 142 76% 36%; /* Softer green */
     --healthcare-success: 142 76% 36%; /* Softer success */
     --healthcare-warning: 38 95% 45%; /* Softer warning */
@@ -375,8 +375,8 @@ All colors MUST be HSL.
     --healthcare-info: 200 98% 39%; /* Softer info */
     
     /* Eye-friendly gradients for dark mode */
-    --gradient-primary: linear-gradient(135deg, hsl(243 75% 59%), hsl(142 76% 36%));
-    --gradient-secondary: linear-gradient(135deg, hsl(142 76% 36%), hsl(243 75% 59%));
+    --gradient-primary: linear-gradient(hsl(209 90% 42%), hsl(209 90% 42%)); /* no gradients: solid NexEagle blue */
+    --gradient-secondary: linear-gradient(hsl(209 90% 42%), hsl(209 90% 42%));
     --gradient-subtle: linear-gradient(180deg, hsl(220 13% 18%), hsl(220 13% 22%));
     
     /* Eye-friendly slot states for dark mode */
@@ -396,12 +396,12 @@ All colors MUST be HSL.
 
     --sidebar-background: 240 5.9% 10%;
     --sidebar-foreground: 240 4.8% 95.9%;
-    --sidebar-primary: 243 75% 59%;
+    --sidebar-primary: 209 90% 42%;
     --sidebar-primary-foreground: 0 0% 100%;
     --sidebar-accent: 240 3.7% 15.9%;
     --sidebar-accent-foreground: 240 4.8% 95.9%;
     --sidebar-border: 240 3.7% 15.9%;
-    --sidebar-ring: 243 75% 59%;
+    --sidebar-ring: 209 90% 42%;
   }
 }
 

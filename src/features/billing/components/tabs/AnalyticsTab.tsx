@@ -20,7 +20,7 @@ import { KpiStat } from '../KpiStat';
 import { LoadingState, EmptyState, ErrorState } from '../StatePanel';
 import { inr } from '../../utils/money';
 
-const COLORS = ['#6366f1', '#10b981', '#f59e0b', '#ef4444', '#ec4899', '#8b5cf6', '#06b6d4', '#84cc16'];
+const COLORS = ['#2580d4', '#10b981', '#f59e0b', '#ef4444', '#ec4899', '#0b6fcc', '#06b6d4', '#84cc16'];
 
 const CATEGORY_LABEL = (c: string) => c.replace(/_/g, ' ').replace(/\b\w/g, m => m.toUpperCase());
 
@@ -239,8 +239,8 @@ const SummaryPanel: React.FC = () => {
                                 <AreaChart data={chartData}>
                                     <defs>
                                         <linearGradient id="revGrad" x1="0" y1="0" x2="0" y2="1">
-                                            <stop offset="5%" stopColor="#6366f1" stopOpacity={0.35} />
-                                            <stop offset="95%" stopColor="#6366f1" stopOpacity={0} />
+                                            <stop offset="5%" stopColor="#2580d4" stopOpacity={0.35} />
+                                            <stop offset="95%" stopColor="#2580d4" stopOpacity={0} />
                                         </linearGradient>
                                         <linearGradient id="expGrad" x1="0" y1="0" x2="0" y2="1">
                                             <stop offset="5%" stopColor="#ef4444" stopOpacity={0.3} />
@@ -252,7 +252,7 @@ const SummaryPanel: React.FC = () => {
                                     <YAxis tickFormatter={(v) => inr(v)} fontSize={11} />
                                     <Tooltip formatter={(v: number) => inr(v)} />
                                     <Legend />
-                                    <Area type="monotone" dataKey="Revenue" stroke="#6366f1" fill="url(#revGrad)" strokeWidth={2} />
+                                    <Area type="monotone" dataKey="Revenue" stroke="#2580d4" fill="url(#revGrad)" strokeWidth={2} />
                                     <Area type="monotone" dataKey="Expense" stroke="#ef4444" fill="url(#expGrad)" strokeWidth={2} />
                                 </AreaChart>
                             </ResponsiveContainer>
@@ -410,7 +410,7 @@ const AiPredictivePanel: React.FC = () => {
                             <YAxis tickFormatter={(v) => inr(v)} fontSize={11} />
                             <Tooltip formatter={(v: number | null) => v == null ? '—' : inr(v)} />
                             <Legend />
-                            <Line type="monotone" dataKey="Actual" stroke="#6366f1" strokeWidth={2} dot={false} connectNulls={false} />
+                            <Line type="monotone" dataKey="Actual" stroke="#2580d4" strokeWidth={2} dot={false} connectNulls={false} />
                             <Line type="monotone" dataKey="Projected" stroke="#f59e0b" strokeWidth={2} strokeDasharray="5 4" dot={false} connectNulls={false} />
                         </ComposedChart>
                     </ResponsiveContainer>

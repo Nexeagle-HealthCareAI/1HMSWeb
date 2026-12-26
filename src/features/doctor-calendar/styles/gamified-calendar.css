@@ -1,14 +1,14 @@
 /* High-energy gradients, glassmorphism, and animations for the Premium Gamified Calendar */
 
 :root {
-  --poly-primary: #6366f1;
-  --poly-secondary: #a855f7;
+  --poly-primary: #2580d4;
+  --poly-secondary: #0b6fcc;
   --poly-accent: #ec4899;
   --glass-bg: rgba(255, 255, 255, 0.7);
   --glass-border: rgba(255, 255, 255, 0.4);
   --glass-highlight: rgba(255, 255, 255, 0.8);
   --xp-bar-bg: #e2e8f0;
-  --xp-bar-fill: linear-gradient(90deg, #6366f1, #a855f7);
+  --xp-bar-fill: linear-gradient(90deg, #2580d4, #0b6fcc);
   --level-badge-glow: rgba(168, 85, 247, 0.5);
 }
 
@@ -35,11 +35,11 @@
 
 /* Premium Gradients */
 .bg-premium-gradient {
-  background: linear-gradient(135deg, #6366f1 0%, #a855f7 50%, #ec4899 100%);
+  background: linear-gradient(135deg, #2580d4 0%, #0b6fcc 50%, #ec4899 100%);
 }
 
 .text-gradient-premium {
-  background: linear-gradient(135deg, #6366f1 0%, #a855f7 100%);
+  background: linear-gradient(135deg, #2580d4 0%, #0b6fcc 100%);
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
@@ -145,8 +145,8 @@
 
 /* Legacy Gamified Modal Styles (Restored for PersonalizedScheduleModal) */
 .gamified-modal {
-  --schedule-primary: #6366f1;
-  --schedule-secondary: #a855f7;
+  --schedule-primary: #2580d4;
+  --schedule-secondary: #0b6fcc;
   --timeoff-primary: #10b981;
   --timeoff-secondary: #06b6d4;
   --accent-glow: rgba(99, 102, 241, 0.5);

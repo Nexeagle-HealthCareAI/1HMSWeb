@@ -284,7 +284,7 @@ export const ChargeMaster = () => {
             particleCount: 100,
             spread: 70,
             origin: { y: 0.8 },
-            colors: ['#3b82f6', '#10b981', '#8b5cf6'],
+            colors: ['#3b82f6', '#10b981', '#0b6fcc'],
             ticks: 200
         });
 

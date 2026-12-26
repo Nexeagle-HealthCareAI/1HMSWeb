@@ -152,7 +152,7 @@ const StayChart: React.FC<{ data: PatientRiskExplanation }> = ({ data }) => {
             <polyline points={pts.map(p => `${x(p.at).toFixed(1)},${y(p.total).toFixed(1)}`).join(' ')} fill="none" stroke="#B42318" strokeWidth="2.5" />
             {data.events.filter(e => new Date(e.at).getTime() >= t0).map((e, i) => (
                 <g key={i}>
-                    <circle cx={x(e.at)} cy={124} r="4" fill="#4338CA" />
+                    <circle cx={x(e.at)} cy={124} r="4" fill="#085AA8" />
                     <text x={x(e.at)} y={142} fontSize="10" fill="#334155" textAnchor="middle">{e.kind}</text>
                 </g>
             ))}
