@@ -1,14 +1,13 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { format, startOfDay, subDays } from 'date-fns';
-import { MoreVertical, Printer, RefreshCw, Search, X } from 'lucide-react';
+import { Printer, RefreshCw, Search, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Table, TableBody, TableCell, TableHeader, TableRow } from '@/components/ui/table';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import type { AdmissionReferralItem } from '@/features/ipd-redesign/services/admissionReferralApi';
@@ -17,6 +16,26 @@ import { USE_DOCBOARD_MOCK } from '../../config/docboardMock';
 import { LabReportReadyBadge } from '../LabReportReadyBadge';
 import type { PatientAppointment } from '../DocBoard';
 import { PatientLine } from '../todayQueue/QueueRow';
+import {
+  DOCBOARD_BODY_ROW_CLASS,
+  DOCBOARD_CELL_CLASS,
+  DOCBOARD_HEADER_ROW_CLASS,
+  DOCBOARD_MOBILE_ITEM_CLASS,
+  DOCBOARD_TABLE_CLASS,
+  DocBoardEmptyState,
+  DocBoardTableCard,
+  DOCBOARD_AVATAR_CLASS,
+  DOCBOARD_AVATAR_TEXT_CLASS,
+  DOCBOARD_BADGE_GROUP_CLASS,
+  DOCBOARD_CASE_WRAP_CLASS,
+  DOCBOARD_DATE_CLASS,
+  DOCBOARD_MOBILE_LIST_CLASS,
+  DOCBOARD_PATIENT_TEXT_CLASS,
+  DOCBOARD_PRINT_BTN_CLASS,
+  DOCBOARD_PRINT_ICON_CLASS,
+  DocBoardTableHead,
+  type DocBoardEmptyIcon,
+} from '../shared/DocBoardTable';
 import { usePastVisits } from './pastVisitsData';
 import {
   PAST_MAX_DAYS_BACK,
@@ -208,10 +227,13 @@ export const PastVisits: React.FC<PastVisitsProps> = ({
       return {
         text: t('docBoard.pastVisits.loadError', 'Could not load past visits'),
         button: { label: t('common.retry', 'Retry'), run: () => void refetch() },
+        icon: 'error' as DocBoardEmptyIcon,
       };
     }
-    if (isLoading) return { text: t('common.loading', 'Loading...'), button: null };
-    if (list.length === 0) return { text: emptyText, button: emptyButton };
+    if (isLoading) return { text: t('common.loading', 'Loading...'), button: null, icon: 'loading' as DocBoardEmptyIcon };
+    if (list.length === 0) {
+      return { text: emptyText, button: emptyButton, icon: (searching && searched.length === 0 ? 'search' : 'calendar') as DocBoardEmptyIcon };
+    }
     return null;
   })();
 
@@ -225,10 +247,12 @@ export const PastVisits: React.FC<PastVisitsProps> = ({
       className="flex min-w-0 items-center gap-3 text-left hover:opacity-80"
       aria-label={t('docBoard.pastVisits.openPatientAria', { name: nameOf(r.apt), defaultValue: 'Open {{name}}' })}
     >
-      <Avatar className="h-10 w-10">
-        <AvatarFallback className="bg-primary/10 text-sm font-bold text-primary">{initialsOf(r.apt)}</AvatarFallback>
+      <Avatar className={DOCBOARD_AVATAR_CLASS}>
+        <AvatarFallback className={DOCBOARD_AVATAR_TEXT_CLASS}>{initialsOf(r.apt)}</AvatarFallback>
       </Avatar>
-      <PatientLine apt={r.apt} />
+      <div className={DOCBOARD_PATIENT_TEXT_CLASS}>
+        <PatientLine apt={r.apt} />
+      </div>
     </button>
   );
 
@@ -236,11 +260,15 @@ export const PastVisits: React.FC<PastVisitsProps> = ({
   const caseCell = (r: PastVisitRow) => {
     const type = r.apt.appointmentType;
     const isNew = !type || /^new/i.test(type);
-    return <Badge variant="outline">{isNew ? t('docBoard.pastVisits.caseNew', 'New') : t('docBoard.pastVisits.caseFollowUp', 'Follow-up')}</Badge>;
+    return (
+      <span className={DOCBOARD_CASE_WRAP_CLASS}>
+        <Badge variant="outline">{isNew ? t('docBoard.pastVisits.caseNew', 'New') : t('docBoard.pastVisits.caseFollowUp', 'Follow-up')}</Badge>
+      </span>
+    );
   };
 
   const statusCell = (r: PastVisitRow) => (
-    <div className="flex flex-wrap items-center gap-1.5">
+    <div className={DOCBOARD_BADGE_GROUP_CLASS}>
       {r.outcome === 'Completed' && (
         <Badge className="border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-50">{t('docBoard.pastVisits.seen', 'Seen')}</Badge>
       )}
@@ -259,33 +287,17 @@ export const PastVisits: React.FC<PastVisitsProps> = ({
     </div>
   );
 
-  const actionsMenu = (r: PastVisitRow) => (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button
-          variant="outline"
-          size="icon"
-          aria-label={t('docBoard.queue.moreActions', { name: nameOf(r.apt), defaultValue: 'More actions for {{name}}' })}
-        >
-          <MoreVertical className="h-4 w-4" />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        <DropdownMenuItem onSelect={() => onOpenPatient(r.apt)}>{t('docBoard.pastVisits.openPatient', 'Open patient')}</DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-
   const printCell = (r: PastVisitRow) =>
     r.outcome === 'Completed' ? (
       <Button
         size="sm"
         variant="outline"
+        className={DOCBOARD_PRINT_BTN_CLASS}
         disabled={rxDisabled}
         onClick={() => openRx(r)}
         aria-label={t('docBoard.pastVisits.printFor', { name: nameOf(r.apt), defaultValue: 'Print prescription for {{name}}' })}
       >
-        <Printer className="mr-1.5 h-4 w-4" />
+        <Printer className={DOCBOARD_PRINT_ICON_CLASS} />
         {t('docBoard.pastVisits.print', 'Print')}
       </Button>
     ) : (
@@ -409,63 +421,50 @@ export const PastVisits: React.FC<PastVisitsProps> = ({
       )}
 
       {/* Desktop table */}
-      <Card className="hidden overflow-hidden md:block">
-        <Table>
+      <DocBoardTableCard className="hidden md:block">
+        <Table className={DOCBOARD_TABLE_CLASS}>
           <TableHeader>
             <TableRow>
-              <TableHead>{t('docBoard.pastVisits.colPatient', 'Patient')}</TableHead>
-              <TableHead>{t('docBoard.pastVisits.colLastVisit', 'Last visit')}</TableHead>
-              <TableHead>{t('docBoard.pastVisits.colCase', 'Case')}</TableHead>
-              <TableHead>{t('docBoard.pastVisits.colStatus', 'Status')}</TableHead>
-              <TableHead className="text-center">{t('docBoard.pastVisits.colActions', 'Actions')}</TableHead>
-              <TableHead className="text-right">{t('docBoard.pastVisits.colPrintRx', 'Print Rx')}</TableHead>
+              <DocBoardTableHead>{t('docBoard.pastVisits.colPatient', 'Patient')}</DocBoardTableHead>
+              <DocBoardTableHead>{t('docBoard.pastVisits.colLastVisit', 'Last visit')}</DocBoardTableHead>
+              <DocBoardTableHead>{t('docBoard.pastVisits.colCase', 'Case')}</DocBoardTableHead>
+              <DocBoardTableHead>{t('docBoard.pastVisits.colStatus', 'Status')}</DocBoardTableHead>
+              <DocBoardTableHead className="text-right">{t('docBoard.pastVisits.colPrintRx', 'Print Rx')}</DocBoardTableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {messageRow ? (
               <TableRow className="hover:bg-transparent">
-                <TableCell colSpan={6} className="py-10 text-center">
-                  <p className="text-sm font-medium text-muted-foreground">{messageRow.text}</p>
-                  {messageRow.button && (
-                    <Button variant="outline" size="sm" className="mt-3" onClick={messageRow.button.run}>
-                      {messageRow.button.label}
-                    </Button>
-                  )}
+                <TableCell colSpan={5} className="p-0">
+                  <DocBoardEmptyState title={messageRow.text} icon={messageRow.icon} action={messageRow.button} />
                 </TableCell>
               </TableRow>
             ) : (
               visible.map((r) => (
-                <TableRow key={r.key}>
-                  <TableCell>{patientCell(r)}</TableCell>
-                  <TableCell className="whitespace-nowrap">{dateLabel(r)}</TableCell>
-                  <TableCell>{caseCell(r)}</TableCell>
-                  <TableCell>{statusCell(r)}</TableCell>
-                  <TableCell className="text-center">{actionsMenu(r)}</TableCell>
-                  <TableCell className="text-right">{printCell(r)}</TableCell>
+                <TableRow key={r.key} className={DOCBOARD_BODY_ROW_CLASS}>
+                  <TableCell className={DOCBOARD_CELL_CLASS}>{patientCell(r)}</TableCell>
+                  <TableCell className={`${DOCBOARD_CELL_CLASS} whitespace-nowrap ${DOCBOARD_DATE_CLASS}`}>{dateLabel(r)}</TableCell>
+                  <TableCell className={DOCBOARD_CELL_CLASS}>{caseCell(r)}</TableCell>
+                  <TableCell className={DOCBOARD_CELL_CLASS}>{statusCell(r)}</TableCell>
+                  <TableCell className={`${DOCBOARD_CELL_CLASS} text-right`}>{printCell(r)}</TableCell>
                 </TableRow>
               ))
             )}
           </TableBody>
         </Table>
-      </Card>
+      </DocBoardTableCard>
 
       {/* Small screens: one card per visit */}
-      <div className="space-y-3 md:hidden">
+      <DocBoardTableCard className="md:hidden">
         {messageRow ? (
-          <Card className="p-6 text-center">
-            <p className="text-sm font-medium text-muted-foreground">{messageRow.text}</p>
-            {messageRow.button && (
-              <Button variant="outline" size="sm" className="mt-3" onClick={messageRow.button.run}>
-                {messageRow.button.label}
-              </Button>
-            )}
-          </Card>
+          <DocBoardEmptyState title={messageRow.text} icon={messageRow.icon} action={messageRow.button} />
         ) : (
-          visible.map((r) => (
-            <Card key={r.key} className="space-y-3 p-4">
+          <div className={DOCBOARD_MOBILE_LIST_CLASS}>
+          {visible.map((r) => (
+            <div key={r.key} className={DOCBOARD_MOBILE_ITEM_CLASS}>
               <div className="flex items-start justify-between gap-2">
                 {patientCell(r)}
-                <span className="shrink-0 text-sm font-semibold">{dateLabel(r)}</span>
+                <span className={`shrink-0 ${DOCBOARD_DATE_CLASS}`}>{dateLabel(r)}</span>
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 {statusCell(r)}
@@ -473,12 +472,12 @@ export const PastVisits: React.FC<PastVisitsProps> = ({
               </div>
               <div className="flex items-center justify-end gap-2">
                 {printCell(r)}
-                {actionsMenu(r)}
               </div>
-            </Card>
-          ))
+            </div>
+          ))}
+          </div>
         )}
-      </div>
+      </DocBoardTableCard>
 
       {!messageRow && (
         <div className="flex items-center justify-center gap-3 text-xs text-muted-foreground">
