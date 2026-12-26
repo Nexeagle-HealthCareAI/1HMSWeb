@@ -146,6 +146,7 @@ export const PatientsPage: React.FC = () => {
       return response;
     },
     enabled: !!hospitalId,
+    staleTime: 0, // appointment status: never served from cache
     refetchInterval: 30000, // Refresh every 30 seconds
   });
 
@@ -163,6 +164,7 @@ export const PatientsPage: React.FC = () => {
       });
     },
     enabled: !!hospitalId && !!upcomingStartDate && !!upcomingEndDate,
+    staleTime: 0,
     refetchInterval: 30000
   });
 

@@ -1,7 +1,7 @@
 import React, { useEffect } from 'react';
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { QueryClient } from "@tanstack/react-query";
+import { QueryClient, defaultShouldDehydrateQuery } from "@tanstack/react-query";
 import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
 import { BrowserRouter } from "react-router-dom";
 import { StoreProvider } from "@/store";
@@ -13,6 +13,7 @@ import { initOffline, offlinePersister, PERSIST_BUSTER, PERSIST_MAX_AGE } from "
 import { OfflineBanner } from "@/components/offline/OfflineBanner";
 import { useAppStore } from "@/store/appStore";
 import { fetchAndStoreUserPermissions } from "@/features/auth/services/authApi";
+import { bindAppointmentSync, isAppointmentListQuery } from "@/services/appointmentSync";
 import '@/i18n'; // Initialize i18n
 
 const queryClient = new QueryClient({
@@ -31,7 +32,10 @@ const App = () => {
   const { isLowBandwidthMode, setLowBandwidthMode } = useAppStore();
 
   // Boot the offline subsystem (connectivity heartbeat, sync engine, SW, persistent storage).
-  useEffect(() => { initOffline(queryClient); }, []);
+  useEffect(() => {
+    initOffline(queryClient);
+    bindAppointmentSync(queryClient);
+  }, []);
 
   // Re-fetch permissions on app bootstrap whenever they're empty despite being authenticated
   // -- covers a page refresh (isAuthenticated/userId/token rehydrate from localStorage, but
@@ -81,7 +85,13 @@ const App = () => {
   return (
     <PersistQueryClientProvider
       client={queryClient}
-      persistOptions={{ persister: offlinePersister, maxAge: PERSIST_MAX_AGE, buster: PERSIST_BUSTER }}
+      persistOptions={{
+        persister: offlinePersister,
+        maxAge: PERSIST_MAX_AGE,
+        buster: PERSIST_BUSTER,
+        // Appointment lists change by the minute: never saved, so a reload never shows an old board.
+        dehydrateOptions: { shouldDehydrateQuery: (q) => defaultShouldDehydrateQuery(q) && !isAppointmentListQuery(q) },
+      }}
     >
       <StoreProvider>
         <BrowserRouter>

@@ -357,19 +357,12 @@ export const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
 
               {/* Page Title and Welcome */}
               <div className="hidden lg:block border-l border-gray-200 dark:border-gray-700 pl-6">
-                {currentPage === 'dashboard' ? (
-                  // Doc Board (S8b): the page carries its own heading ("Today's queue"), so the bar shows only who is signed in.
-                  <p className="text-sm font-semibold text-gray-700 dark:text-gray-200">{getUserDisplayName()}</p>
-                ) : (
-                  <>
-                    <h2 className="text-lg font-semibold text-gray-900 dark:text-white capitalize tracking-tight">
-                      {navigation.find(n => n.id === currentPage)?.name}
-                    </h2>
-                    <p className="text-sm text-gray-600 dark:text-gray-300 mt-0.5 font-medium">
-                      {t('header.welcomeBack')}, {getUserDisplayName()}
-                    </p>
-                  </>
-                )}
+                <h2 className="text-lg font-semibold text-gray-900 dark:text-white capitalize tracking-tight">
+                  {navigation.find(n => n.id === currentPage)?.name}
+                </h2>
+                <p className="text-sm text-gray-600 dark:text-gray-300 mt-0.5 font-medium">
+                  {t('header.welcomeBack')}, {getUserDisplayName()}
+                </p>
               </div>
             </div>
 

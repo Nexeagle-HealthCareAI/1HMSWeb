@@ -139,6 +139,8 @@ const MyPractice = lazy(() => import('./myPractice/MyPractice').then(module => (
 import { MobileAppointmentCard } from './MobileAppointmentCard';
 import { PastVisits } from './pastVisits/PastVisits';
 import { TodayQueue } from './todayQueue/TodayQueue';
+import { UpcomingAppointments } from './upcoming/UpcomingAppointments';
+import { DocBoardHeader, type DocBoardView } from './DocBoardHeader';
 
 export interface PatientAppointment {
   appointmentId: string;
@@ -1262,40 +1264,12 @@ export const ClinicalDashboard: React.FC = () => {
                 }}
                 className="flex flex-col gap-3 items-start"
               >
-                <div className="flex w-full flex-wrap items-baseline gap-x-3 gap-y-2">
-                  <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
-                    {activeTab === 'current'
-                      ? t('docBoard.queue.title', "Today's queue")
-                      : activeTab === 'past'
-                        ? t('docBoard.queue.pastTitle', 'Past visits')
-                        : t('docBoard.queue.upcomingTitle', 'Upcoming')}
-                  </h1>
-                  {activeTab === 'current' && (
-                    <span className="text-sm font-medium text-gray-500 dark:text-gray-400">
-                      {new Date().toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}
-                    </span>
-                  )}
-                  <TabsList
-                    id="appointment-views-nav"
-                    aria-label={t('docBoard.queue.switchLabel', 'Doc Board view')}
-                    className="ml-auto h-auto rounded-xl border border-gray-200 bg-white p-1 dark:border-gray-700 dark:bg-gray-900"
-                  >
-                    {appointmentTabsConfig.map(({ value }) => (
-                      <TabsTrigger
-                        key={value}
-                        value={value}
-                        disabled={isDoctorExperienceLocked}
-                        className="rounded-lg px-3 py-1.5 text-sm font-semibold data-[state=active]:bg-brand-50 data-[state=active]:text-brand-700 dark:data-[state=active]:bg-brand-900/30 dark:data-[state=active]:text-brand-300"
-                      >
-                        {value === 'current'
-                          ? t('docBoard.queue.switchToday', 'Today')
-                          : value === 'past'
-                            ? t('docBoard.queue.switchPast', 'Past')
-                            : t('docBoard.queue.switchUpcoming', 'Upcoming')}
-                      </TabsTrigger>
-                    ))}
-                  </TabsList>
-                </div>
+                <DocBoardHeader
+                  active={activeTab}
+                  views={appointmentTabsConfig.map(({ value }) => value as DocBoardView)}
+                  disabled={isDoctorExperienceLocked}
+                  onOpenMyPractice={() => setActiveNavButton('analytics')}
+                />
 
                 <div className="flex-1 w-full min-w-0">
                   {/* Current: Today's queue (D4-D6, D22-D26) */}
@@ -1319,320 +1293,27 @@ export const ClinicalDashboard: React.FC = () => {
                     <PastVisits
                       hospitalId={hospitalId || ''}
                       doctorId={doctorId}
+                      referralsByPatient={referralsByPatient}
+                      labReportsByPatient={labReportsByPatient}
+                      rxDisabled={!hospitalId || !doctorId}
+                      onOpenPatient={handlePatientIdClick}
                       onPreviewRx={openPrescriptionPreview}
                       onOpenMyPractice={() => setActiveNavButton('analytics')}
                     />
                   </TabsContent>
 
-                  {/* Future - Mobile Responsive */}
                   <TabsContent value="future" className="space-y-4 pt-2">
-                    <div className="space-y-4">
-                      {/* KPI Section for Future Appointments */}
-                      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                        {/* Total Appointments */}
-                        <div className="relative overflow-hidden bg-gradient-to-br from-brand-100/80 via-white to-white dark:from-brand-950/60 dark:to-gray-900 p-4 rounded-2xl border border-brand-100/50 dark:border-brand-800/50 shadow-sm hover:shadow-md transition-all duration-300 group">
-                          <div className="flex items-center gap-3 mb-2">
-                            <div className="p-2 bg-brand-100/80 dark:bg-brand-900/50 rounded-lg text-brand-600 dark:text-brand-400">
-                              <Calendar className="h-5 w-5" />
-                            </div>
-                            <span className="text-xs font-bold uppercase tracking-wider text-brand-900/60 dark:text-brand-200/60 min-w-0 break-words">Total Upcoming</span>
-                          </div>
-                          <div className="text-3xl font-bold text-brand-900 dark:text-white">{futureAppointmentsSummary.total}</div>
-                        </div>
-                      </div>
-
-                      {/* Search & Filter Card */}
-                      <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200/60 dark:border-gray-700/50 p-3 md:p-4 shadow-sm">
-                        <div className="flex flex-wrap items-end gap-3">
-                          <div className="relative group flex-1 min-w-[220px]">
-                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 h-4 w-4" />
-                            <Input
-                              placeholder={t('docBoard.search.futurePlaceholder', { defaultValue: 'Search future appointments...' })}
-                              value={searchTerm}
-                              onChange={(e) => setSearchTerm(e.target.value)}
-                              className="pl-9 h-9 text-sm bg-gray-50/50 dark:bg-gray-800/50 border-gray-200 dark:border-gray-700 focus:bg-white dark:focus:bg-gray-800 transition-colors"
-                            />
-                            {searchTerm && (
-                              <button
-                                onClick={() => setSearchTerm('')}
-                                className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
-                              >
-                                <X className="h-4 w-4" />
-                              </button>
-                            )}
-                          </div>
-                          <div className="flex flex-col gap-1 min-w-[140px] text-[11px] text-gray-600 dark:text-gray-300 font-medium">
-                            <span>{t('docBoard.date.from')}</span>
-                            <Input
-                              type="date"
-                              value={startDate}
-                              onChange={(e) => handleStartDateChange(e.target.value)}
-                              className="h-9 text-sm bg-gray-50/50 dark:bg-gray-800/50 border-gray-200 dark:border-gray-700"
-                              min={futureDateLowerBound}
-                            />
-                          </div>
-                          <div className="flex flex-col gap-1 min-w-[140px] text-[11px] text-gray-600 dark:text-gray-300 font-medium">
-                            <span>{t('docBoard.date.to')}</span>
-                            <Input
-                              type="date"
-                              value={endDate}
-                              onChange={(e) => handleEndDateChange(e.target.value)}
-                              className="h-9 text-sm bg-gray-50/50 dark:bg-gray-800/50 border-gray-200 dark:border-gray-700"
-                              min={startDate || futureDateLowerBound}
-                            />
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Mobile Card View - Future */}
-                      <div className="md:hidden space-y-3">
-                        {currentAppointments.length > 0 ? (
-                          currentAppointments.map((appointment) => (
-                            <MobileAppointmentCard
-                              key={appointment.appointmentId}
-                              appointment={appointment}
-                              hospitalId={hospitalId || null}
-                              doctorId={doctorId || null}
-                              referral={referralsByPatient[appointment.patientId]}
-                              getStatusBadge={getStatusBadge}
-                              onPatientIdClick={handlePatientIdClick}
-                              onOpenLabAttachments={handleOpenLabAttachments}
-                              onAddBillClick={handleAddBillClick}
-                              onRescheduleClick={handleRescheduleClick}
-                              onCancelClick={handleCancelClick}
-                              onPrintClick={openPrescriptionPreview}
-                              onInkRx={handleInkRxClick}
-                            />
-                          ))
-                        ) : (
-                          <div className="rounded-xl border border-dashed border-gray-200 dark:border-gray-800 bg-white/80 dark:bg-gray-950/40 p-6 text-center text-gray-500 dark:text-gray-400">
-                            <div className="flex flex-col items-center gap-3">
-                              <Calendar className="h-6 w-6 opacity-40" />
-                              <span className="text-sm font-medium">{t('docBoard.empty.future')}</span>
-                            </div>
-                          </div>
-                        )}
-                      </div>
-
-                      {/* Desktop Table View */}
-                      <div className="hidden md:block bg-white dark:bg-gray-900 rounded-3xl border border-gray-200/60 dark:border-gray-800/60 shadow-xl shadow-gray-100/50 dark:shadow-black/20 overflow-hidden backdrop-blur-sm">
-                        {/* Header Toolbar */}
-                        <div className="px-5 py-4 border-b border-gray-100 dark:border-gray-800 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-gray-50/50 dark:bg-gray-900/50">
-                          <div className="flex items-center gap-2">
-                            <div className="bg-emerald-100 dark:bg-emerald-900/30 p-2 rounded-lg text-emerald-600 dark:text-emerald-400">
-                              <CalendarDays className="h-4 w-4" />
-                            </div>
-                            <h3 className="font-semibold text-gray-900 dark:text-gray-100">
-                              {t('docBoard.tabs.futureUpcoming', { defaultValue: 'Upcoming Appointments' })}
-                            </h3>
-                          </div>
-                          <p className="text-xs font-medium text-gray-500 dark:text-gray-400 bg-white dark:bg-gray-800 px-3 py-1.5 rounded-full border border-gray-200 dark:border-gray-700 shadow-sm">
-                            {totalPages > 1
-                              ? `${t('common.page')} ${currentPage} ${t('common.of')} ${totalPages}`
-                              : `${filteredAppointments.length} records`
-                            }
-                          </p>
-                        </div>
-
-                        <div className="overflow-x-auto w-full">
-                          <Table className="w-full text-sm">
-                            <TableHeader>
-                              <TableRow className="bg-gray-50/80 dark:bg-gray-900/80 hover:bg-gray-50/80 dark:hover:bg-gray-900/80 border-b border-gray-200 dark:border-gray-800">
-                                <TableHead className="w-[140px] font-semibold text-gray-700 dark:text-gray-300 text-xs uppercase tracking-wider py-4 pl-6">{t('docBoard.table.patientId')}</TableHead>
-                                <TableHead className="font-semibold text-gray-700 dark:text-gray-300 text-xs uppercase tracking-wider py-4">{t('docBoard.table.patientName')}</TableHead>
-                                <TableHead className="font-semibold text-gray-700 dark:text-gray-300 text-xs uppercase tracking-wider py-4">{t('docBoard.table.token')}</TableHead>
-                                <TableHead className="font-semibold text-gray-700 dark:text-gray-300 text-xs uppercase tracking-wider py-4">{t('docBoard.table.time')}</TableHead>
-                                <TableHead className="font-semibold text-gray-700 dark:text-gray-300 text-xs uppercase tracking-wider py-4">{t('docBoard.table.status')}</TableHead>
-                                <TableHead className="font-semibold text-gray-700 dark:text-gray-300 text-xs uppercase tracking-wider py-4">{t('docBoard.table.case')}</TableHead>
-                                <TableHead className="font-semibold text-gray-700 dark:text-gray-300 text-xs uppercase tracking-wider py-4">{t('docBoard.table.actions')}</TableHead>
-                                <TableHead className="font-semibold text-gray-700 dark:text-gray-300 text-xs uppercase tracking-wider py-4 text-center">{t('docBoard.table.printRx')}</TableHead>
-                              </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                              {currentAppointments.length > 0 ? (
-                                currentAppointments.map((appointment) => (
-                                  <TableRow
-                                    key={appointment.appointmentId}
-                                    className="group hover:bg-gray-50/50 dark:hover:bg-gray-800/50 transition-colors border-b border-gray-100 dark:border-gray-800 last:border-0"
-                                  >
-                                    <TableCell className="font-medium py-4 pl-6">
-                                      <button
-                                        onClick={() => handlePatientIdClick(appointment)}
-                                        className="text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300 inline-flex items-center gap-1.5 font-semibold transition-colors"
-                                      >
-                                        {appointment.patientId}
-                                        <ExternalLink className="h-3 w-3 opacity-50 group-hover:opacity-100 transition-opacity" />
-                                      </button>
-                                    </TableCell>
-                                    <TableCell className="py-4">
-                                      <div className="flex flex-col">
-                                        <span className="font-medium text-gray-900 dark:text-white">{appointment.patientFullName?.split('-')[0].trim()}</span>
-                                        {appointment.patientFullName?.includes('-') && (
-                                          <span className="text-[10px] text-gray-500 dark:text-gray-400 truncate block leading-tight">
-                                            {appointment.patientFullName.split('-').slice(1).join('-').trim()}
-                                          </span>
-                                        )}
-                                        {appointment.phone && (
-                                          <span className="text-xs text-gray-500 dark:text-gray-400">{appointment.phone}</span>
-                                        )}
-                                      </div>
-                                    </TableCell>
-                                    <TableCell className="py-4">
-                                      <Badge variant="outline" className="bg-gray-50 text-gray-600 border-gray-200">
-                                        {appointment.tokenDetails?.tokenNumber || 'N/A'}
-                                      </Badge>
-                                    </TableCell>
-                                    <TableCell className="py-4">
-                                      <div className="space-y-0.5">
-                                        <span className="font-medium text-gray-700 dark:text-white text-sm block">
-                                          {format(new Date(appointment.startAt), 'HH:mm')} - {format(new Date(appointment.endAt), 'HH:mm')}
-                                        </span>
-                                        <span className="text-xs text-gray-400 dark:text-gray-500 block">
-                                          {format(new Date(appointment.startAt), 'MMM dd')}
-                                        </span>
-                                      </div>
-                                    </TableCell>
-                                    <TableCell className="py-4">
-                                      <div className="flex flex-col gap-1 items-start">
-                                        {getStatusBadge(appointment.finalStatusCode)}
-                                        <AdmissionStatusBadge referral={referralsByPatient[appointment.patientId]} />
-                                        <LabReportReadyBadge reports={labReportsByPatient[appointment.patientId]} />
-                                      </div>
-                                    </TableCell>
-                                    <TableCell className="py-4">
-                                      <Badge variant="outline" className="text-xs bg-emerald-50 text-emerald-700 border-emerald-200 font-medium">
-                                        {appointment.appointmentType || t('docBoard.table.newCase')}
-                                      </Badge>
-                                    </TableCell>
-                                    <TableCell className="py-4">
-                                      <div className="flex flex-wrap gap-2">
-                                        <AdviseAdmissionSheet
-                                          hospitalId={hospitalId || ''}
-                                          doctorId={doctorId || ''}
-                                          patientId={appointment.patientId}
-                                          appointmentId={appointment.appointmentId}
-                                          trigger={
-                                            <Button
-                                              variant="ghost"
-                                              size="sm"
-                                              className="h-8 px-3 text-xs text-blue-600 hover:text-blue-700 hover:bg-blue-50 dark:hover:bg-blue-900/20 mr-1"
-                                            >
-                                              <BedDouble className="h-3.5 w-3.5 mr-1" />
-                                              Advise Admission
-                                            </Button>
-                                          }
-                                        />
-
-                                        {!['UNDER_CONSULT', 'LAB_REQUIRED', 'AWAITING_RECONSULT', 'COMPLETED', 'CANCELLED'].includes(
-                                          appointment.finalStatusCode
-                                        ) && (
-                                            <>
-                                              <Button
-                                                variant="ghost"
-                                                size="sm"
-                                                className="h-8 px-3 text-xs text-orange-600 hover:text-orange-700 hover:bg-orange-50 dark:hover:bg-orange-900/20 mr-1"
-                                                onClick={() => handleRescheduleClick(appointment)}
-                                              >
-                                                <Calendar className="h-3.5 w-3.5 mr-1" />
-                                                {t('common.reschedule', { defaultValue: 'Reschedule' })}
-                                              </Button>
-                                              <Button
-                                                variant="ghost"
-                                                size="sm"
-                                                className="h-8 px-3 text-xs text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-900/20"
-                                                onClick={() => handleCancelClick(appointment)}
-                                              >
-                                                <X className="h-3.5 w-3.5 mr-1" />
-                                                {t('common.cancel')}
-                                              </Button>
-                                            </>
-                                          )}
-                                      </div>
-                                    </TableCell>
-                                    <TableCell className="py-4 text-center">
-                                      <Button
-                                        variant="ghost"
-                                        size="sm"
-                                        className="h-8 px-3 text-xs text-gray-600 hover:text-brand-600 hover:bg-brand-50 dark:hover:bg-brand-900/20 mx-auto"
-                                        disabled={!hospitalId || !doctorId}
-                                        onClick={() => openPrescriptionPreview(appointment)}
-                                      >
-                                        <PrinterIcon className="h-3.5 w-3.5" />
-                                        <span className="sr-only">{t('common.print')}</span>
-                                      </Button>
-                                    </TableCell>
-                                  </TableRow>
-                                ))
-                              ) : (
-                                <TableRow>
-                                  <TableCell colSpan={8} className="text-center py-12">
-                                    <div className="flex flex-col items-center gap-3 text-gray-400">
-                                      <div className="bg-gray-50 dark:bg-gray-900 p-4 rounded-full">
-                                        <CalendarDays className="h-8 w-8 opacity-50" />
-                                      </div>
-                                      <span className="text-sm font-medium">{t('docBoard.empty.future')}</span>
-                                    </div>
-                                  </TableCell>
-                                </TableRow>
-                              )}
-                            </TableBody>
-                          </Table>
-                        </div>
-                      </div>
-
-                      {totalPages > 1 && (
-                        <>
-                          {/* Desktop Pagination */}
-                          <div className="hidden sm:flex justify-center mt-4">
-                            {/* Use same Pagination as above */}
-                            <Pagination>
-                              <PaginationContent>
-                                <PaginationItem>
-                                  <PaginationPrevious
-                                    onClick={() => handlePageChange(currentPage - 1)}
-                                    className={currentPage === 1 || totalPages === 0 ? 'pointer-events-none opacity-50' : 'cursor-pointer'}
-                                  />
-                                </PaginationItem>
-                                {renderPaginationItems()}
-                                <PaginationItem>
-                                  <PaginationNext
-                                    onClick={() => handlePageChange(currentPage + 1)}
-                                    className={currentPage === totalPages || totalPages === 0 ? 'pointer-events-none opacity-50' : 'cursor-pointer'}
-                                  />
-                                </PaginationItem>
-                              </PaginationContent>
-                            </Pagination>
-                          </div>
-
-                          {/* Mobile Pagination */}
-                          <div className="flex sm:hidden items-center justify-between w-full gap-2 mt-4 px-1">
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => handlePageChange(Math.max(1, currentPage - 1))}
-                              disabled={currentPage === 1}
-                              className="flex-1 h-9 gap-1 text-xs"
-                            >
-                              <ChevronLeft className="h-4 w-4" />
-                              {t('common.previous', 'Previous')}
-                            </Button>
-                            <div className="flex-none px-3 py-1.5 bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 rounded-lg text-xs font-bold text-gray-700 dark:text-zinc-200">
-                              {currentPage} / {totalPages}
-                            </div>
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => handlePageChange(Math.min(totalPages, currentPage + 1))}
-                              disabled={currentPage === totalPages}
-                              className="flex-1 h-9 gap-1 text-xs"
-                            >
-                              {t('common.next', 'Next')}
-                              <ChevronRight className="h-4 w-4" />
-                            </Button>
-                          </div>
-                        </>
-                      )}
-                    </div>
+                    <UpcomingAppointments
+                      hospitalId={hospitalId || ''}
+                      doctorId={doctorId}
+                      referralsByPatient={referralsByPatient}
+                      labReportsByPatient={labReportsByPatient}
+                      rxDisabled={!hospitalId || !doctorId}
+                      onOpenPatient={handlePatientIdClick}
+                      onReschedule={handleRescheduleClick}
+                      onCancel={handleCancelClick}
+                      onPreviewRx={openPrescriptionPreview}
+                    />
                   </TabsContent>
                 </div>
               </Tabs>
