@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { doctorApi, DoctorAppointmentDetail } from '../services/doctorApi';
 import { ApiResponse } from '@/services/axiosClient';
+import { liveListOptions } from '@/services/appointmentSync';
 
 interface UseDoctorAppointmentDetailsParams {
   status: string;
@@ -39,7 +40,7 @@ export const useDoctorAppointmentDetails = ({
       return doctorApi.getAppointmentDetails(request);
     },
     enabled: enabled && !!hospitalId && !!doctorId,
-    staleTime: 5 * 60 * 1000, // 5 minutes
-    refetchOnWindowFocus: false, // Disable refetch on window focus to prevent loops
+    // Never served from cache: changes made on the appointment board show here within seconds.
+    ...liveListOptions,
   });
 };

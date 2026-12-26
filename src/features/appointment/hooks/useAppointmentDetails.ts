@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { appointmentApi, AppointmentDetailsResponse } from '../services/appointmentApi';
+import { liveListOptions } from '@/services/appointmentSync';
 
 export const useAppointmentDetails = (
   status: string,
@@ -21,10 +22,7 @@ export const useAppointmentDetails = (
       hospitalId
     }),
     enabled: enabled && !!hospitalId,
-    staleTime: 5 * 60 * 1000, // 5 minutes
-    gcTime: 10 * 60 * 1000, // 10 minutes
-    refetchOnWindowFocus: true, // Refetch when window gains focus
-    refetchOnMount: true, // Always refetch when component mounts
-    refetchInterval: 30000, // Refetch every 30 seconds
+    // Never served from cache: changes made on the Doc Board show here within seconds.
+    ...liveListOptions,
   });
 };

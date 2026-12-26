@@ -4,6 +4,7 @@ import { useAppStore } from '@/store/appStore';
 import { API_REQUEST_BASE_URL, DEFAULT_HEADERS, API_ENDPOINTS } from '@/app/api';
 import { toast } from '@/hooks/use-toast';
 import { mockAxiosAdapter } from './mockAdapter';
+import { appointmentsChanged, touchesAppointments } from './appointmentSync';
 
 // API Configuration
 const API_TIMEOUT = 30000; // 30 seconds
@@ -79,6 +80,9 @@ const AUTH_EXEMPT_ENDPOINTS = new Set<string>([
 // Response interceptor
 axiosInstance.interceptors.response.use(
   (response: AxiosResponse) => {
+    // A saved change to an appointment, visit or prescription: reload the boards that show it.
+    if (touchesAppointments(response.config?.method, response.config?.url)) appointmentsChanged();
+
     // Debug logging for development
     if (import.meta.env.DEV) {
       console.log('API Response:', {
