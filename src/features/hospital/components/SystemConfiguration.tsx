@@ -11,7 +11,8 @@ import {
   Users,
   Building2,
   Siren,
-  Footprints
+  Footprints,
+  Link2
 } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -19,6 +20,7 @@ import { HospitalBrandingConfig } from './HospitalBrandingConfig';
 import { PublicDirectoryConfig } from './PublicDirectoryConfig';
 import { EmergencyTakeoverConfig } from './EmergencyTakeoverConfig';
 import { VisitGuideConfig } from './VisitGuideConfig';
+import { ConnectedAppsConfig } from './ConnectedAppsConfig';
 import { UserManagement } from '@/features/user-management/components/UserManagement';
 import { useSystemConfiguration } from '../hooks';
 import { cn } from '@/lib/utils';
@@ -65,6 +67,12 @@ export const SystemConfiguration: React.FC<SystemConfigurationProps> = ({ focusT
         label: t('systemConfiguration.navigation.emergency.label', { defaultValue: 'Emergency takeover' }),
         description: t('systemConfiguration.navigation.emergency.description', { defaultValue: 'Appear to nearby patients in an emergency and get alerts' }),
         icon: Siren,
+      },
+      {
+        id: 'connectedApps',
+        label: t('systemConfiguration.navigation.connectedApps.label', { defaultValue: 'Connected apps' }),
+        description: t('systemConfiguration.navigation.connectedApps.description', { defaultValue: 'Link NexMarket and choose what it may do' }),
+        icon: Link2,
       },
       {
         id: 'users',
@@ -222,6 +230,10 @@ export const SystemConfiguration: React.FC<SystemConfigurationProps> = ({ focusT
 
             <TabsContent value="emergency">
               <EmergencyTakeoverConfig />
+            </TabsContent>
+
+            <TabsContent value="connectedApps">
+              <ConnectedAppsConfig />
             </TabsContent>
 
             <TabsContent value="users">
