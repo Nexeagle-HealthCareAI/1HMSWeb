@@ -326,21 +326,39 @@ export const PatientProfilePage: React.FC = () => {
     );
   }
 
+  // Fills the layout's <main> (cancels its p-6), so only the middle scrolls and the end bar stays in view.
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-950 transition-all duration-300">
-      {/* Main Content with Side Navigation */}
-      <div className="flex">
-        {/* Scrollable Content Area */}
-        <div className={`flex-1 ml-0 overflow-y-auto bg-gray-50 dark:bg-gray-950`} style={{ height: '100vh' }}>
-          <div>
-            {/* Top bar (D16): Back to queue, and one 3-way switch for how the doctor writes. */}
+    <div className="-m-6 h-[calc(100%+3rem)] bg-gray-50 dark:bg-gray-950">
+      <div className="flex h-full">
+        <div className="flex-1 min-w-0 flex flex-col">
+          <div className="flex-1 min-h-0 overflow-y-auto">
+            {/* Top bar (D16): Back to queue, and the Type / Voice switch beside it (no Handwrite on the consult page). */}
             {patient && (
               <div className="bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 shadow-sm sticky top-0 z-20" data-testid="consult-topbar">
                 <div className="px-3 sm:px-6 py-3 flex items-center gap-3 text-gray-900 dark:text-gray-50">
-                  <Button variant="outline" size="sm" onClick={() => navigate(-1)} className="gap-1.5" data-testid="back-to-queue">
+                  <Button variant="outline" size="sm" onClick={() => navigate(-1)} className="h-10 gap-1.5 rounded-[10px] border-[#CBD5E1] dark:border-gray-700" data-testid="back-to-queue">
                     <ArrowLeft className="h-4 w-4" />
                     {t('consultPad.backToQueue', 'Back to queue')}
                   </Button>
+                  <div className="inline-flex h-12 items-center gap-0.5 rounded-xl bg-[#EEF2FF] p-1 dark:bg-gray-800" role="group" aria-label={t('consultPad.howWrite', 'How do you want to write')} data-testid="mode-switch">
+                    {([
+                      ['type', t('consultPad.modeType', 'Type')],
+                      ['voice', t('consultPad.modeVoice', 'Voice')],
+                    ] as const).map(([id, label]) => (
+                      <button
+                        key={id}
+                        type="button"
+                        aria-pressed={writeMode === id}
+                        data-testid={`mode-${id}`}
+                        onClick={() => chooseMode(id)}
+                        className={`h-10 rounded-[9px] px-4 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${writeMode === id
+                          ? 'bg-[#4F46E5] text-white hover:bg-[#4338CA]'
+                          : 'text-[#0F172A] dark:text-gray-300 hover:bg-accent hover:text-accent-foreground'}`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
                   <span
                     className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground"
                     data-testid="save-status"
@@ -350,26 +368,6 @@ export const PatientProfilePage: React.FC = () => {
                     {saveStatus === 'error' && (<><Cloud className="h-3.5 w-3.5 text-destructive" />{t('consultPad.saveFailed', 'Save failed, will retry')}</>)}
                     {(saveStatus === 'saved' || saveStatus === 'idle') && (<><CheckCircle className="h-3.5 w-3.5" />{t('consultPad.saved', 'Saved')}</>)}
                   </span>
-                  <div className="ml-auto inline-flex rounded-[10px] border border-border bg-muted/50 p-[3px]" role="group" aria-label={t('consultPad.howWrite', 'How do you want to write')} data-testid="mode-switch">
-                    {([
-                      ['type', t('consultPad.modeType', 'Type')],
-                      ['voice', t('consultPad.modeVoice', 'Voice')],
-                      ['hand', t('consultPad.modeHand', 'Handwrite')],
-                    ] as const).map(([id, label]) => (
-                      <button
-                        key={id}
-                        type="button"
-                        aria-pressed={writeMode === id}
-                        data-testid={`mode-${id}`}
-                        onClick={() => chooseMode(id)}
-                        className={`px-3.5 py-1.5 rounded-[7px] text-sm font-bold min-h-[34px] transition-colors ${writeMode === id
-                          ? 'bg-background text-primary shadow-sm'
-                          : 'text-muted-foreground hover:text-foreground'}`}
-                      >
-                        {label}
-                      </button>
-                    ))}
-                  </div>
                 </div>
               </div>
             )}
@@ -390,7 +388,7 @@ export const PatientProfilePage: React.FC = () => {
 
             {/* Prescriptions Tab */}
             {activeTab === 'prescriptions' && (
-              <div className="h-full">
+              <div>
                 <EPrescriptionPad
                   ref={ePrescriptionPadRef}
                   hideVitalsSection
@@ -399,21 +397,6 @@ export const PatientProfilePage: React.FC = () => {
                   onSaveStatusChange={setSaveStatus}
                   appointmentId={appointmentId || activeAppointmentId || undefined}
                 />
-              </div>
-            )}
-
-            {/* End-of-visit bar (D19): Preview, Complete back to queue, Complete and next patient */}
-            {activeTab === 'prescriptions' && patient && (
-              <div className="sticky bottom-0 z-20 border-t border-border bg-background px-3 sm:px-6 py-3 flex flex-wrap items-center justify-end gap-2" data-testid="end-bar">
-                <Button variant="outline" onClick={handlePreview}>
-                  {t('consultPad.preview', 'Preview')}
-                </Button>
-                <Button variant="outline" onClick={() => handleComplete(false)} disabled={isSubscriptionReadOnly || completing}>
-                  {t('consultPad.completeBack', 'Complete, back to queue')}
-                </Button>
-                <Button onClick={() => handleComplete(true)} disabled={isSubscriptionReadOnly || completing}>
-                  {t('consultPad.completeNext', 'Complete and next patient')}
-                </Button>
               </div>
             )}
 
@@ -447,6 +430,21 @@ export const PatientProfilePage: React.FC = () => {
               </div>
             )}
           </div>
+
+          {/* End-of-visit bar (D19): Preview, Complete back to queue, Complete and next patient */}
+          {activeTab === 'prescriptions' && patient && (
+            <div className="flex-none border-t border-border bg-background px-3 sm:px-6 py-3 flex flex-wrap items-center justify-end gap-2" data-testid="end-bar">
+              <Button variant="outline" className="h-11 rounded-[10px] border-[#CBD5E1] dark:border-gray-700" onClick={handlePreview}>
+                {t('consultPad.preview', 'Preview')}
+              </Button>
+              <Button variant="outline" className="h-11 rounded-[10px] border-[#CBD5E1] dark:border-gray-700" onClick={() => handleComplete(false)} disabled={isSubscriptionReadOnly || completing}>
+                {t('consultPad.completeBack', 'Complete, back to queue')}
+              </Button>
+              <Button className="h-11 rounded-[10px] bg-[#4F46E5] text-white hover:bg-[#4338CA] hover:shadow-md" onClick={() => handleComplete(true)} disabled={isSubscriptionReadOnly || completing}>
+                {t('consultPad.completeNext', 'Complete and next patient')}
+              </Button>
+            </div>
+          )}
         </div>
 
         <InkRxPad
