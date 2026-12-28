@@ -32,7 +32,7 @@ export function MpToggle<T extends string | number>({ label, options, value, onC
             className={cn(
               'h-10 whitespace-nowrap rounded-xl px-3 text-sm font-semibold transition-colors',
               FOCUS,
-              on ? 'bg-brand-600 text-white' : 'text-slate-600 hover:ring-1 hover:ring-inset hover:ring-brand-300',
+              on ? 'bg-brand-600 text-white' : 'text-slate-600 hover:bg-accent hover:text-accent-foreground',
             )}
           >
             {o.label}
@@ -87,6 +87,7 @@ export const MpDropdown: React.FC<{
   const faceClass = cn(
     'flex h-10 w-full items-center justify-between gap-2 rounded-xl border px-3 text-left text-sm',
     FOCUS,
+    'transition-colors hover:border-accent hover:bg-accent hover:text-accent-foreground',
     chosen ? 'border-brand-600 bg-brand-50 font-semibold text-slate-900' : 'border-slate-300 bg-white font-normal text-gray-500',
   );
 
@@ -142,7 +143,7 @@ export const MpDropdown: React.FC<{
               className={cn(
                 'flex min-h-9 cursor-pointer items-center rounded-lg px-3 text-sm text-slate-900',
                 value === it.i ? 'bg-brand-50 font-semibold' : 'font-normal',
-                ix === hi && 'bg-brand-50',
+                ix === hi && 'bg-accent text-accent-foreground',
               )}
             >
               {it.n}
