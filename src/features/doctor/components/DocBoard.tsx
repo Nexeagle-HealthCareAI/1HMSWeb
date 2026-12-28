@@ -1323,6 +1323,19 @@ export const ClinicalDashboard: React.FC = () => {
 
         {/* Doctor Calendar - embedded in DocBoard */}
         {activeNavButton === 'calendar' && (
+          <div className="w-full mx-auto px-3 sm:px-4 lg:px-6 py-2 sm:py-4">
+            <Suspense fallback={<div className="p-6 text-center">{t('docBoard.loading.calendar')}</div>}>
+              {/* AdminDoctor is a doctor first -- inside their own personalized Doctor Board,
+                  jump straight to their own calendar instead of the generic multi-doctor roster
+                  that role would otherwise see (that roster is still correct for a pure
+                  Admin/Receptionist, who have no calendar of their own to default to). */}
+              <DoctorCalendar initialDoctorId={userRole === 'AdminDoctor' && doctorId ? doctorId : undefined} />
+            </Suspense>
+          </div>
+        )}
+
+        {/* Analytics Page */}
+        {activeNavButton === 'analytics' && (
           <div className="w-full mx-auto px-3 sm:px-4 lg:px-6 py-2 sm:py-4 space-y-4">
             {/* The Doc Board band stays on My practice. No tab is selected; picking one goes back to the queue. */}
             <Tabs
@@ -1340,19 +1353,6 @@ export const ClinicalDashboard: React.FC = () => {
                 onOpenMyPractice={() => setActiveNavButton('analytics')}
               />
             </Tabs>
-            <Suspense fallback={<div className="p-6 text-center">{t('docBoard.loading.calendar')}</div>}>
-              {/* AdminDoctor is a doctor first -- inside their own personalized Doctor Board,
-                  jump straight to their own calendar instead of the generic multi-doctor roster
-                  that role would otherwise see (that roster is still correct for a pure
-                  Admin/Receptionist, who have no calendar of their own to default to). */}
-              <DoctorCalendar initialDoctorId={userRole === 'AdminDoctor' && doctorId ? doctorId : undefined} />
-            </Suspense>
-          </div>
-        )}
-
-        {/* Analytics Page */}
-        {activeNavButton === 'analytics' && (
-          <div className="w-full mx-auto px-3 sm:px-4 lg:px-6 py-2 sm:py-4">
             <Suspense fallback={<div className="p-6 text-center">{t('common.loading')}</div>}>
               <MyPractice
                 hospitalId={hospitalId || ''}
