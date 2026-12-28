@@ -52,6 +52,7 @@ import { useTranslation } from 'react-i18next';
 import { ConsultToolsRow } from './consult/ConsultToolsRow';
 import { PadCustomizeDialog } from './consult/PadCustomizeDialog';
 import { usePadLayout } from './consult/usePadLayout';
+import { normalizeVitals } from './consult/consultCard';
 import { hasContentByKey, keptKeys, keptPrintKeys } from './consult/padLayoutModel';
 import { InvestigationsDialog } from './consult/InvestigationsDialog';
 import { LabReportsDialog } from './consult/LabReportsDialog';
@@ -268,36 +269,6 @@ interface EPrescriptionPadProps {
 }
 
 // Normalize vitals response shape to the fields this component expects.
-const normalizeVitals = (raw: any): PatientVitalsResponse => {
-  // Accept top-level, nested, and differently-cased payloads
-  const base = raw?.vitalsJson
-    || raw?.vitals
-    || raw?.Vitals
-    || raw?.data?.vitalsJson
-    || raw?.data?.vitals
-    || raw?.data?.Vitals
-    || raw?.data
-    || raw
-    || {};
-
-  // Map common alternative keys (case-insensitive-ish)
-  const bpObj = base.bp || base.Bp || base.bloodPressure || base.bpReading;
-  const sys = base.bpSys ?? base.bpSystolic ?? base.sys ?? base.Sys ?? base.systolic ?? bpObj?.sys ?? bpObj?.Sys;
-  const dia = base.bpDia ?? base.bpDiastolic ?? base.dia ?? base.Dia ?? base.diastolic ?? bpObj?.dia ?? bpObj?.Dia;
-  const bp = sys !== undefined || dia !== undefined ? { sys, dia } : bpObj;
-
-  return {
-    bp,
-    pulse: base.pulse ?? base.Pulse ?? base.heartRate ?? base.hr ?? base.pulseRate ?? undefined,
-    tempC: base.tempC ?? base.TempC ?? base.temperatureC ?? base.temperature ?? base.temp ?? undefined,
-    spo2: base.spo2 ?? base.Spo2 ?? base.oxygenSaturation ?? base.o2Sat ?? undefined,
-    heightCm: base.heightCm ?? base.HeightCm ?? base.height ?? base.heightInCm ?? undefined,
-    weightKg: base.weightKg ?? base.WeightKg ?? base.weight ?? base.weightInKg ?? undefined,
-    bmi: base.bmi ?? base.Bmi ?? undefined,
-    respiratoryRate: base.respiratoryRate ?? base.RespiratoryRate ?? base.rr ?? undefined,
-  };
-};
-
 const calculateBmi = (weightKg: number, heightCm: number): number => {
   if (!weightKg || !heightCm) return 0;
   const heightM = heightCm / 100;

@@ -23,6 +23,38 @@ export function calcBmi(weightKg: number, heightCm: number): number {
   return Number.isFinite(bmi) ? Number(bmi.toFixed(1)) : 0;
 }
 
+/** The API may send capital keys (Bp, Pulse, TempC). The pad and the patient card both read vitals through this. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export const normalizeVitals = (raw: any): PatientVitalsResponse => {
+  // Accept top-level, nested, and differently-cased payloads
+  const base = raw?.vitalsJson
+    || raw?.vitals
+    || raw?.Vitals
+    || raw?.data?.vitalsJson
+    || raw?.data?.vitals
+    || raw?.data?.Vitals
+    || raw?.data
+    || raw
+    || {};
+
+  // Map common alternative keys (case-insensitive-ish)
+  const bpObj = base.bp || base.Bp || base.bloodPressure || base.bpReading;
+  const sys = base.bpSys ?? base.bpSystolic ?? base.sys ?? base.Sys ?? base.systolic ?? bpObj?.sys ?? bpObj?.Sys;
+  const dia = base.bpDia ?? base.bpDiastolic ?? base.dia ?? base.Dia ?? base.diastolic ?? bpObj?.dia ?? bpObj?.Dia;
+  const bp = sys !== undefined || dia !== undefined ? { sys, dia } : bpObj;
+
+  return {
+    bp,
+    pulse: base.pulse ?? base.Pulse ?? base.heartRate ?? base.hr ?? base.pulseRate ?? undefined,
+    tempC: base.tempC ?? base.TempC ?? base.temperatureC ?? base.temperature ?? base.temp ?? undefined,
+    spo2: base.spo2 ?? base.Spo2 ?? base.oxygenSaturation ?? base.o2Sat ?? undefined,
+    heightCm: base.heightCm ?? base.HeightCm ?? base.height ?? base.heightInCm ?? undefined,
+    weightKg: base.weightKg ?? base.WeightKg ?? base.weight ?? base.weightInKg ?? undefined,
+    bmi: base.bmi ?? base.Bmi ?? undefined,
+    respiratoryRate: base.respiratoryRate ?? base.RespiratoryRate ?? base.rr ?? undefined,
+  };
+};
+
 /** True when the API response holds at least one recorded value. */
 export function hasAnyVitals(v?: PatientVitalsResponse | null): boolean {
   if (!v) return false;

@@ -4,6 +4,7 @@ import {
   calcBmi,
   hasAnyVitals,
   initials,
+  normalizeVitals,
   sexLabel,
   tempUnit,
   toForm,
@@ -60,5 +61,17 @@ describe('consultCard helpers', () => {
     expect(initials('Meera Joshi')).toBe('MJ');
     expect(sexLabel('F')).toBe('Female');
     expect(sexLabel('male')).toBe('Male');
+  });
+});
+
+describe('normalizeVitals', () => {
+  it('reads the capital keys the API stores', () => {
+    const v = normalizeVitals({ Bp: { Sys: 120, Dia: 80 }, Pulse: 96, TempC: 100.4, Spo2: 98, HeightCm: 160, WeightKg: 58 });
+    expect(hasAnyVitals(v)).toBe(true);
+    expect(vitalCells(v).map((c) => c.value)).toEqual(['120/80', '96', '100.4', '98', '58', '22.7']);
+  });
+
+  it('treats an empty response as nothing recorded', () => {
+    expect(hasAnyVitals(normalizeVitals(null))).toBe(false);
   });
 });
