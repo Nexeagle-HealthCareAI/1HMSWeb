@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { format } from 'date-fns';
 import {
-  buildBuckets, countFor, granularityFor, NO_SELECTION, pctChange, periodRange, previousRange, ptsChange, rangeDays,
+  bookings, buildBuckets, changeFor, countFor, granularityFor, NO_SELECTION, pctChange, periodRange, previousRange, ptsChange, rangeDays,
   totalsFor, trendSeries,
 } from './myPracticeModel';
 import { mockDay, mockProvider } from './myPracticeMock';
@@ -74,5 +74,27 @@ describe('sample data', () => {
     expect(d.treated).toBe(seen);
     expect(d.noShow).toBe(rows.filter((r) => r.outcome === 'No show').length);
     expect(d.cancelled).toBe(rows.filter((r) => r.outcome === 'Cancelled').length);
+  });
+});
+
+describe('change figures (spec 3.3)', () => {
+  it('counts show percent with the right sign and colour', () => {
+    expect(changeFor(112.5, 100, { upIsGood: true })).toEqual({ text: '+12.5%', tone: 'good' });
+    expect(changeFor(92.2, 100, { upIsGood: true })).toEqual({ text: '\u22127.8%', tone: 'bad' });
+  });
+  it('colour means good or bad: a falling rate is good, a falling count is bad', () => {
+    expect(changeFor(6.5, 10, { points: true, upIsGood: false })).toEqual({ text: '\u22123.5 pt', tone: 'good' });
+    expect(changeFor(0.5, 0, { points: true, upIsGood: false })).toEqual({ text: '+0.5 pt', tone: 'bad' });
+  });
+  it('no change is grey', () => {
+    expect(changeFor(10, 10, { upIsGood: true })).toEqual({ text: '0%', tone: 'flat' });
+    expect(changeFor(4, 4, { points: true, upIsGood: false })).toEqual({ text: '0 pt', tone: 'flat' });
+  });
+  it('previous count 0 gives no figure', () => {
+    expect(changeFor(5, 0, { upIsGood: true })).toBeNull();
+  });
+  it('bookings are treated + no show + cancelled and can be 0', () => {
+    expect(bookings({ treated: 5, newCount: 2, returning: 3, noShow: 1, cancelled: 2, booked: 8 })).toBe(8);
+    expect(bookings({ treated: 0, newCount: 0, returning: 0, noShow: 0, cancelled: 0, booked: 1 })).toBe(0);
   });
 });
