@@ -12,6 +12,7 @@ import {
   allergyList,
   hasAnyVitals,
   initials,
+  normalizeVitals,
   sexLabel,
   toForm,
   toSavePayloadVitals,
@@ -73,7 +74,7 @@ export const ConsultPatientCard: React.FC<ConsultPatientCardProps> = ({
     setLoading(true);
     try {
       const res = await vitalsApi.fetchVitals(patientId, appointmentId);
-      const next = unwrapVitals(res);
+      const next = normalizeVitals(unwrapVitals(res));
       setVitals(next);
       // Reception may have recorded vitals already: hand them to the pad once, so the saved Rx matches the card.
       if (!syncedPadRef.current && hasAnyVitals(next)) {
