@@ -3196,6 +3196,9 @@
     "signingIn": "Signing you in..."
   },
   "consultPad": {
+    "sheetAdd": "Add",
+    "sheetDone": "Done",
+    "customizePad": "Customize pad",
     "customizeTitle": "Customize pad",
     "customizeSaved": "Saved automatically",
     "customizeIntro": "Choose what each section does. Your choice applies to future prescriptions. Prescriptions already completed print as they were written.",

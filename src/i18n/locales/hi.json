@@ -3243,6 +3243,9 @@
     }
   },
   "consultPad": {
+    "sheetAdd": "जोड़ें",
+    "sheetDone": "हो गया",
+    "customizePad": "पैड कस्टमाइज़ करें",
     "customizeTitle": "Customize pad",
     "customizeSaved": "Saved automatically",
     "customizeIntro": "Choose what each section does. Your choice applies to future prescriptions. Prescriptions already completed print as they were written.",
