@@ -357,7 +357,7 @@ export const PastVisits: React.FC<PastVisitsProps> = ({
                 onClick={() => pickMode(o.value)}
                 className={cn(
                   'rounded-full px-4 py-1.5 text-sm font-semibold transition-colors',
-                  on ? 'bg-primary text-primary-foreground shadow-sm' : 'text-foreground hover:bg-background/60',
+                  on ? 'bg-primary text-primary-foreground shadow-sm' : 'text-foreground hover:bg-accent hover:text-accent-foreground',
                 )}
               >
                 {o.label}
