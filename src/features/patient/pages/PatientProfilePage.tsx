@@ -383,6 +383,12 @@ export const PatientProfilePage: React.FC = () => {
                 phone={patient.phone}
                 allergies={patient.allergies}
                 onVitalsSaved={syncPadVitals}
+                actions={activeTab === 'prescriptions' && (
+                  <Button variant="outline" size="sm" className="h-9 gap-2 rounded-[10px]" onClick={() => ePrescriptionPadRef.current?.openCustomize()} data-testid="customize-pad-button">
+                    <Settings className="h-4 w-4" />
+                    {t('consultPad.customizePad', 'Customize pad')}
+                  </Button>
+                )}
               />
             )}
 

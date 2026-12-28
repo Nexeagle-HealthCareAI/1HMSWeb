@@ -31,6 +31,8 @@ interface ConsultPatientCardProps {
   allergies?: string[] | string;
   /** Called when the card has vitals the pad should hold too: once after the first load, and after every save. */
   onVitalsSaved?: () => void | Promise<void>;
+  /** Buttons at the end of the row (Customize pad). */
+  actions?: React.ReactNode;
 }
 
 // Vitals response from the API comes in a few shapes; same unwrapping the pad uses.
@@ -55,9 +57,9 @@ export const ConsultPatientCard: React.FC<ConsultPatientCardProps> = ({
   name,
   ageYears,
   sex,
-  phone,
   allergies,
   onVitalsSaved,
+  actions,
 }) => {
   const { t } = useTranslation();
   const { toast } = useToast();
@@ -135,7 +137,6 @@ export const ConsultPatientCard: React.FC<ConsultPatientCardProps> = ({
   const details = [
     [ageYears !== undefined && ageYears !== null ? `${ageYears} y` : '', sexLabel(sex)].filter(Boolean).join(', '),
     patientId,
-    phone || '',
   ]
     .filter(Boolean)
     .join(' · ');
@@ -143,9 +144,9 @@ export const ConsultPatientCard: React.FC<ConsultPatientCardProps> = ({
   return (
     <section
       aria-label="Patient"
-      className="mx-3 sm:mx-6 mt-3 rounded-lg border border-border bg-card text-card-foreground shadow-sm px-4 py-3 flex flex-col gap-3"
+      className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border bg-card px-3 py-2 text-card-foreground sm:px-6"
     >
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex items-center gap-3">
         <Avatar className="h-11 w-11">
           <AvatarFallback className="bg-primary/10 text-primary font-bold">{initials(name)}</AvatarFallback>
         </Avatar>
@@ -153,23 +154,12 @@ export const ConsultPatientCard: React.FC<ConsultPatientCardProps> = ({
           <div className="text-base font-bold truncate">{name}</div>
           <div className="text-sm text-muted-foreground">{details}</div>
         </div>
-        <span className="flex-1" />
-        {allergyItems.length > 0 ? (
-          <Badge variant="destructive" className="gap-1.5 whitespace-normal">
-            <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-            {t('consultCard.allergy', { list: allergyItems.join(', ') })}
-          </Badge>
-        ) : (
-          <Badge variant="outline" className="text-muted-foreground">
-            {t('consultCard.noAllergy')}
-          </Badge>
-        )}
       </div>
 
-      <div className="flex flex-wrap items-center gap-2" aria-label={t('consultCard.vitalsLabel')}>
+      <div className="flex flex-wrap items-center gap-1" aria-label={t('consultCard.vitalsLabel')}>
         {recorded ? (
           cells.map((c) => (
-            <span key={c.key} className="rounded-md border border-border bg-muted/40 px-2.5 py-1 text-sm">
+            <span key={c.key} className="whitespace-nowrap px-1 text-sm">
               <small className="mr-1.5 font-semibold text-muted-foreground">{t(`consultCard.${c.key}`)}</small>
               {c.value}
               {c.unit ? (c.unit === '%' ? c.unit : ` ${c.unit}`) : ''}
@@ -190,6 +180,19 @@ export const ConsultPatientCard: React.FC<ConsultPatientCardProps> = ({
           {recorded ? t('consultCard.editVitals') : t('consultCard.addVitals')}
         </Button>
       </div>
+
+      <span className="flex-1" />
+        {allergyItems.length > 0 ? (
+          <Badge variant="destructive" className="gap-1.5 whitespace-normal">
+            <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+            {t('consultCard.allergy', { list: allergyItems.join(', ') })}
+          </Badge>
+        ) : (
+          <Badge variant="outline" className="text-muted-foreground">
+            {t('consultCard.noAllergy')}
+          </Badge>
+        )}
+      {actions}
 
       <VitalsEditDialog
         open={dialogOpen}

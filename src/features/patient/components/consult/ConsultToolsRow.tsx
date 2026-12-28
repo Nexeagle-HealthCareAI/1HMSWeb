@@ -18,7 +18,7 @@ interface ConsultToolsRowProps {
   /** Existing Lab Tests sheet (trigger renders its own button). */
   labReports: React.ReactNode;
   /** Existing Advise admission sheet (trigger renders its own button). */
-  adviseAdmission: React.ReactNode;
+  adviseAdmission?: React.ReactNode;
   /** What is on the pad now, for "Save this pad as my template". */
   getPadFields?: () => VoiceRxFields;
   /** Opens My saved items (Edit quick picks). */
