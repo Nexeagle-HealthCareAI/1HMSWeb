@@ -121,6 +121,23 @@ export const TodayQueue: React.FC<TodayQueueProps> = ({
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t('docBoard.queue.filters', 'Filter the queue')}>
+          {FILTERS.map(({ key, labelKey, fallback }) => {
+            const on = filter === key;
+            return (
+              <Button
+                key={key}
+                size="sm"
+                variant={on ? 'default' : 'outline'}
+                className="rounded-full"
+                aria-pressed={on}
+                onClick={() => setFilter(key)}
+              >
+                {t(labelKey, fallback)} {model.counts[key]}
+              </Button>
+            );
+          })}
+        </div>
         <div className="relative min-w-[14rem] flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
@@ -141,34 +158,13 @@ export const TodayQueue: React.FC<TodayQueueProps> = ({
             </button>
           )}
         </div>
-        <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t('docBoard.queue.filters', 'Filter the queue')}>
-          {FILTERS.map(({ key, labelKey, fallback }) => {
-            const on = filter === key;
-            return (
-              <Button
-                key={key}
-                size="sm"
-                variant={on ? 'default' : 'outline'}
-                className="rounded-full"
-                aria-pressed={on}
-                onClick={() => setFilter(key)}
-              >
-                {t(labelKey, fallback)} {model.counts[key]}
-              </Button>
-            );
-          })}
-        </div>
-      </div>
-
-      <div className="flex flex-wrap items-center justify-end gap-2 text-xs text-muted-foreground">
-        <span>
-          {t('docBoard.sync.lastSynced')}{' '}
-          <span className="font-semibold text-foreground">
-            {lastUpdateTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-          </span>
-        </span>
-        <Button variant="outline" size="sm" onClick={onRefresh}>
-          <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
+        <Button
+          variant="outline"
+          onClick={onRefresh}
+          className="font-semibold"
+          title={`${t('docBoard.sync.lastSynced')} ${lastUpdateTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`}
+        >
+          <RefreshCw className="mr-1.5 h-4 w-4" />
           {t('docBoard.queue.refresh', 'Refresh')}
         </Button>
       </div>
