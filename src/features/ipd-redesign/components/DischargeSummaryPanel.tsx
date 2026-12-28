@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -138,6 +139,14 @@ export const DischargeSummaryPanel: React.FC<Props> = ({ admission, isActive, on
     const [proposalOrigin, setProposalOrigin] = useState<Partial<Record<AiSectionKey, string>>>({});
     const [drafting, setDrafting] = useState(false);
     const [sourceSummary, setSourceSummary] = useState<string | null>(null);
+    // What the last "Draft with AI" did, kept on screen: a toast alone was easy to miss, and a
+    // draft that found nothing in the records looked as if the button had done nothing.
+    const navigate = useNavigate();
+    const openStayBill = () => {
+        if (!admission.encounterId) return;
+        navigate(`/billing/${admission.encounterId}?patientId=${encodeURIComponent(admission.patientId || '')}&from=ipd`);
+    };
+    const [draftResult, setDraftResult] = useState<{ tone: 'ok' | 'empty' | 'error'; text: string } | null>(null);
     const [rewriting, setRewriting] = useState<string | null>(null);
     const [dictateOpen, setDictateOpen] = useState(false);
     const [medSuggestions, setMedSuggestions] = useState<MedicationSuggestion[]>([]);
@@ -257,15 +266,21 @@ export const DischargeSummaryPanel: React.FC<Props> = ({ admission, isActive, on
     const draftWithAi = async () => {
         if (emptySections.length === 0) return;
         setDrafting(true);
+        setDraftResult(null);
         try {
             const r = await dischargeSummaryApi.aiDraft(admission.admissionId, emptySections);
             setSourceSummary(r.sourceSummary ?? null);
             const n = addProposals(r.sections, 'from this stay\'s records');
+            setDraftResult(n > 0
+                ? { tone: 'ok', text: `AI suggested ${n} section${n === 1 ? '' : 's'}. Each one is shown under its section: check it and tap Accept.` }
+                : { tone: 'empty', text: `${r.message || 'Nothing in this stay\'s records fits the empty sections.'} Type them in, dictate, or add round notes and orders first.` });
             toast(n > 0
                 ? { title: `AI suggested ${n} section${n === 1 ? '' : 's'}`, description: 'Check each one and tap Accept — nothing is in the summary yet.' }
                 : { title: 'Nothing to suggest', description: r.message || 'There are no records yet for the empty sections.' });
         } catch (err) {
-            toast({ title: 'Could not draft with AI', description: err instanceof Error ? err.message : 'Please try again.', variant: 'destructive' });
+            const text = err instanceof Error ? err.message : 'Please try again.';
+            setDraftResult({ tone: 'error', text: `Could not draft with AI: ${text}` });
+            toast({ title: 'Could not draft with AI', description: text, variant: 'destructive' });
         } finally {
             setDrafting(false);
         }
@@ -933,6 +948,9 @@ export const DischargeSummaryPanel: React.FC<Props> = ({ admission, isActive, on
             case 'dischargeMedications':
                 return (
                     <div>
+                        {isSigned ? (
+                            <SignedMedicationList label={label} meds={form.medications ?? []} />
+                        ) : (
                         <DischargeMedicationsEditor
                             value={form.medications ?? []}
                             onChange={meds => setForm(f => ({ ...f, medications: meds, sectionSourcesJson: serializeSources(markEdited(parseSources(f.sectionSourcesJson), 'dischargeMedications')) }))}
@@ -940,6 +958,7 @@ export const DischargeSummaryPanel: React.FC<Props> = ({ admission, isActive, on
                             doctorId={medicationSearchDoctorId}
                             disabled={isSigned}
                         />
+                        )}
                         <p className="mt-1.5 text-[11px] text-slate-500">Filled from the active medicine orders — AI never adds or changes a medicine on its own.</p>
                         {!isSigned && (
                             <MedicationSuggestionList items={medSuggestions} onApply={applyMedSuggestion} onDismiss={i => setMedSuggestions(m => m.filter((_, j) => j !== i))} />
@@ -1037,7 +1056,10 @@ export const DischargeSummaryPanel: React.FC<Props> = ({ admission, isActive, on
         <div className="space-y-4">
             <DischargeStageBar stages={[
                 { title: 'Summary', sub: 'Write, check and sign', state: isSigned ? 'done' : 'now', chip: isSigned ? 'Signed' : pendingKeys.length ? `${pendingKeys.length} to review` : 'In progress' },
-                { title: 'Clearance', sub: isCash ? 'Settle the final bill in Billing' : 'Bill, scheme or insurer approval', state: isDischarged ? 'done' : isSigned ? 'now' : 'later', chip: isDischarged ? 'Done' : isCash ? 'Check bill' : `${(clocks?.milestones ?? []).filter(m => m.at).length} of ${(clocks?.milestones ?? []).length || 0} steps` },
+                { title: 'Clearance', sub: isCash ? 'Settle the final bill in Billing' : 'Bill, scheme or insurer approval', state: isDischarged ? 'done' : isSigned ? 'now' : 'later', chip: isDischarged ? 'Done' : isCash ? 'Check bill' : `${(clocks?.milestones ?? []).filter(m => m.at).length} of ${(clocks?.milestones ?? []).length || 0} steps`,
+                    // Opens this stay's own bill, so ward, lab and room charges land on the IPD bill
+                    // and not on an earlier OPD invoice of the same patient.
+                    onChip: !isDischarged && isCash && admission.encounterId ? openStayBill : undefined },
                 { title: 'Hand over', sub: 'Print, WhatsApp, release the bed', state: isDischarged ? 'done' : 'later', chip: isDischarged ? 'Discharged' : 'Waiting' },
             ]} />
 
@@ -1050,6 +1072,7 @@ export const DischargeSummaryPanel: React.FC<Props> = ({ admission, isActive, on
                             drafting={drafting}
                             emptyCount={emptySections.length}
                             sourceSummary={sourceSummary}
+                            result={draftResult}
                             disabled={false}
                             onDraft={draftWithAi}
                             onDictate={() => setDictateOpen(true)}
@@ -1435,6 +1458,32 @@ export const DischargeSummaryPanel: React.FC<Props> = ({ admission, isActive, on
                     </div>
                 </DialogContent>
             </Dialog>
+        </div>
+    );
+};
+
+/** A signed summary's medicines, as they print: one plain line each. The editor's greyed-out
+ * inputs cut the values short and read as if nothing had been saved. */
+const SignedMedicationList: React.FC<{ label: string; meds: SaveDischargeSummaryFields['medications'] }> = ({ label, meds }) => {
+    const rows = (meds ?? []).filter(m => m.medicineName?.trim());
+    return (
+        <div className="flex flex-col h-full">
+            <Label className="text-[11px] font-bold uppercase tracking-widest text-slate-500 mb-1.5">{label}</Label>
+            <div className="flex-1 bg-slate-50/50 border border-slate-100 rounded-xl p-4 shadow-sm">
+                {rows.length === 0 ? (
+                    <p className="text-base text-slate-400 italic">No discharge medicines.</p>
+                ) : (
+                    <ol className="space-y-1.5 list-decimal pl-5">
+                        {rows.map((m, i) => (
+                            <li key={`${m.medicineName}-${i}`} className="text-base text-slate-800">
+                                <span className="font-semibold">{m.medicineName}</span>
+                                {[m.dosage, m.route, m.frequency, m.durations].filter(x => x?.trim()).map(x => <span key={x}> · {x}</span>)}
+                                {m.instructions?.trim() && <span className="text-slate-500"> · {m.instructions}</span>}
+                            </li>
+                        ))}
+                    </ol>
+                )}
+            </div>
         </div>
     );
 };

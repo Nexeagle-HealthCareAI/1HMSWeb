@@ -82,11 +82,13 @@ export const DischargeWriteBar: React.FC<{
     drafting: boolean;
     emptyCount: number;
     sourceSummary?: string | null;
+    /** What the last draft did, shown under the heading until the next draft. */
+    result?: { tone: 'ok' | 'empty' | 'error'; text: string } | null;
     disabled: boolean;
     onDraft: () => void;
     onDictate: () => void;
     onHandwrite: () => void;
-}> = ({ aiReady, aiNote, drafting, emptyCount, sourceSummary, disabled, onDraft, onDictate, onHandwrite }) => (
+}> = ({ aiReady, aiNote, drafting, emptyCount, sourceSummary, result, disabled, onDraft, onDictate, onHandwrite }) => (
     <section aria-label="Write the summary" className="rounded-2xl border border-brand-200 bg-white p-4 flex flex-col 2xl:flex-row 2xl:items-center gap-3">
         <div className="flex items-start gap-3 flex-1 min-w-0">
             <span className="h-10 w-10 rounded-xl bg-brand-50 flex items-center justify-center shrink-0"><Sparkles className="h-5 w-5 text-brand-600" /></span>
@@ -99,6 +101,12 @@ export const DischargeWriteBar: React.FC<{
                         ? `${sourceSummary ? `Uses ${sourceSummary}. ` : ''}Nothing goes into the summary until you accept it, section by section.`
                         : aiNote || 'Type, or handwrite with a pen.'}
                 </p>
+                {result && (
+                    <p role="status" className={cn('mt-1.5 text-xs font-semibold',
+                        result.tone === 'ok' ? 'text-emerald-700' : result.tone === 'empty' ? 'text-amber-700' : 'text-rose-700')}>
+                        {result.text}
+                    </p>
+                )}
             </div>
         </div>
         <div className="flex flex-wrap gap-2 shrink-0">
@@ -156,7 +164,7 @@ export const FollowUpQuickPicks: React.FC<{ options: { label: string; days: numb
 );
 
 /** Status of the three discharge stages. */
-export const DischargeStageBar: React.FC<{ stages: { title: string; sub: string; state: 'done' | 'now' | 'later'; chip: string }[] }> = ({ stages }) => (
+export const DischargeStageBar: React.FC<{ stages: { title: string; sub: string; state: 'done' | 'now' | 'later'; chip: string; onChip?: () => void }[] }> = ({ stages }) => (
     <ol aria-label="Discharge stages" className="grid grid-cols-3 gap-2">
         {stages.map((s, i) => (
             <li key={s.title} aria-current={s.state === 'now' ? 'step' : undefined}
@@ -169,8 +177,15 @@ export const DischargeStageBar: React.FC<{ stages: { title: string; sub: string;
                     <span className="block text-xs sm:text-sm font-bold text-slate-900">{s.title}</span>
                     <span className="hidden sm:block text-[11px] text-slate-500 truncate">{s.sub}</span>
                 </span>
+                {s.onChip ? (
+                    <button type="button" onClick={s.onChip}
+                        className="text-[10px] sm:text-[11px] font-bold px-2.5 py-1 rounded-full whitespace-nowrap bg-brand-600 text-white hover:bg-brand-700">
+                        {s.chip} →
+                    </button>
+                ) : (
                 <span className={cn('text-[10px] sm:text-[11px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap',
                     s.state === 'done' ? 'bg-emerald-50 text-emerald-700' : s.state === 'now' ? 'bg-brand-50 text-brand-700' : 'bg-slate-100 text-slate-600')}>{s.chip}</span>
+                )}
             </li>
         ))}
     </ol>
