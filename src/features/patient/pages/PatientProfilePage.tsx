@@ -5,7 +5,6 @@ import {
   ChevronRight,
   History,
   FileText,
-  TestTube,
   Activity,
   Settings,
   Heart,
@@ -21,7 +20,7 @@ import {
   PatientLabTests,
   PatientAnalytics
 } from '../components';
-import EPrescriptionPad, { EPrescriptionPadRef } from '@/features/patient/components/EPrescriptionPad';
+import EPrescriptionPad, { EPrescriptionPadRef, type PadMissingItem } from '@/features/patient/components/EPrescriptionPad';
 import PrescriptionCustomizePanel from '@/features/prescription/components/PrescriptionCustomizePanel';
 import { usePatientProfile } from '../hooks/usePatientProfile';
 import { appointmentApi } from '@/features/appointment/services/appointmentApi';
@@ -30,6 +29,7 @@ import { PatientProfileData } from '../services/patientProfileApi';
 import { PrescriptionPreviewModal, type GeneratePrescriptionDetailsRequest } from '@/components/shared/prescription-preview';
 import { timelineApi, TimelineEventData } from '../services/timelineApi';
 import { ConsultPatientCard } from '../components/consult/ConsultPatientCard';
+import { AddToVisitRail, type RailSection } from '../components/consult/AddToVisitRail';
 import { useSubscriptionReadOnly } from '@/features/subscription/hooks/useSubscriptionReadOnly';
 import { InkRxPad } from '@/features/patient/components/DrawingBoard/InkRxPad';
 import { prescriptionFieldConfigApi } from '@/features/doctor/services/prescriptionFieldConfigApi';
@@ -97,6 +97,9 @@ export const PatientProfilePage: React.FC = () => {
 
   const [completing, setCompleting] = useState(false);
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
+  const [labNewCount, setLabNewCount] = useState(0);
+  // End bar status line (consult pad redesign): what is not written yet.
+  const [padMissing, setPadMissing] = useState<PadMissingItem[]>([]);
   const { t } = useTranslation();
   const { toast } = useToast();
   const [previewModalOpen, setPreviewModalOpen] = useState(false);
@@ -237,6 +240,23 @@ export const PatientProfilePage: React.FC = () => {
   // The card owns vitals; this keeps the pad's copy (used by draft, submit and print) in step with it.
   const syncPadVitals = useCallback(() => ePrescriptionPadRef.current?.reloadVitals(), []);
 
+  // "Add to this visit" column: open a pad section, or say it is turned off in Customize pad.
+  const openRailSection = useCallback((section: RailSection) => {
+    const opened = ePrescriptionPadRef.current?.openSection(section);
+    if (opened === false) {
+      toast({
+        title: t('consultPad.railSectionOff', 'This section is turned off'),
+        description: t('consultPad.railSectionOffDesc', 'Turn it on in Customize pad to use it.'),
+      });
+    }
+  }, [t, toast]);
+
+  const missingLabel: Record<PadMissingItem, string> = {
+    complaint: t('consultPad.missingComplaint', 'complaint'),
+    diagnosis: t('consultPad.missingDiagnosis', 'diagnosis'),
+    medicines: t('consultPad.missingMedicines', 'medicines'),
+  };
+
   // Handle edit profile click
 
 
@@ -332,6 +352,8 @@ export const PatientProfilePage: React.FC = () => {
       <div className="flex h-full">
         <div className="flex-1 min-w-0 flex flex-col">
           <div className="flex-1 min-h-0 overflow-y-auto">
+            {/* From tablet width the top bar and patient row stay pinned, so the allergy is always in view. */}
+            <div className="contents sm:block sm:sticky sm:top-0 sm:z-20" data-testid="consult-pinned">
             {/* Top bar (D16): Back to queue, and the Type / Voice switch beside it (no Handwrite on the consult page). */}
             {patient && (
               <div className="bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 shadow-sm sticky top-0 z-20" data-testid="consult-topbar">
@@ -368,6 +390,12 @@ export const PatientProfilePage: React.FC = () => {
                     {saveStatus === 'error' && (<><Cloud className="h-3.5 w-3.5 text-destructive" />{t('consultPad.saveFailed', 'Save failed, will retry')}</>)}
                     {(saveStatus === 'saved' || saveStatus === 'idle') && (<><CheckCircle className="h-3.5 w-3.5" />{t('consultPad.saved', 'Saved')}</>)}
                   </span>
+                  {activeTab === 'prescriptions' && (
+                    <Button variant="outline" size="sm" className="ml-auto h-10 gap-2 rounded-[10px] border-[#CBD5E1] dark:border-gray-700" onClick={() => ePrescriptionPadRef.current?.openCustomize()} data-testid="customize-pad-button">
+                      <Settings className="h-4 w-4" />
+                      <span className="sr-only sm:not-sr-only">{t('consultPad.customizePad', 'Customize pad')}</span>
+                    </Button>
+                  )}
                 </div>
               </div>
             )}
@@ -383,26 +411,36 @@ export const PatientProfilePage: React.FC = () => {
                 phone={patient.phone}
                 allergies={patient.allergies}
                 onVitalsSaved={syncPadVitals}
-                actions={activeTab === 'prescriptions' && (
-                  <Button variant="outline" size="sm" className="h-9 gap-2 rounded-[10px]" onClick={() => ePrescriptionPadRef.current?.openCustomize()} data-testid="customize-pad-button">
-                    <Settings className="h-4 w-4" />
-                    {t('consultPad.customizePad', 'Customize pad')}
-                  </Button>
-                )}
               />
             )}
 
+            </div>
+
             {/* Prescriptions Tab */}
             {activeTab === 'prescriptions' && (
-              <div>
-                <EPrescriptionPad
-                  ref={ePrescriptionPadRef}
-                  hideVitalsSection
-                  voiceOpen={voiceOpen}
-                  onVoiceOpenChange={setVoiceOpen}
-                  onSaveStatusChange={setSaveStatus}
-                  appointmentId={appointmentId || activeAppointmentId || undefined}
-                />
+              <div className="mx-auto flex w-full max-w-[1400px] flex-col lg:flex-row lg:items-start lg:pr-6">
+                <div className="min-w-0 flex-1">
+                  <EPrescriptionPad
+                    ref={ePrescriptionPadRef}
+                    hideVitalsSection
+                    voiceOpen={voiceOpen}
+                    onVoiceOpenChange={setVoiceOpen}
+                    onSaveStatusChange={setSaveStatus}
+                    onLabNewCountChange={setLabNewCount}
+                    onCompletenessChange={setPadMissing}
+                    appointmentId={appointmentId || activeAppointmentId || undefined}
+                  />
+                </div>
+                {/* "Add to this visit" (consult pad redesign): beside the pad from laptop width, below it on tablet and phone. */}
+                <div className="px-3 pb-4 sm:px-6 lg:w-60 lg:flex-none lg:px-0 lg:pt-4">
+                  <AddToVisitRail
+                    onInvestigations={() => ePrescriptionPadRef.current?.openInvestigations()}
+                    onLabReports={() => ePrescriptionPadRef.current?.openLabReports()}
+                    labNewCount={labNewCount}
+                    onAdmission={() => ePrescriptionPadRef.current?.openAdmission()}
+                    onSection={openRailSection}
+                  />
+                </div>
               </div>
             )}
 
@@ -440,6 +478,15 @@ export const PatientProfilePage: React.FC = () => {
           {/* End-of-visit bar (D19): Preview, Complete back to queue, Complete and next patient */}
           {activeTab === 'prescriptions' && patient && (
             <div className="flex-none border-t border-border bg-background px-3 sm:px-6 py-3 flex flex-wrap items-center justify-end gap-2" data-testid="end-bar">
+              <p
+                className={`mr-auto min-w-0 basis-full text-[13px] font-semibold sm:basis-auto ${padMissing.length ? 'text-[#92400E] dark:text-amber-300' : 'text-[#047857] dark:text-emerald-400'}`}
+                role="status"
+                data-testid="end-bar-status"
+              >
+                {padMissing.length
+                  ? t('consultPad.notWrittenYet', 'Not written yet: {{items}}', { items: padMissing.map(m => missingLabel[m]).join(', ') })
+                  : t('consultPad.readyToComplete', 'Ready to complete')}
+              </p>
               <Button variant="outline" className="h-11 rounded-[10px] border-[#CBD5E1] dark:border-gray-700" onClick={handlePreview}>
                 {t('consultPad.preview', 'Preview')}
               </Button>

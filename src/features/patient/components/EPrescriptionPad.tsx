@@ -39,7 +39,7 @@ import {
   PenTool,
   Info,
   Loader2
-} from 'lucide-react';
+, FlaskConical } from 'lucide-react';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { PatientTimeline } from './PatientTimeline';
 import { timelineApi, TimelineEventData } from '../services/timelineApi';
@@ -557,6 +557,7 @@ import { forwardRef, useImperativeHandle } from 'react';
 export interface EPrescriptionPadRef {
   /** Opens Customize pad; the button lives in the patient row. */
   openCustomize: () => void;
+  openLabReports: () => void;
   submitPrescription: () => Promise<boolean>;
   saveDraft: () => Promise<boolean>;
   /** Re-reads this visit's vitals into the pad state (used after the patient card saves vitals). */
@@ -565,7 +566,16 @@ export interface EPrescriptionPadRef {
   getKeptPrintKeys: () => string[];
   /** D56: "Admission advised" one-liner for the printed prescription, or undefined when none is pending. */
   getAdmissionAdvised: () => string | undefined;
+  /** "Add to this visit" column: opens the investigations list. */
+  openInvestigations: () => void;
+  /** "Add to this visit" column: opens the Advise admission sheet. */
+  openAdmission: () => void;
+  /** "Add to this visit" column: opens a pad section and scrolls to it. False when the section is turned off in Customize pad. */
+  openSection: (fieldId: string) => boolean;
 }
+
+/** What the page's end bar reports as not written yet. */
+export type PadMissingItem = 'complaint' | 'diagnosis' | 'medicines';
 
 interface EPrescriptionPadProps {
   prescriptionFieldPreferences?: any;
@@ -574,9 +584,12 @@ interface EPrescriptionPadProps {
   hideVitalsSection?: boolean;
   /** Overall auto-save state of the pad, for the page's Saving / Saved status (D18). */
   onSaveStatusChange?: (status: 'idle' | 'saving' | 'saved' | 'error') => void;
+  onLabNewCountChange?: (count: number) => void;
   /** D16: the page's Type / Voice / Handwrite switch drives the Voice Rx sheet. */
   voiceOpen?: boolean;
   onVoiceOpenChange?: (open: boolean) => void;
+  /** End bar status line: which of complaint, diagnosis and medicines are still empty. */
+  onCompletenessChange?: (missing: PadMissingItem[]) => void;
 }
 
 // Ingredient-level enrichment (RxNorm/RxNav cross-reference) for a selected master-catalog
@@ -635,7 +648,7 @@ const MedicineInfoPanel: React.FC<{ entry: MedicineInfoResponse | 'loading' | 'e
   );
 };
 
-const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(({ prescriptionFieldPreferences, appointmentId: propAppointmentId, hideVitalsSection = false, onSaveStatusChange, voiceOpen, onVoiceOpenChange }, ref) => {
+const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(({ prescriptionFieldPreferences, appointmentId: propAppointmentId, hideVitalsSection = false, onSaveStatusChange, onLabNewCountChange, voiceOpen, onVoiceOpenChange, onCompletenessChange }, ref) => {
   const { patientId } = useParams<{ patientId: string }>();
   const [searchParams] = useSearchParams();
 
@@ -762,6 +775,20 @@ const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(
   /* Submit Logic exposed via ref */
   useImperativeHandle(ref, () => ({
     openCustomize: () => setPadCustomizeOpen(true),
+    openLabReports: () => setLabReportsOpen(true),
+    openInvestigations: () => setInvestigationsDialogOpen(true),
+    openAdmission: () => setAdmissionOpen(true),
+    openSection: (fieldId: string) => {
+      const layout = layoutByKey.get(fieldId);
+      const field = finalFieldConfigs.find(f => f.id === fieldId);
+      const enabled = hasSavedLayout ? (layout?.showInPad ?? true) : (field?.enabled ?? true);
+      if (!enabled && !padKeptKeys.has(fieldId)) return false;
+      setOpenSection(fieldId);
+      requestAnimationFrame(() => {
+        document.querySelector(`[data-testid="rx-row-${fieldId}"]`)?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+      });
+      return true;
+    },
     getKeptPrintKeys: () => keptPrintKeys(layoutFields, padContent),
     getAdmissionAdvised: () => (admissionAdvice && admissionAdvice.statusCode === 'PENDING' ? admissionSummary(admissionAdvice) : undefined),
     reloadVitals: async () => {
@@ -1492,6 +1519,20 @@ const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(
     appointmentId: resolvedAppointmentId || '',
   };
   const labReportsData = useLabReports(labCtx);
+  // The Lab reports button sits in the page's patient row, which needs the count of new reports.
+  useEffect(() => { onLabNewCountChange?.(labReportsData.newCount); }, [labReportsData.newCount, onLabNewCountChange]);
+
+  // End bar status line: report which of complaint, diagnosis and medicines are still empty.
+  const hasComplaint = Boolean((prescriptionData.chiefComplaint || '').trim());
+  const hasDiagnosis = Boolean((prescriptionData.diagnosis || '').trim());
+  const hasMedicines = (prescriptionData.medications || []).some(m => (m.name || '').trim());
+  useEffect(() => {
+    const missing: PadMissingItem[] = [];
+    if (!hasComplaint) missing.push('complaint');
+    if (!hasDiagnosis) missing.push('diagnosis');
+    if (!hasMedicines) missing.push('medicines');
+    onCompletenessChange?.(missing);
+  }, [hasComplaint, hasDiagnosis, hasMedicines, onCompletenessChange]);
   const [investigationOpen, setInvestigationOpen] = useState(false);
   const [investigationQuery, setInvestigationQuery] = useState('');
   const [investigationActiveIndex, setInvestigationActiveIndex] = useState(0);
@@ -2258,7 +2299,7 @@ const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(
     const summary = sectionSummary(fieldId, prescriptionData, customFieldValues);
 
     return (
-      <div key={fieldId} data-testid={`rx-row-${fieldId}`} style={layout ? { order: layout.order } : undefined} className={`-mt-px border border-border bg-card ${isOpen ? 'border-l-4 border-l-[#4F46E5]' : ''}`}>
+      <div key={fieldId} data-testid={`rx-row-${fieldId}`} style={layout ? { order: layout.order } : undefined} className={`-mt-px border border-border bg-card sm:scroll-mt-56 ${isOpen ? 'border-l-4 border-l-[#4F46E5]' : ''}`}>
         <button
           type="button"
           aria-expanded={isOpen}
@@ -2528,25 +2569,13 @@ const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(
                 onLoaded={setAdmissionAdvice}
               />
               </div>
-{/* Tools row (D14, D47, D60). Order as in the prototype; Lab reports and Advise admission reuse the existing sheets. */}
+{/* Tools row (D14, D47, D60). Only shown when there is data for it. */}
                 <ConsultToolsRow
                   mockOn={USE_DOCBOARD_MOCK}
                   onRepeatLast={() => applyVoiceRx(MOCK_LAST_RX)}
                   onApplyTemplate={applyVoiceRx}
                   getPadFields={getPadTemplateFields}
                   onOpenSavedItems={() => openSavedItems('complaint')}
-                  onOpenInvestigations={() => setInvestigationsDialogOpen(true)}
-                  labReports={(
-                <Button variant="outline" size="sm" className="gap-2" onClick={() => setLabReportsOpen(true)} data-testid="tool-lab-reports">
-                  <TestTube className="w-4 h-4" />
-                  {t('consultPad.labReports', 'Lab reports')}
-                  {labReportsData.newCount > 0 && (
-                    <span className="rounded-full bg-primary/10 text-primary px-2 py-0.5 text-[11px] font-semibold" data-testid="lab-new-badge">
-                      {t('consultPad.labNew', '{{count}} new', { count: labReportsData.newCount })}
-                    </span>
-                  )}
-                </Button>
-                  )}
                 />
                 <SavedItemsDialog
                   open={savedItemsOpen}
@@ -3720,8 +3749,11 @@ const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(
                 <div className="bg-slate-50/50 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800 rounded-lg p-4">
                   {/* Investigations */}
                   <div className="space-y-3">
-                    <div className="flex items-center justify-between">
-                      <Label className="text-base font-bold text-gray-700 dark:text-gray-200">Investigations</Label>
+                    <div className="flex items-center justify-end">
+                      <Button type="button" variant="outline" size="sm" className="gap-2" onClick={() => setInvestigationsDialogOpen(true)} data-testid="tool-investigations">
+                        <FlaskConical className="w-4 h-4" />
+                        {t('consultPad.browseList', 'Browse list')}
+                      </Button>
                     </div>
 
                     <div ref={investigationRootRef} className="space-y-2">
