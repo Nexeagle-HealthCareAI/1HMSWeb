@@ -12,6 +12,8 @@ interface Props {
   /** Greys the tabs out (doctor profile incomplete). */
   disabled?: boolean;
   onOpenMyPractice?: () => void;
+  /** My practice is the open view: no queue tab is selected and the My practice button is the solid one. */
+  myPracticeOpen?: boolean;
 }
 
 const VIEW_ICON: Record<DocBoardView, LucideIcon> = { current: Calendar, past: History, future: CalendarClock };
@@ -21,7 +23,7 @@ const VIEW_ICON: Record<DocBoardView, LucideIcon> = { current: Calendar, past: H
  * darker track, white selected tab, white action button) so the boards feel like one product.
  * Must be rendered inside the Doc Board's <Tabs>, which owns the selected view.
  */
-export const DocBoardHeader: React.FC<Props> = ({ active, views, disabled, onOpenMyPractice }) => {
+export const DocBoardHeader: React.FC<Props> = ({ active, views, disabled, onOpenMyPractice, myPracticeOpen }) => {
   const { t } = useTranslation();
 
   const label = (v: DocBoardView) =>
@@ -32,7 +34,7 @@ export const DocBoardHeader: React.FC<Props> = ({ active, views, disabled, onOpe
         : t('docBoard.queue.switchUpcoming', 'Upcoming');
 
   const subtitle =
-    active === 'current'
+    active === 'current' || myPracticeOpen
       ? new Date().toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
       : active === 'past'
         ? t('docBoard.queue.pastTitle', 'Past visits')
@@ -54,7 +56,7 @@ export const DocBoardHeader: React.FC<Props> = ({ active, views, disabled, onOpe
         <TabsList
           id="appointment-views-nav"
           aria-label={t('docBoard.queue.switchLabel', 'Doc Board view')}
-          className="order-last lg:order-none w-full lg:w-auto lg:flex-1 lg:max-w-md h-auto flex gap-1 p-1 rounded-xl bg-black/20 dark:bg-black/40 text-white"
+          className={`order-last lg:order-none w-full lg:w-auto lg:flex-1 lg:max-w-md h-auto flex gap-1 p-1 rounded-xl bg-black/20 dark:bg-black/40 ${myPracticeOpen ? 'text-brand-100' : 'text-white'}`}
         >
           {views.map((v) => {
             const Icon = VIEW_ICON[v];
@@ -63,7 +65,7 @@ export const DocBoardHeader: React.FC<Props> = ({ active, views, disabled, onOpe
                 key={v}
                 value={v}
                 disabled={disabled}
-                className="shrink-0 flex-1 min-h-[40px] px-3 rounded-lg flex items-center justify-center gap-1.5 text-[13px] whitespace-nowrap font-semibold text-white/80 hover:bg-white/10 hover:text-white data-[state=active]:bg-white data-[state=active]:text-brand-800 data-[state=active]:font-bold data-[state=active]:shadow-sm dark:data-[state=active]:bg-zinc-900 dark:data-[state=active]:text-brand-200"
+                className={`shrink-0 flex-1 min-h-[40px] px-3 rounded-lg flex items-center justify-center gap-1.5 text-[13px] whitespace-nowrap font-semibold ${myPracticeOpen ? 'text-brand-100' : 'text-white/80'} hover:bg-white/10 hover:text-white data-[state=active]:bg-white data-[state=active]:text-brand-800 data-[state=active]:font-bold data-[state=active]:shadow-sm dark:data-[state=active]:bg-zinc-900 dark:data-[state=active]:text-brand-200`}
               >
                 <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
                 {label(v)}
@@ -78,7 +80,12 @@ export const DocBoardHeader: React.FC<Props> = ({ active, views, disabled, onOpe
               type="button"
               onClick={onOpenMyPractice}
               disabled={disabled}
-              className="flex items-center justify-center min-h-[40px] px-4 rounded-lg text-[13px] font-bold bg-white text-brand-800 hover:bg-brand-50 transition-colors disabled:opacity-50"
+              aria-pressed={!!myPracticeOpen}
+              className={
+                myPracticeOpen
+                  ? 'flex items-center justify-center min-h-[40px] px-4 rounded-xl text-[13px] font-bold bg-white text-brand-800 transition-colors disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-600'
+                  : 'flex items-center justify-center min-h-[40px] px-4 rounded-xl text-[13px] font-bold bg-transparent text-white border border-brand-300 hover:bg-white/10 transition-colors disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-600'
+              }
             >
               <BarChart className="h-4 w-4 mr-1.5" aria-hidden="true" />
               {t('docBoard.myPractice.title', 'My practice')}

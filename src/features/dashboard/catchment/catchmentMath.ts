@@ -45,7 +45,7 @@ export const addCounts = (into: CatchmentCounts, c: CatchmentCounts) => {
 export const reachKm = (a: CatchmentArea) => a.nearestKm ?? a.distanceKm;
 
 /** Five shades for block outlines, light to dark, with the count bands they stand for. */
-export const SHADES = ['#e0e7ff', '#a5b4fc', '#6366f1', '#4338ca', '#312e81'];
+export const SHADES = ['#e0e7ff', '#a5b4fc', '#2580d4', '#085aa8', '#312e81'];
 export const NO_PATIENTS = '#f8fafc';
 
 /** The shade step (0 to 4) for a count, scaled to the largest count; -1 for none. */

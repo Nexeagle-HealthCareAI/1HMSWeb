@@ -13,11 +13,11 @@ const OTHER_PLATFORMS = [
     name: '1Rad Flow',
     tagline: 'Radiology Management System',
     Icon: Scan,
-    accent: '#2563eb',
+    accent: '#FFFFFF',
     features: [
       'Live worklist — booking to report, one board',
       'DICOM viewing & structured reporting built in',
-      'Real-time referral incentive tracking & payouts',
+      'Report from the centre or from home',
       'Doctor portal — referring physicians book online',
     ],
     prodUrl: 'https://1rad.nexeagle.com',
@@ -28,7 +28,7 @@ const OTHER_PLATFORMS = [
     name: 'DoctorDekho',
     tagline: 'Find & Book a Doctor',
     Icon: Stethoscope,
-    accent: '#7c3aed',
+    accent: '#FFFFFF',
     features: [
       'Search doctors by specialty, condition or symptom',
       'Book across hospitals & labs instantly',

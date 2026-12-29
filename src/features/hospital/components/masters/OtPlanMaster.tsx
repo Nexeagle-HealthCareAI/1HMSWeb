@@ -140,7 +140,7 @@ export const OtPlanMaster: React.FC = () => {
 
             setIsSaving(false);
             setIsSuccess(true);
-            confetti({ particleCount: 90, spread: 70, origin: { y: 0.8 }, colors: ['#3b82f6', '#10b981', '#8b5cf6'], ticks: 200 });
+            confetti({ particleCount: 90, spread: 70, origin: { y: 0.8 }, colors: ['#3b82f6', '#10b981', '#0b6fcc'], ticks: 200 });
             toast({ title: 'Success', description: `OT Plan ${editingPlan.otPlanId ? 'updated' : 'created'} successfully.` });
 
             setTimeout(() => {
@@ -203,7 +203,7 @@ export const OtPlanMaster: React.FC = () => {
 
             setIsPkgSaving(false);
             setIsPkgSuccess(true);
-            confetti({ particleCount: 90, spread: 70, origin: { y: 0.8 }, colors: ['#3b82f6', '#10b981', '#8b5cf6'], ticks: 200 });
+            confetti({ particleCount: 90, spread: 70, origin: { y: 0.8 }, colors: ['#3b82f6', '#10b981', '#0b6fcc'], ticks: 200 });
             toast({ title: 'Success', description: `Package Type ${editingPkg.packageTypeId ? 'updated' : 'created'} successfully.` });
 
             setTimeout(() => {

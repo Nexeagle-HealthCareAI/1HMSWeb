@@ -283,8 +283,8 @@ export const PatientAnalytics: React.FC<PatientAnalyticsProps> = ({ timelineEven
                                 <AreaChart data={charts.vitalsTrend} margin={{ top: 10, right: 30, left: 0, bottom: 0 }}>
                                     <defs>
                                         <linearGradient id="colorWeight" x1="0" y1="0" x2="0" y2="1">
-                                            <stop offset="5%" stopColor="#8b5cf6" stopOpacity={0.1} />
-                                            <stop offset="95%" stopColor="#8b5cf6" stopOpacity={0} />
+                                            <stop offset="5%" stopColor="#0b6fcc" stopOpacity={0.1} />
+                                            <stop offset="95%" stopColor="#0b6fcc" stopOpacity={0} />
                                         </linearGradient>
                                     </defs>
                                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e5e7eb" />
@@ -302,7 +302,7 @@ export const PatientAnalytics: React.FC<PatientAnalyticsProps> = ({ timelineEven
                                     <ReferenceLine yAxisId="right" y={30} label={{ position: 'insideTopLeft', value: 'Obese (30)', fill: '#ef4444', fontSize: 10 }} stroke="#ef4444" strokeDasharray="3 3" />
                                     <ReferenceLine yAxisId="right" y={18.5} label={{ position: 'insideBottomLeft', value: 'Underweight (18.5)', fill: '#3b82f6', fontSize: 10 }} stroke="#3b82f6" strokeDasharray="3 3" />
 
-                                    <Area yAxisId="left" type="monotone" dataKey="weight" stroke="#8b5cf6" fill="url(#colorWeight)" strokeWidth={2} name="Weight (kg)" />
+                                    <Area yAxisId="left" type="monotone" dataKey="weight" stroke="#0b6fcc" fill="url(#colorWeight)" strokeWidth={2} name="Weight (kg)" />
                                     <Line yAxisId="right" type="monotone" dataKey="bmi" stroke="#10b981" strokeWidth={2} dot={{ r: 3 }} name="BMI" />
                                 </AreaChart>
                             </ResponsiveContainer>
@@ -383,7 +383,7 @@ export const PatientAnalytics: React.FC<PatientAnalyticsProps> = ({ timelineEven
                                             dataKey="value"
                                         >
                                             {charts.comorbidityList.map((entry, index) => (
-                                                <Cell key={`cell-${index}`} fill={['#a855f7', '#c084fc', '#d8b4fe', '#e9d5ff', '#f3e8ff'][index % 5]} />
+                                                <Cell key={`cell-${index}`} fill={['#0b6fcc', '#c084fc', '#d8b4fe', '#e9d5ff', '#f3e8ff'][index % 5]} />
                                             ))}
                                         </Pie>
                                         <Tooltip

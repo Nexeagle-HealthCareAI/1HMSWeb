@@ -29,11 +29,11 @@ export const buildBillCumReceiptA4 = (data: BillCumReceiptPrintData, settings: P
             @page { size: A4; margin: 0; }
             * { box-sizing: border-box; }
             body { font-family: 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif; color: #1e293b; margin: 0; padding: 14mm; font-size: 10pt; }
-            .head { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 3px solid #4f46e5; padding-bottom: 14px; }
+            .head { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 3px solid #0b6fcc; padding-bottom: 14px; }
             .h-name { font-size: 20pt; font-weight: 800; color: #0f172a; letter-spacing: -.3px; margin: 0; }
             .h-sub { font-size: 8.5pt; color: #64748b; margin: 3px 0 0; line-height: 1.5; }
             .title { text-align: right; }
-            .title .t { font-size: 16pt; font-weight: 800; color: #4f46e5; letter-spacing: .5px; }
+            .title .t { font-size: 16pt; font-weight: 800; color: #0b6fcc; letter-spacing: .5px; }
             .badge { display: inline-block; border-radius: 999px; padding: 3px 12px; font-size: 8pt; font-weight: 700; text-transform: uppercase; letter-spacing: .8px; background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; margin-top: 6px; }
             .parties { display: flex; justify-content: space-between; gap: 24px; margin-top: 20px; }
             .label { font-size: 7.5pt; text-transform: uppercase; letter-spacing: 1px; color: #94a3b8; font-weight: 700; margin-bottom: 4px; }
@@ -43,14 +43,14 @@ export const buildBillCumReceiptA4 = (data: BillCumReceiptPrintData, settings: P
             .meta td.k { color: #94a3b8; padding-right: 14px; text-transform: uppercase; font-size: 7.5pt; letter-spacing: .5px; }
             .meta td.v { color: #0f172a; font-weight: 700; text-align: right; }
             table.items { width: 100%; border-collapse: collapse; margin-top: 22px; }
-            table.items thead th { background: #4f46e5; color: #fff; text-align: left; font-size: 8pt; text-transform: uppercase; letter-spacing: .6px; padding: 9px 10px; }
+            table.items thead th { background: #0b6fcc; color: #fff; text-align: left; font-size: 8pt; text-transform: uppercase; letter-spacing: .6px; padding: 9px 10px; }
             table.items td { padding: 9px 10px; border-bottom: 1px solid #eef2f7; font-size: 9.5pt; }
             .totals { display: flex; justify-content: flex-end; margin-top: 16px; }
             .totals table { width: 300px; }
             .totals td { padding: 5px 0; font-size: 9.5pt; }
             .totals td.k { color: #64748b; }
             .totals td.v { text-align: right; font-weight: 600; color: #0f172a; }
-            .totals .grand td { border-top: 2px solid #4f46e5; padding-top: 10px; font-size: 13pt; font-weight: 800; color: #4f46e5; }
+            .totals .grand td { border-top: 2px solid #0b6fcc; padding-top: 10px; font-size: 13pt; font-weight: 800; color: #0b6fcc; }
             .totals .paid td.v { color: #047857; }
             .totals .due td { border-top: 1px solid #e2e8f0; padding-top: 8px; font-weight: 800; }
             .totals .due td.v { color: ${inv.balanceDue > 0 ? '#b91c1c' : '#047857'}; }

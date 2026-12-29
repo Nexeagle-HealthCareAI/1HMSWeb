@@ -1048,7 +1048,7 @@ export const ClinicalDashboard: React.FC = () => {
             the Doc Board. Those views stay reachable in code (My practice link, Rx preview "open settings"), so a slim
             back link is shown whenever one of them is open. */}
         <div ref={headerRef} className="px-3 sm:px-4 lg:px-6 pt-4 shrink-0">
-          {activeNavButton !== 'appointments' && (
+          {activeNavButton !== 'appointments' && activeNavButton !== 'analytics' && (
             <button
               type="button"
               onClick={() => setActiveNavButton('appointments')}
@@ -1336,9 +1336,29 @@ export const ClinicalDashboard: React.FC = () => {
 
         {/* Analytics Page */}
         {activeNavButton === 'analytics' && (
-          <div className="w-full mx-auto px-3 sm:px-4 lg:px-6 py-2 sm:py-4">
+          <div className="w-full mx-auto px-3 sm:px-4 lg:px-6 py-2 sm:py-4 space-y-4">
+            {/* The Doc Board band stays on My practice. No tab is selected; picking one goes back to the queue. */}
+            <Tabs
+              value=""
+              onValueChange={(value) => {
+                setActiveTab(value as 'current' | 'past' | 'future');
+                setActiveNavButton('appointments');
+              }}
+            >
+              <DocBoardHeader
+                active={activeTab}
+                views={appointmentTabsConfig.map(({ value }) => value as DocBoardView)}
+                disabled={isDoctorExperienceLocked}
+                myPracticeOpen
+                onOpenMyPractice={() => setActiveNavButton('analytics')}
+              />
+            </Tabs>
             <Suspense fallback={<div className="p-6 text-center">{t('common.loading')}</div>}>
-              <MyPractice hospitalId={hospitalId || ''} doctorId={doctorId} />
+              <MyPractice
+                hospitalId={hospitalId || ''}
+                doctorId={doctorId}
+                onGoToToday={() => { setActiveTab('current'); setActiveNavButton('appointments'); }}
+              />
             </Suspense>
           </div>
         )}

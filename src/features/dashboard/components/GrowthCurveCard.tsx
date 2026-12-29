@@ -228,7 +228,7 @@ export const GrowthCurveCard: React.FC<Props> = ({ hospitalId }) => {
                     {firstFuture && <ReferenceLine x={firstFuture} stroke="#9ca3af" strokeDasharray="3 3" label={{ value: 'Today', position: 'insideTopLeft', fontSize: 11, fill: '#6b7280' }} />}
                     <Area dataKey="band" stroke="none" fill="#fde68a" fillOpacity={0.75} isAnimationActive={false} connectNulls={false} />
                     {showEarlier && <Line dataKey="earlier" stroke="#6b7280" strokeWidth={1.5} strokeDasharray="2 4" dot={false} isAnimationActive={false} connectNulls />}
-                    <Line dataKey="actual" stroke="#4f46e5" strokeWidth={3} dot={{ r: 3 }} isAnimationActive={false} connectNulls={false} />
+                    <Line dataKey="actual" stroke="#0b6fcc" strokeWidth={3} dot={{ r: 3 }} isAnimationActive={false} connectNulls={false} />
                     <Line dataKey="forecast" stroke="#d97706" strokeWidth={3} strokeDasharray="7 5" dot={{ r: 3 }} isAnimationActive={false} connectNulls={false} />
                     <Tooltip content={({ active, payload }) => {
                       if (!active || !payload?.length) return null;

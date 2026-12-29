@@ -1,5 +1,5 @@
 import React from 'react';
-import { CalendarClock, CircleCheck, MoreHorizontal, Play, Printer, X } from 'lucide-react';
+import { CalendarClock, CircleCheck, MoreVertical, Play, Printer, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -17,7 +17,18 @@ import type { AdmissionReferralItem } from '@/features/ipd-redesign/services/adm
 import type { PathologyReportReadyDto } from '@/features/pathology/services/pathologyService';
 import { LabReportReadyBadge } from '../LabReportReadyBadge';
 import type { PatientAppointment } from '../DocBoard';
-import { consultMinutes, isNotArrived, minutesSince, type QueueGroupKey } from './queueGroups';
+import {
+  DOCBOARD_BADGE_GROUP_CLASS,
+  DOCBOARD_CASE_WRAP_CLASS,
+  DOCBOARD_KEBAB_BTN_CLASS,
+  DOCBOARD_KEBAB_ICON_CLASS,
+  DOCBOARD_MENU_CLASS,
+  DOCBOARD_MENU_ITEM_DANGER_CLASS,
+  DOCBOARD_MENU_ITEM_SLATE_CLASS,
+  DOCBOARD_PRINT_BTN_CLASS,
+  DOCBOARD_PRINT_ICON_CLASS,
+} from '../shared/DocBoardTable';
+import { consultMinutes, minutesSince, type QueueGroupKey } from './queueGroups';
 
 /** Everything a row needs from the board; the actions are the board's existing handlers. */
 export interface QueueRowContext {
@@ -68,29 +79,46 @@ export const PatientLine: React.FC<{ apt: PatientAppointment }> = ({ apt }) => {
 export const CaseTag: React.FC<{ apt: PatientAppointment }> = ({ apt }) => {
   const { t } = useTranslation();
   const isNew = !apt.appointmentType || /^new/i.test(apt.appointmentType);
-  return <Badge variant="outline">{isNew ? t('docBoard.queue.caseNew', 'New') : apt.appointmentType}</Badge>;
-};
-
-/** Paused, Next, lab report, admission advised, and the reception tags. */
-const Tags: React.FC<{ apt: PatientAppointment; group: QueueGroupKey; ctx: QueueRowContext }> = ({ apt, group, ctx }) => {
-  const { t } = useTranslation();
   return (
-    <div className="flex flex-wrap items-center gap-1.5">
-      <CaseTag apt={apt} />
-      {group === 'consult' && ctx.paused.has(apt.appointmentId) && (
-        <Badge variant="secondary">{t('docBoard.queue.paused', 'Paused')}</Badge>
-      )}
-      {ctx.nextId === apt.appointmentId && <Badge>{t('docBoard.queue.next', 'Next')}</Badge>}
-      {group === 'reception' && (
-        <Badge variant="secondary">
-          {isNotArrived(apt) ? t('docBoard.queue.notArrived', 'Not arrived') : t('docBoard.queue.vitalsPending', 'Vitals pending')}
-        </Badge>
-      )}
-      <LabReportReadyBadge reports={ctx.labReportsByPatient[apt.patientId]} />
-      <AdmissionStatusBadge referral={ctx.referralsByPatient[apt.patientId]} />
-    </div>
+    <span className={DOCBOARD_CASE_WRAP_CLASS}>
+      <Badge variant="outline">{isNew ? t('docBoard.queue.caseNew', 'New') : t('docBoard.pastVisits.caseFollowUp', 'Follow-up')}</Badge>
+    </span>
   );
 };
+
+/** Status colours and labels are the Appointments board's (getStatusBadge); completed shows "Seen" like Past. */
+const STATUS_STYLE: Record<string, { key: string; cls: string }> = {
+  VITALS_REQUIRED: { key: 'vitalsRequired', cls: 'border-red-200 bg-red-50 text-red-700 hover:bg-red-50' },
+  READY: { key: 'ready', cls: 'border-green-200 bg-green-50 text-green-700 hover:bg-green-50' },
+  UNDER_CONSULT: { key: 'consulting', cls: 'border-brand-200 bg-brand-50 text-brand-700 hover:bg-brand-50' },
+  LAB_REQUIRED: { key: 'labRequired', cls: 'border-orange-200 bg-orange-50 text-orange-700 hover:bg-orange-50' },
+  AWAITING_RECONSULT: { key: 'reconsult', cls: 'border-yellow-200 bg-yellow-50 text-yellow-700 hover:bg-yellow-50' },
+  SCHEDULED: { key: 'scheduled', cls: 'border-purple-200 bg-purple-50 text-purple-700 hover:bg-purple-50' },
+  PRE_APPOINTMENT: { key: 'preAppointment', cls: 'border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-50' },
+};
+
+const StatusBadge: React.FC<{ apt: PatientAppointment }> = ({ apt }) => {
+  const { t } = useTranslation();
+  const code = apt.finalStatusCode;
+  if (code === 'COMPLETED') {
+    return (
+      <Badge className="border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-50">{t('docBoard.pastVisits.seen', 'Seen')}</Badge>
+    );
+  }
+  const st = STATUS_STYLE[code];
+  if (!st) return null;
+  return <Badge className={st.cls}>{t(`docBoard.statusBadge.${st.key}`, code)}</Badge>;
+};
+
+/** Case, status, lab report and admission advised: the same badges as Past and Upcoming. */
+const Tags: React.FC<{ apt: PatientAppointment; group: QueueGroupKey; ctx: QueueRowContext }> = ({ apt, ctx }) => (
+  <div className={DOCBOARD_BADGE_GROUP_CLASS}>
+    <CaseTag apt={apt} />
+    <StatusBadge apt={apt} />
+    <LabReportReadyBadge reports={ctx.labReportsByPatient[apt.patientId]} />
+    <AdmissionStatusBadge referral={ctx.referralsByPatient[apt.patientId]} />
+  </div>
+);
 
 /** D8: Reschedule, Complete without prescription and Cancel live in a labelled menu. */
 const MoreMenu: React.FC<{ apt: PatientAppointment; ctx: QueueRowContext }> = ({ apt, ctx }) => {
@@ -103,27 +131,28 @@ const MoreMenu: React.FC<{ apt: PatientAppointment; ctx: QueueRowContext }> = ({
         <Button
           variant="outline"
           size="icon"
+          className={DOCBOARD_KEBAB_BTN_CLASS}
           aria-label={t('docBoard.queue.moreActions', { name: nameOf(apt), defaultValue: 'More actions for {{name}}' })}
         >
-          <MoreHorizontal className="h-4 w-4" />
+          <MoreVertical className={DOCBOARD_KEBAB_ICON_CLASS} />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
+      <DropdownMenuContent align="end" className={DOCBOARD_MENU_CLASS}>
         {canMove && (
-          <DropdownMenuItem onSelect={() => ctx.onReschedule(apt)}>
-            <CalendarClock className="mr-2 h-4 w-4" />
+          <DropdownMenuItem className={DOCBOARD_MENU_ITEM_SLATE_CLASS} onSelect={() => ctx.onReschedule(apt)}>
+            <CalendarClock className="h-4 w-4" />
             {t('docBoard.queue.reschedule', 'Reschedule')}
           </DropdownMenuItem>
         )}
-        <DropdownMenuItem onSelect={() => ctx.onCompleteWithoutRx(apt)}>
-          <CircleCheck className="mr-2 h-4 w-4" />
+        <DropdownMenuItem className={DOCBOARD_MENU_ITEM_SLATE_CLASS} onSelect={() => ctx.onCompleteWithoutRx(apt)}>
+          <CircleCheck className="h-4 w-4" />
           {t('docBoard.queue.completeWithoutRx', 'Complete without prescription')}
         </DropdownMenuItem>
         {canMove && (
           <>
             <DropdownMenuSeparator />
-            <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => ctx.onCancel(apt)}>
-              <X className="mr-2 h-4 w-4" />
+            <DropdownMenuItem className={DOCBOARD_MENU_ITEM_DANGER_CLASS} onSelect={() => ctx.onCancel(apt)}>
+              <X className="h-4 w-4" />
               {t('docBoard.queue.cancelVisit', 'Cancel visit')}
             </DropdownMenuItem>
           </>
@@ -154,16 +183,16 @@ export const QueueRow: React.FC<{ apt: PatientAppointment; group: QueueGroupKey;
       </div>
       <div className="ml-auto flex items-center gap-2">
         {group === 'done' ? (
-          <>
-            <Badge variant="secondary" className="gap-1">
-              <CircleCheck className="h-3 w-3" />
-              {t('docBoard.queue.doneChip', 'Done')}
-            </Badge>
-            <Button variant="outline" size="sm" disabled={ctx.rxDisabled} onClick={() => ctx.onPreviewRx(apt)}>
-              <Printer className="mr-1.5 h-4 w-4" />
-              {t('docBoard.queue.rx', 'Rx')}
-            </Button>
-          </>
+          <Button
+            variant="outline"
+            size="sm"
+            className={DOCBOARD_PRINT_BTN_CLASS}
+            disabled={ctx.rxDisabled}
+            onClick={() => ctx.onPreviewRx(apt)}
+          >
+            <Printer className={DOCBOARD_PRINT_ICON_CLASS} />
+            {t('docBoard.pastVisits.print', 'Print')}
+          </Button>
         ) : (
           <>
             <Button

@@ -13,7 +13,7 @@ const HORIZONS: { key: GrowthForecast['key']; label: string; title: string; unit
 ];
 const MONTHS = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-const SHADES = ['#EEF2FF', '#E0E7FF', '#C7D2FE', '#A5B4FC', '#818CF8', '#6366F1', '#4338CA'];
+const SHADES = ['#EEF2FF', '#E0E7FF', '#C7D2FE', '#A5B4FC', '#4C93DC', '#2580D4', '#085AA8'];
 
 const shade = (v: number, max: number) => (max <= 0 ? SHADES[0] : SHADES[Math.min(SHADES.length - 1, Math.round((v / max) * (SHADES.length - 1)))]);
 
@@ -230,9 +230,9 @@ const ForecastChart: React.FC<{ f: GrowthForecast }> = ({ f }) => {
             <svg viewBox="0 0 780 230" className="w-full h-60" role="img" aria-label={`Past visits ending at ${hist[last].count}; forecast ${f.total}, likely ${f.low} to ${f.high}`}>
                 <line x1="10" y1="210" x2="770" y2="210" stroke="#E2E8F0" />
                 <polygon points={`${x(last)},${y(hist[last].count)} ${x(n - 1)},${y(f.high)} ${x(n - 1)},${y(f.low)}`} fill="#C7D2FE" fillOpacity="0.7" />
-                <polyline points={hist.map((p, i) => `${x(i).toFixed(1)},${y(p.count).toFixed(1)}`).join(' ')} fill="none" stroke="#4338CA" strokeWidth="2.5" />
-                <polyline points={`${x(last)},${y(hist[last].count)} ${x(n - 1)},${y(f.total)}`} fill="none" stroke="#4338CA" strokeWidth="2.5" strokeDasharray="7 5" />
-                <circle cx={x(n - 1)} cy={y(f.total)} r="4" fill="#4338CA" />
+                <polyline points={hist.map((p, i) => `${x(i).toFixed(1)},${y(p.count).toFixed(1)}`).join(' ')} fill="none" stroke="#085AA8" strokeWidth="2.5" />
+                <polyline points={`${x(last)},${y(hist[last].count)} ${x(n - 1)},${y(f.total)}`} fill="none" stroke="#085AA8" strokeWidth="2.5" strokeDasharray="7 5" />
+                <circle cx={x(n - 1)} cy={y(f.total)} r="4" fill="#085AA8" />
                 <text x={x(n - 1) - 6} y={y(f.total) - 8} fontSize="12" fill="#1E1B4B" textAnchor="end" fontWeight="700">{fmtInt(f.total)}</text>
             </svg>
             <div className="flex justify-between text-[11px] text-slate-500"><span>{label(hist[0].date)}</span><span>{f.key === 'day' ? 'tomorrow' : f.key === 'week' ? 'next 7 days' : 'next 30 days'}</span></div>

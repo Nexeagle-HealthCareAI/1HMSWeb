@@ -357,7 +357,7 @@ export const BedMaster = () => {
 
             toast({ title: isNew ? 'Room created' : 'Room updated', description: `Room ${req.roomNo}` });
             if (isNew) {
-                confetti({ particleCount: 90, spread: 70, origin: { x: 0.8, y: 0.8 }, colors: ['#4f46e5', '#10b981', '#3b82f6'] });
+                confetti({ particleCount: 90, spread: 70, origin: { x: 0.8, y: 0.8 }, colors: ['#0b6fcc', '#10b981', '#3b82f6'] });
             }
             setIsRoomDrawerOpen(false);
             await loadAll(true);

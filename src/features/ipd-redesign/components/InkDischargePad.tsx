@@ -22,7 +22,7 @@ const INK_COLORS = [
     { label: 'Medical Red', value: '#dc2626' },
     { label: 'Green', value: '#16a34a' },
     { label: 'Highlight Yellow', value: '#fbbf24' },
-    { label: 'Purple', value: '#7c3aed' },
+    { label: 'Purple', value: '#085aa8' },
 ];
 
 interface Point { x: number; y: number; pressure: number; }

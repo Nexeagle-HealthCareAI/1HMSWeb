@@ -169,7 +169,7 @@ export const PatientVolumeForecastPanel: React.FC<Props> = ({ hospitalId }) => {
                             <YAxis fontSize={11} allowDecimals={false} />
                             <Tooltip formatter={(v: number | null) => v == null ? '—' : count(v)} />
                             <Legend />
-                            <Line type="monotone" dataKey="Actual" stroke="#6366f1" strokeWidth={2} dot={false} connectNulls={false} />
+                            <Line type="monotone" dataKey="Actual" stroke="#2580d4" strokeWidth={2} dot={false} connectNulls={false} />
                             <Line type="monotone" dataKey="Projected" stroke="#f59e0b" strokeWidth={2} strokeDasharray="5 4" dot={false} connectNulls={false} />
                         </ComposedChart>
                     </ResponsiveContainer>

@@ -154,3 +154,37 @@ export const rate = (part: number, t: Totals) => (part * 100) / t.booked;
 export function ptsChange(now: number, before: number): number {
   return Math.round((now - before) * 10) / 10;
 }
+
+// ---- Stat cards (spec 3.2, 3.3) ----
+
+export type MetricKey = 'treated' | 'new' | 'returning' | 'noShow' | 'cancelled';
+
+export const metricValue = (t: Totals, m: MetricKey): number =>
+  m === 'treated' ? t.treated : m === 'new' ? t.newCount : m === 'returning' ? t.returning : m === 'noShow' ? t.noShow : t.cancelled;
+
+/** Counts per bucket for the chosen card. No show and Cancelled plot counts, the card shows the rate. */
+export function metricSeries(buckets: Bucket[], provider: DayProvider, sel: Selection, m: MetricKey): number[] {
+  return buckets.map((b) => metricValue(totalsFor(b.days, provider, sel), m));
+}
+
+/** Real bookings (treated + no show + cancelled). `Totals.booked` is clamped to 1, this one is not. */
+export const bookings = (t: Totals): number => t.treated + t.noShow + t.cancelled;
+
+export interface Change {
+  text: string;
+  /** Colour means good or bad, not up or down. */
+  tone: 'good' | 'bad' | 'flat';
+}
+
+/**
+ * Change against the previous period. Counts: percent, rates: points. One decimal at most.
+ * Returns null when there is nothing honest to show (previous count 0, or a rate without bookings).
+ */
+export function changeFor(now: number, before: number, opts: { points?: boolean; upIsGood: boolean }): Change | null {
+  if (!opts.points && before === 0) return null;
+  const v = opts.points ? Math.round((now - before) * 10) / 10 : Math.round(((now - before) * 1000) / before) / 10;
+  const unit = opts.points ? ' pt' : '%';
+  if (v === 0) return { text: `0${unit}`, tone: 'flat' };
+  const sign = v > 0 ? '+' : '\u2212';
+  return { text: `${sign}${Math.abs(v)}${unit}`, tone: v > 0 === opts.upIsGood ? 'good' : 'bad' };
+}

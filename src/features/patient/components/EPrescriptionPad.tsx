@@ -37,7 +37,6 @@ import {
   Settings,
   TestTube,
   PenTool,
-  BedDouble,
   Info,
   Loader2
 } from 'lucide-react';
@@ -52,6 +51,8 @@ import { useTranslation } from 'react-i18next';
 import { ConsultToolsRow } from './consult/ConsultToolsRow';
 import { PadCustomizeDialog } from './consult/PadCustomizeDialog';
 import { usePadLayout } from './consult/usePadLayout';
+import { normalizeVitals } from './consult/consultCard';
+import { OPTIONAL_SECTIONS, sectionSummary } from './consult/rxSheet';
 import { hasContentByKey, keptKeys, keptPrintKeys } from './consult/padLayoutModel';
 import { InvestigationsDialog } from './consult/InvestigationsDialog';
 import { LabReportsDialog } from './consult/LabReportsDialog';
@@ -268,36 +269,6 @@ interface EPrescriptionPadProps {
 }
 
 // Normalize vitals response shape to the fields this component expects.
-const normalizeVitals = (raw: any): PatientVitalsResponse => {
-  // Accept top-level, nested, and differently-cased payloads
-  const base = raw?.vitalsJson
-    || raw?.vitals
-    || raw?.Vitals
-    || raw?.data?.vitalsJson
-    || raw?.data?.vitals
-    || raw?.data?.Vitals
-    || raw?.data
-    || raw
-    || {};
-
-  // Map common alternative keys (case-insensitive-ish)
-  const bpObj = base.bp || base.Bp || base.bloodPressure || base.bpReading;
-  const sys = base.bpSys ?? base.bpSystolic ?? base.sys ?? base.Sys ?? base.systolic ?? bpObj?.sys ?? bpObj?.Sys;
-  const dia = base.bpDia ?? base.bpDiastolic ?? base.dia ?? base.Dia ?? base.diastolic ?? bpObj?.dia ?? bpObj?.Dia;
-  const bp = sys !== undefined || dia !== undefined ? { sys, dia } : bpObj;
-
-  return {
-    bp,
-    pulse: base.pulse ?? base.Pulse ?? base.heartRate ?? base.hr ?? base.pulseRate ?? undefined,
-    tempC: base.tempC ?? base.TempC ?? base.temperatureC ?? base.temperature ?? base.temp ?? undefined,
-    spo2: base.spo2 ?? base.Spo2 ?? base.oxygenSaturation ?? base.o2Sat ?? undefined,
-    heightCm: base.heightCm ?? base.HeightCm ?? base.height ?? base.heightInCm ?? undefined,
-    weightKg: base.weightKg ?? base.WeightKg ?? base.weight ?? base.weightInKg ?? undefined,
-    bmi: base.bmi ?? base.Bmi ?? undefined,
-    respiratoryRate: base.respiratoryRate ?? base.RespiratoryRate ?? base.rr ?? undefined,
-  };
-};
-
 const calculateBmi = (weightKg: number, heightCm: number): number => {
   if (!weightKg || !heightCm) return 0;
   const heightM = heightCm / 100;
@@ -584,6 +555,8 @@ const AutoSaveHandler: React.FC<{
 import { forwardRef, useImperativeHandle } from 'react';
 
 export interface EPrescriptionPadRef {
+  /** Opens Customize pad; the button lives in the patient row. */
+  openCustomize: () => void;
   submitPrescription: () => Promise<boolean>;
   saveDraft: () => Promise<boolean>;
   /** Re-reads this visit's vitals into the pad state (used after the patient card saves vitals). */
@@ -788,6 +761,7 @@ const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(
 
   /* Submit Logic exposed via ref */
   useImperativeHandle(ref, () => ({
+    openCustomize: () => setPadCustomizeOpen(true),
     getKeptPrintKeys: () => keptPrintKeys(layoutFields, padContent),
     getAdmissionAdvised: () => (admissionAdvice && admissionAdvice.statusCode === 'PENDING' ? admissionSummary(admissionAdvice) : undefined),
     reloadVitals: async () => {
@@ -2248,65 +2222,17 @@ const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(
     }
   };
 
-  const mergedParts: { history?: React.ReactNode; comorbidity?: React.ReactNode } = {};
-
-  const renderComorbidityHistoryCard = () => {
-    const { history, comorbidity } = mergedParts;
-    if (!history && !comorbidity) return null;
-    const orders = ['comorbidity', 'history']
-      .filter(id => (id === 'history' ? history : comorbidity))
-      .map(id => layoutByKey.get(id)?.order)
-      .filter((o): o is number => typeof o === 'number');
-    const statuses = [sectionSaveStatus['comorbidity'], sectionSaveStatus['history']];
-    const saveStatus = statuses.includes('saving') ? 'saving' : statuses.includes('error') ? 'error' : statuses.includes('saved') ? 'saved' : undefined;
-    return (
-      <div key="comorbidityHistory" data-testid="comorbidity-history-card" style={orders.length ? { order: Math.min(...orders) } : undefined} className="bg-white dark:bg-gray-900 rounded-xl shadow-lg border border-gray-200 dark:border-gray-700 overflow-hidden transition-all hover:shadow-xl">
-        <div className="flex items-center justify-between px-5 py-4 bg-gradient-to-r from-gray-50 to-white dark:from-gray-800 dark:to-gray-900 border-b border-gray-200 dark:border-gray-700">
-          <div className="flex items-center gap-3">
-            <div className="text-brand-600 dark:text-brand-400">{renderFieldIcon('comorbidity')}</div>
-            <h3 className="text-lg font-bold text-gray-900 dark:text-gray-100 tracking-wide">Comorbidity and history</h3>
-            {saveStatus === 'saving' && (
-              <span className="ml-2 flex items-center gap-1 text-[10px] font-normal text-brand-600 bg-brand-50 dark:bg-brand-900/30 px-2 py-1 rounded-full">
-                <div className="h-1.5 w-1.5 bg-brand-600 rounded-full animate-bounce"></div>
-                Saving...
-              </span>
-            )}
-            {saveStatus === 'saved' && (
-              <span className="ml-2 flex items-center gap-1 text-[10px] font-normal text-green-600 bg-green-50 dark:bg-green-900/30 px-2 py-1 rounded-full">
-                <CheckCircle className="h-3 w-3" />
-                Saved
-              </span>
-            )}
-            {saveStatus === 'error' && (
-              <span className="ml-2 flex items-center gap-1 text-[10px] font-normal text-red-600 bg-red-50 dark:bg-red-900/30 px-2 py-1 rounded-full" title="Could not save this section. It will retry automatically on your next edit.">
-                <AlertCircle className="h-3 w-3" />
-                Save failed
-              </span>
-            )}
-          </div>
-        </div>
-        <div className="p-5 space-y-4">
-          {comorbidity && (
-            <div className="space-y-2">
-              <div className="text-sm font-semibold text-gray-700 dark:text-gray-200">Comorbidity</div>
-              {comorbidity}
-            </div>
-          )}
-          {history && (
-            <div className="space-y-2">
-              <div className="text-sm font-semibold text-gray-700 dark:text-gray-200">History</div>
-              {history}
-            </div>
-          )}
-        </div>
-      </div>
-    );
-  };
+  // Rx sheet: one row per section, in the doctor's field order. Only the tapped row is open. Closed
+  // content stays mounted (just hidden) so lookups and checks keep their state.
+  const [openSection, setOpenSection] = useState<string | null>(null);
+  // Unused optional sections, collected while the rows render and drawn as "+ links" after them.
+  const addLinks: Array<{ id: string; title: React.ReactNode }> = [];
 
   const renderCollapsibleSection = (
     fieldId: string,
     title: React.ReactNode,
-    content: React.ReactNode
+    content: React.ReactNode,
+    alwaysVisible?: React.ReactNode
   ) => {
     if (fieldId === 'vitals' && hideVitalsSection) return null;
     const layout = layoutByKey.get(fieldId);
@@ -2322,56 +2248,57 @@ const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(
     // D74: standard section names are fixed (one meaning per name, D59); only custom fields keep a doctor's own label.
     const displayTitle = fieldId.startsWith('cf_') ? (layout?.label || title) : title;
 
-    // D59: History and Comorbidity share one card. The two blocks are collected here and drawn
-    // by renderComorbidityHistoryCard (field keys, saved data and In pad / Print flags are unchanged).
-    if (fieldId === 'history') { mergedParts.history = content; return null; }
-    if (fieldId === 'comorbidity') { mergedParts.comorbidity = content; return null; }
+    const isOpen = openSection === fieldId;
+    if (!isOpen && OPTIONAL_SECTIONS.has(fieldId) && !padContent.has(fieldId)) {
+      addLinks.push({ id: fieldId, title: displayTitle });
+      return null;
+    }
 
-    const saveStatusKey = fieldId === 'vitals' ? 'vitalsJson' : fieldId;
-    const saveStatus = sectionSaveStatus[saveStatusKey];
+    const saveStatus = sectionSaveStatus[fieldId === 'vitals' ? 'vitalsJson' : fieldId];
+    const summary = sectionSummary(fieldId, prescriptionData, customFieldValues);
 
     return (
-      <div key={fieldId} style={layout ? { order: layout.order } : undefined} className="bg-white dark:bg-gray-900 rounded-xl shadow-lg border border-gray-200 dark:border-gray-700 overflow-hidden transition-all hover:shadow-xl">
-        {/* Section Header */}
-        <div className="flex items-center justify-between px-5 py-4 bg-gradient-to-r from-gray-50 to-white dark:from-gray-800 dark:to-gray-900 border-b border-gray-200 dark:border-gray-700">
-          <div className="flex items-center gap-3">
-            <div className="text-brand-600 dark:text-brand-400">
-              {renderFieldIcon(fieldId)}
-            </div>
-            <h3 className="text-lg font-bold text-gray-900 dark:text-gray-100 tracking-wide">
-              {displayTitle}
-            </h3>
-            {saveStatus === 'saving' && (
-              <span className="ml-2 flex items-center gap-1 text-[10px] font-normal text-brand-600 bg-brand-50 dark:bg-brand-900/30 px-2 py-1 rounded-full">
-                <div className="h-1.5 w-1.5 bg-brand-600 rounded-full animate-bounce"></div>
-                Saving...
-              </span>
-            )}
-            {saveStatus === 'saved' && (
-              <span className="ml-2 flex items-center gap-1 text-[10px] font-normal text-green-600 bg-green-50 dark:bg-green-900/30 px-2 py-1 rounded-full">
-                <CheckCircle className="h-3 w-3" />
-                Saved
-              </span>
-            )}
-            {saveStatus === 'error' && (
-              <span
-                className="ml-2 flex items-center gap-1 text-[10px] font-normal text-red-600 bg-red-50 dark:bg-red-900/30 px-2 py-1 rounded-full"
-                title="Could not save this section. It will retry automatically on your next edit."
-              >
-                <AlertCircle className="h-3 w-3" />
-                Save failed
-              </span>
-            )}
-          </div>
-        </div>
-
-        {/* Section Content */}
-        <div className="p-5">
+      <div key={fieldId} data-testid={`rx-row-${fieldId}`} style={layout ? { order: layout.order } : undefined} className={`-mt-px border border-border bg-card ${isOpen ? 'border-l-4 border-l-[#4F46E5]' : ''}`}>
+        <button
+          type="button"
+          aria-expanded={isOpen}
+          onClick={e => {
+            const row = e.currentTarget.parentElement;
+            setOpenSection(isOpen ? null : fieldId);
+            if (!isOpen) requestAnimationFrame(() => row?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }));
+          }}
+          className="flex w-full flex-col gap-1 px-4 py-3 text-left hover:bg-muted/40 sm:flex-row sm:gap-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <span className="w-44 shrink-0 text-sm font-semibold text-muted-foreground">{displayTitle}</span>
+          <span className="min-w-0 flex-1 whitespace-pre-line break-words text-sm">
+            {!isOpen && (summary || <span className="text-muted-foreground">{t('consultPad.sheetAdd', 'Add')}</span>)}
+          </span>
+          {saveStatus === 'error' && (
+            <span className="flex items-center gap-1 text-xs text-red-600" title="Could not save this section. It will retry automatically on your next edit.">
+              <AlertCircle className="h-3.5 w-3.5" />
+              Save failed
+            </span>
+          )}
+          {isOpen && <span className="text-xs font-semibold text-[#4F46E5]">{t('consultPad.sheetDone', 'Done')}</span>}
+        </button>
+        {alwaysVisible && <div className="px-4 pb-3 empty:hidden">{alwaysVisible}</div>}
+        <div hidden={!isOpen} className="px-4 pb-4 [&>div]:border-0 [&>div]:bg-transparent [&>div]:p-0">
           {content}
         </div>
       </div>
     );
   };
+
+  const renderAddLinks = (extra: React.ReactNode) => (
+    <div className="-mt-px flex flex-wrap items-center gap-x-4 gap-y-1 border border-border bg-card px-4 py-2" style={{ order: 1000 }} data-testid="rx-add-links">
+      {addLinks.map(l => (
+        <button key={l.id} type="button" onClick={() => setOpenSection(l.id)} className="flex min-h-9 items-center gap-1 text-sm font-semibold text-[#4F46E5] hover:underline">
+          + {l.title}
+        </button>
+      ))}
+      {extra}
+    </div>
+  );
 
   const makeMedicationId = () => `${Date.now()}-${Math.random().toString(16).slice(2, 6)}`;
 
@@ -2587,11 +2514,12 @@ const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(
       />
       <div className="bg-gray-50 dark:bg-gray-950 text-gray-900 dark:text-gray-100">
 
-        <div className="flex max-w-7xl flex-col px-3 py-4 sm:px-6 lg:px-8 gap-4">
+        <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-3 py-4 sm:px-6">
           {/* Main Content */}
           <div className="flex-1 overflow-visible">
             {/* flex-col + per-section CSS `order` lets the doctor's personalized field order drive layout */}
-            <div className="w-full flex flex-col gap-4">
+            <div className="w-full flex flex-col">
+              <div className="empty:hidden" style={{ order: 999 }}>
               <AdmissionStatusBanner
                 hospitalId={getHospitalId?.() || ''}
                 patientId={resolvedPatientId}
@@ -2599,6 +2527,7 @@ const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(
                 onEdit={() => setAdmissionOpen(true)}
                 onLoaded={setAdmissionAdvice}
               />
+              </div>
 {/* Tools row (D14, D47, D60). Order as in the prototype; Lab reports and Advise admission reuse the existing sheets. */}
                 <ConsultToolsRow
                   mockOn={USE_DOCBOARD_MOCK}
@@ -2617,23 +2546,6 @@ const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(
                     </span>
                   )}
                 </Button>
-                  )}
-                  adviseAdmission={(
-                <AdviseAdmissionSheet
-                  hospitalId={getHospitalId?.() || ''}
-                  doctorId={getDoctorId() || ''}
-                  patientId={resolvedPatientId}
-                  appointmentId={resolvedAppointmentId}
-                  open={admissionOpen}
-                  onOpenChange={setAdmissionOpen}
-                  onSaved={() => setAdmissionVersion(v => v + 1)}
-                  trigger={(
-                    <Button variant="outline" size="sm" className="gap-2" data-testid="tool-advise-admission">
-                      <BedDouble className="w-4 h-4" />
-                      {t('consultPad.adviseAdmission', 'Advise admission')}
-                    </Button>
-                  )}
-                />
                   )}
                 />
                 <SavedItemsDialog
@@ -2661,14 +2573,6 @@ const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(
                 />
                 {/* D73/D74: "Prescription" heading line with Customize pad on the right. Voice is in the page's
                     Type / Voice / Handwrite switch (D16). Timeline waits for the history panel (D81). */}
-                <div className="flex items-center gap-2 mb-2 px-0.5" style={{ order: -1 }} data-testid="pad-heading">
-                  <b className="text-[15px]">Prescription</b>
-                  <span className="flex-1" />
-                  <Button variant="ghost" size="sm" className="gap-2 text-muted-foreground" onClick={() => setPadCustomizeOpen(true)} data-testid="customize-pad-button">
-                    <Settings className="w-4 h-4" />
-                    Customize pad
-                  </Button>
-                </div>
                 <VoiceRxSheet
                   open={voiceOpen}
                   onOpenChange={onVoiceOpenChange}
@@ -3579,8 +3483,6 @@ const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(
                   {/* Save comorbidity button removed */}
                 </div>
               )}
-
-              {renderComorbidityHistoryCard()}
 
               {/* Examination Section */}
               {renderCollapsibleSection(
@@ -4642,17 +4544,6 @@ const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(
                 <div className="space-y-4 bg-slate-50/50 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800 rounded-lg p-4">
                   {/* Header removed */}
 
-                  <PrescriptionSafetyAlerts
-                    hospitalId={getHospitalId?.()}
-                    patientId={resolvedPatientId}
-                    medications={prescriptionData.medications}
-                    onAcknowledge={(summary) =>
-                      setPrescriptionData(prev => ({
-                        ...prev,
-                        privateNotes: [...(prev.privateNotes || []), { content: summary, type: 'Safety acknowledgement', sharedWithStaff: false, pinned: false }],
-                      }))
-                    }
-                  />
 
                   {prescriptionData.medications.length === 0 && (
                     <div className="border border-dashed border-slate-300 dark:border-slate-700 rounded-lg bg-white/50 dark:bg-slate-900/60 px-4 py-6 text-center space-y-3">
@@ -5169,7 +5060,18 @@ const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(
                       </Tooltip>
                     </div>
                   )}
-                </div>
+                </div>,
+                  <PrescriptionSafetyAlerts
+                    hospitalId={getHospitalId?.()}
+                    patientId={resolvedPatientId}
+                    medications={prescriptionData.medications}
+                    onAcknowledge={(summary) =>
+                      setPrescriptionData(prev => ({
+                        ...prev,
+                        privateNotes: [...(prev.privateNotes || []), { content: summary, type: 'Safety acknowledgement', sharedWithStaff: false, pinned: false }],
+                      }))
+                    }
+                  />
               )}
 
               {/* Auto Save Logic - Only active when not loading draft */}
@@ -5809,6 +5711,23 @@ const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(
                   {renderCustomFieldInput(field)}
                 </div>
               ))}
+
+              {renderAddLinks(
+                <AdviseAdmissionSheet
+                  hospitalId={getHospitalId?.() || ''}
+                  doctorId={getDoctorId() || ''}
+                  patientId={resolvedPatientId}
+                  appointmentId={resolvedAppointmentId}
+                  open={admissionOpen}
+                  onOpenChange={setAdmissionOpen}
+                  onSaved={() => setAdmissionVersion(v => v + 1)}
+                  trigger={(
+                    <button type="button" className="flex min-h-9 items-center gap-1 text-sm font-semibold text-[#4F46E5] hover:underline" data-testid="tool-advise-admission">
+                      + {t('consultPad.adviseAdmission', 'Advise admission')}
+                    </button>
+                  )}
+                />
+              )}
 
             </div>
           </div>

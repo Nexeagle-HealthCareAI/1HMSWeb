@@ -98,11 +98,11 @@ export const buildDischargeSummaryA4 = (data: DischargeSummaryPrintData, setting
             @page { size: A4; margin: 0; }
             * { box-sizing: border-box; }
             body { font-family: 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif; color: #1e293b; margin: 0; padding: 14mm; font-size: 10pt; position: relative; }
-            .head { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 3px solid #4f46e5; padding-bottom: 14px; }
+            .head { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 3px solid #0b6fcc; padding-bottom: 14px; }
             .h-name { font-size: 20pt; font-weight: 800; color: #0f172a; letter-spacing: -.3px; margin: 0; }
             .h-sub { font-size: 8.5pt; color: #64748b; margin: 3px 0 0; line-height: 1.5; }
             .title { text-align: right; }
-            .title .t { font-size: 17pt; font-weight: 800; color: #4f46e5; letter-spacing: 1px; }
+            .title .t { font-size: 17pt; font-weight: 800; color: #0b6fcc; letter-spacing: 1px; }
             .badge { display: inline-block; border-radius: 999px; padding: 3px 12px; font-size: 8pt; font-weight: 700; text-transform: uppercase; letter-spacing: .8px; background: ${cond.bg}; color: ${cond.fg}; border: 1px solid ${cond.bd}; margin-top: 6px; }
             .parties { display: flex; justify-content: space-between; gap: 24px; margin-top: 20px; }
             .parties .box { flex: 1; }
@@ -156,7 +156,7 @@ export const buildDischargeSummaryA4 = (data: DischargeSummaryPrintData, setting
         ${data.patientAddress || data.referredBy ? `<div class="pmeta" style="margin-top:6px;">${[data.patientAddress, data.referredBy ? `Referred by: ${data.referredBy}` : ''].filter(Boolean).map(v => esc(String(v))).join(' &nbsp;·&nbsp; ')}</div>` : ''}
 
         ${data.finalDiagnosis || data.admittingDiagnosis ? `
-        <div style="margin-top:16px; border-left:3px solid #4f46e5; padding:2px 0 2px 12px;">
+        <div style="margin-top:16px; border-left:3px solid #0b6fcc; padding:2px 0 2px 12px;">
             <div class="label">${data.finalDiagnosis ? 'Final diagnosis' : 'Admitting diagnosis'}</div>
             <div style="font-size:13pt; font-weight:800; color:#0f172a; white-space:pre-wrap;">${esc(data.finalDiagnosis || data.admittingDiagnosis || '')}</div>
             <div class="pmeta">${[data.finalDiagnosisIcd10Code ? `ICD-10 <b>${esc(data.finalDiagnosisIcd10Code)}</b>${data.finalDiagnosisIcd10Name ? ` ${esc(data.finalDiagnosisIcd10Name)}` : ''}` : '', data.finalDiagnosis && data.admittingDiagnosis ? `Admitted with: ${esc(data.admittingDiagnosis)}` : ''].filter(Boolean).join(' &nbsp;·&nbsp; ')}</div>
@@ -171,8 +171,8 @@ export const buildDischargeSummaryA4 = (data: DischargeSummaryPrintData, setting
 
         ${data.followUpInstructions || data.followUpDate || data.warningSigns ? `
         <div style="display:flex; gap:12px; margin-top:16px; page-break-inside:avoid;">
-            ${data.followUpInstructions || data.followUpDate ? `<div style="flex:1; border:1.5px solid #4f46e5; border-radius:8px; padding:9px 12px; background:#eef2ff;">
-                <div class="label" style="color:#4338ca;">Next visit</div>
+            ${data.followUpInstructions || data.followUpDate ? `<div style="flex:1; border:1.5px solid #0b6fcc; border-radius:8px; padding:9px 12px; background:#eef2ff;">
+                <div class="label" style="color:#085aa8;">Next visit</div>
                 ${data.followUpDate ? `<div style="font-size:12.5pt; font-weight:800; color:#0f172a;">${format(new Date(data.followUpDate), 'EEE, dd MMM yyyy')}</div>` : ''}
                 ${data.followUpInstructions ? `<div style="white-space:pre-wrap; line-height:1.5;">${esc(data.followUpInstructions)}</div>` : ''}${translated('followUpInstructions')}
             </div>` : ''}

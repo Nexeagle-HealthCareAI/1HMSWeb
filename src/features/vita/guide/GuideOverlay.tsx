@@ -86,7 +86,7 @@ export const GuideOverlay: React.FC<{ state: RunnerState }> = ({ state }) => {
             width: b.width,
             height: b.height,
             borderRadius: 12,
-            border: '3px solid #7c3aed',
+            border: '3px solid #085aa8',
             boxShadow: '0 0 0 4px rgba(124,58,237,0.25), 0 0 24px rgba(124,58,237,0.45)',
             animation: 'vitaGuidePulse 1.6s ease-in-out infinite',
           }}

@@ -31,11 +31,11 @@ export const buildPaymentStatementA4 = (data: PaymentStatementPrintData, setting
             .header { text-align: center; margin-bottom: 24px; border-bottom: 2px solid #eee; padding-bottom: 14px; }
             .hA { font-size: 22pt; font-weight: bold; color: #2c3e50; margin: 0; }
             .hSub { font-size: 9pt; color: #7f8c8d; margin: 4px 0 0; }
-            .title { font-size: 15pt; font-weight: bold; color: #4f46e5; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 14px; }
+            .title { font-size: 15pt; font-weight: bold; color: #0b6fcc; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 14px; }
             .meta { display: flex; justify-content: space-between; gap: 16px; margin-bottom: 18px; font-size: 9.5pt; }
             .meta .label { color: #7f8c8d; font-weight: 600; }
             table { width: 100%; border-collapse: collapse; margin-top: 8px; }
-            th { background: #f5f3ff; color: #4f46e5; text-align: left; font-size: 8.5pt; text-transform: uppercase; letter-spacing: .5px; padding: 8px; border-bottom: 2px solid #e9e5ff; }
+            th { background: #f5f3ff; color: #0b6fcc; text-align: left; font-size: 8.5pt; text-transform: uppercase; letter-spacing: .5px; padding: 8px; border-bottom: 2px solid #e9e5ff; }
             td { padding: 8px; border-bottom: 1px solid #f0f0f0; font-size: 9.5pt; }
             .totals { margin-top: 18px; margin-left: auto; width: 280px; font-size: 10pt; }
             .totals .row { display: flex; justify-content: space-between; padding: 5px 0; }

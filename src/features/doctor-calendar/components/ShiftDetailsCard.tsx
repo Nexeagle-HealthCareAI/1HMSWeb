@@ -26,7 +26,7 @@ export const ShiftDetailsCard: React.FC<ShiftDetailsCardProps> = ({
   currentView
 }) => {
   const { t } = useTranslation();
-  const OVERRIDE_SHIFT_COLOR = '#6366f1';
+  const OVERRIDE_SHIFT_COLOR = '#2580d4';
 
   const isDayView = currentView === 'timeGridDay' && Boolean(currentDate);
 

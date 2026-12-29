@@ -122,15 +122,15 @@ export const PharmacyAnalyticsDashboard: React.FC = () => {
                   <AreaChart data={salesTrend} margin={{ left: 8, right: 8 }}>
                     <defs>
                       <linearGradient id="pharmSales" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#7c3aed" stopOpacity={0.35} />
-                        <stop offset="95%" stopColor="#7c3aed" stopOpacity={0.02} />
+                        <stop offset="5%" stopColor="#085aa8" stopOpacity={0.35} />
+                        <stop offset="95%" stopColor="#085aa8" stopOpacity={0.02} />
                       </linearGradient>
                     </defs>
                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#eef2f7" />
                     <XAxis dataKey="periodLabel" tick={{ fontSize: 10 }} interval="preserveStartEnd" />
                     <YAxis tick={{ fontSize: 10 }} tickFormatter={v => `₹${v}`} />
                     <Tooltip formatter={(v: number) => inr(v)} />
-                    <Area type="monotone" dataKey="totalSales" stroke="#7c3aed" fill="url(#pharmSales)" strokeWidth={2} />
+                    <Area type="monotone" dataKey="totalSales" stroke="#085aa8" fill="url(#pharmSales)" strokeWidth={2} />
                   </AreaChart>
                 </ResponsiveContainer>
               )}

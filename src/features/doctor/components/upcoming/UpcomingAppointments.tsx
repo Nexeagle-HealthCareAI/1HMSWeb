@@ -9,7 +9,7 @@ import { Card } from '@/components/ui/card';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Pagination, PaginationContent, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious } from '@/components/ui/pagination';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Table, TableBody, TableCell, TableHeader, TableRow } from '@/components/ui/table';
 import { cn } from '@/lib/utils';
 import { AdviseAdmissionSheet } from '@/features/patient/components/AdviseAdmissionSheet';
 import type { AdmissionReferralItem } from '@/features/ipd-redesign/services/admissionReferralApi';
@@ -18,6 +18,32 @@ import { USE_DOCBOARD_MOCK } from '../../config/docboardMock';
 import { LabReportReadyBadge } from '../LabReportReadyBadge';
 import type { PatientAppointment } from '../DocBoard';
 import { CaseTag, PatientLine } from '../todayQueue/QueueRow';
+import {
+  DOCBOARD_BODY_ROW_CLASS,
+  DOCBOARD_CELL_CLASS,
+  DOCBOARD_HEADER_ROW_CLASS,
+  DOCBOARD_MOBILE_ITEM_CLASS,
+  DOCBOARD_TABLE_CLASS,
+  DocBoardEmptyState,
+  DocBoardTableCard,
+  DOCBOARD_AVATAR_CLASS,
+  DOCBOARD_AVATAR_TEXT_CLASS,
+  DOCBOARD_BADGE_GROUP_CLASS,
+  DOCBOARD_CASE_WRAP_CLASS,
+  DOCBOARD_DATE_CLASS,
+  DOCBOARD_KEBAB_BTN_CLASS,
+  DOCBOARD_KEBAB_ICON_CLASS,
+  DOCBOARD_MENU_CLASS,
+  DOCBOARD_MENU_ITEM_BRAND_CLASS,
+  DOCBOARD_MENU_ITEM_DANGER_CLASS,
+  DOCBOARD_MENU_ITEM_SLATE_CLASS,
+  DOCBOARD_MOBILE_LIST_CLASS,
+  DOCBOARD_PATIENT_TEXT_CLASS,
+  DOCBOARD_PRINT_BTN_CLASS,
+  DOCBOARD_PRINT_ICON_CLASS,
+  DocBoardTableHead,
+  type DocBoardEmptyIcon,
+} from '../shared/DocBoardTable';
 import { useUpcoming } from './upcomingData';
 import { UPCOMING_NEXT_DAYS, UPCOMING_PAGE_SIZE, type UpcomingRow, type UpcomingWindow } from './upcomingTypes';
 
@@ -154,16 +180,17 @@ export const UpcomingAppointments: React.FC<UpcomingProps> = ({
       return {
         text: t('docBoard.upcoming.loadError', 'Could not load upcoming appointments'),
         button: { label: t('common.retry', 'Retry'), run: () => void refetch() },
+        icon: 'error' as DocBoardEmptyIcon,
       };
     }
-    if (isLoading) return { text: t('common.loading', 'Loading...'), button: null };
-    if (list.length === 0) return { text: emptyText, button: emptyButton };
+    if (isLoading) return { text: t('common.loading', 'Loading...'), button: null, icon: 'loading' as DocBoardEmptyIcon };
+    if (list.length === 0) return { text: emptyText, button: emptyButton, icon: (q ? 'search' : 'calendar') as DocBoardEmptyIcon };
     return null;
   })();
 
   // ---- row pieces ----
   const statusCell = (r: UpcomingRow) => (
-    <div className="flex flex-wrap items-center gap-1.5">
+    <div className={DOCBOARD_BADGE_GROUP_CLASS}>
       {r.apt.finalStatusCode === 'SCHEDULED' && (
         <Badge className="border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-50">{t('docBoard.upcoming.scheduled', 'Scheduled')}</Badge>
       )}
@@ -183,6 +210,12 @@ export const UpcomingAppointments: React.FC<UpcomingProps> = ({
     </div>
   );
 
+  const caseCell = (r: UpcomingRow) => (
+    <span className={DOCBOARD_CASE_WRAP_CLASS}>
+      <CaseTag apt={r.apt} />
+    </span>
+  );
+
   const patientCell = (r: UpcomingRow) => (
     <button
       type="button"
@@ -190,10 +223,12 @@ export const UpcomingAppointments: React.FC<UpcomingProps> = ({
       className="flex min-w-0 items-center gap-3 text-left hover:opacity-80"
       aria-label={t('docBoard.upcoming.openPatient', { name: nameOf(r.apt), defaultValue: 'Open {{name}}' })}
     >
-      <Avatar className="h-10 w-10">
-        <AvatarFallback className="bg-primary/10 text-sm font-bold text-primary">{initialsOf(r.apt)}</AvatarFallback>
+      <Avatar className={DOCBOARD_AVATAR_CLASS}>
+        <AvatarFallback className={DOCBOARD_AVATAR_TEXT_CLASS}>{initialsOf(r.apt)}</AvatarFallback>
       </Avatar>
-      <PatientLine apt={r.apt} />
+      <div className={DOCBOARD_PATIENT_TEXT_CLASS}>
+        <PatientLine apt={r.apt} />
+      </div>
     </button>
   );
 
@@ -205,17 +240,18 @@ export const UpcomingAppointments: React.FC<UpcomingProps> = ({
           <Button
             variant="outline"
             size="icon"
+            className={DOCBOARD_KEBAB_BTN_CLASS}
             aria-label={t('docBoard.queue.moreActions', { name: nameOf(r.apt), defaultValue: 'More actions for {{name}}' })}
           >
-            <MoreVertical className="h-4 w-4" />
+            <MoreVertical className={DOCBOARD_KEBAB_ICON_CLASS} />
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          <DropdownMenuItem onSelect={() => setAdmitFor(r.apt)}>{t('docBoard.upcoming.adviseAdmission', 'Advise admission')}</DropdownMenuItem>
+        <DropdownMenuContent align="end" className={DOCBOARD_MENU_CLASS}>
+          <DropdownMenuItem className={DOCBOARD_MENU_ITEM_BRAND_CLASS} onSelect={() => setAdmitFor(r.apt)}>{t('docBoard.upcoming.adviseAdmission', 'Advise admission')}</DropdownMenuItem>
           {canMove && (
             <>
-              <DropdownMenuItem onSelect={() => onReschedule(r.apt)}>{t('docBoard.upcoming.reschedule', 'Reschedule')}</DropdownMenuItem>
-              <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => onCancel(r.apt)}>
+              <DropdownMenuItem className={DOCBOARD_MENU_ITEM_SLATE_CLASS} onSelect={() => onReschedule(r.apt)}>{t('docBoard.upcoming.reschedule', 'Reschedule')}</DropdownMenuItem>
+              <DropdownMenuItem className={DOCBOARD_MENU_ITEM_DANGER_CLASS} onSelect={() => onCancel(r.apt)}>
                 {t('docBoard.upcoming.cancelAppointment', 'Cancel appointment')}
               </DropdownMenuItem>
             </>
@@ -229,11 +265,12 @@ export const UpcomingAppointments: React.FC<UpcomingProps> = ({
     <Button
       size="sm"
       variant="outline"
+      className={DOCBOARD_PRINT_BTN_CLASS}
       disabled={rxDisabled}
       onClick={() => onPreviewRx(r.apt)}
       aria-label={t('docBoard.upcoming.printFor', { name: nameOf(r.apt), defaultValue: 'Print prescription for {{name}}' })}
     >
-      <Printer className="mr-1.5 h-4 w-4" />
+      <Printer className={DOCBOARD_PRINT_ICON_CLASS} />
       {t('docBoard.upcoming.print', 'Print')}
     </Button>
   );
@@ -265,7 +302,7 @@ export const UpcomingAppointments: React.FC<UpcomingProps> = ({
                 onClick={() => pickWindow(o.value)}
                 className={cn(
                   'rounded-full px-4 py-1.5 text-sm font-semibold transition-colors',
-                  on ? 'bg-primary text-primary-foreground shadow-sm' : 'text-foreground hover:bg-background/60',
+                  on ? 'bg-primary text-primary-foreground shadow-sm' : 'text-foreground hover:bg-accent hover:text-accent-foreground',
                 )}
               >
                 {o.label}
@@ -321,76 +358,66 @@ export const UpcomingAppointments: React.FC<UpcomingProps> = ({
       </div>
 
       {/* Desktop table */}
-      <Card className="hidden overflow-hidden md:block">
-        <Table>
+      <DocBoardTableCard className="hidden md:block">
+        <Table className={DOCBOARD_TABLE_CLASS}>
           <TableHeader>
             <TableRow>
-              <TableHead>{t('docBoard.upcoming.colPatient', 'Patient')}</TableHead>
-              <TableHead>{t('docBoard.upcoming.colDate', 'Date')}</TableHead>
-              <TableHead>{t('docBoard.upcoming.colStatus', 'Status')}</TableHead>
-              <TableHead>{t('docBoard.upcoming.colCase', 'Case')}</TableHead>
-              <TableHead className="text-center">{t('docBoard.upcoming.colActions', 'Actions')}</TableHead>
-              <TableHead className="text-right">{t('docBoard.upcoming.colPrintRx', 'Print Rx')}</TableHead>
+              <DocBoardTableHead>{t('docBoard.upcoming.colPatient', 'Patient')}</DocBoardTableHead>
+              <DocBoardTableHead>{t('docBoard.upcoming.colDate', 'Date')}</DocBoardTableHead>
+              <DocBoardTableHead>{t('docBoard.upcoming.colStatus', 'Status')}</DocBoardTableHead>
+              <DocBoardTableHead>{t('docBoard.upcoming.colCase', 'Case')}</DocBoardTableHead>
+              <DocBoardTableHead className="text-center">{t('docBoard.upcoming.colActions', 'Actions')}</DocBoardTableHead>
+              <DocBoardTableHead className="text-right">{t('docBoard.upcoming.colPrintRx', 'Print Rx')}</DocBoardTableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {messageRow ? (
               <TableRow className="hover:bg-transparent">
-                <TableCell colSpan={6} className="py-10 text-center">
-                  <p className="text-sm font-medium text-muted-foreground">{messageRow.text}</p>
-                  {messageRow.button && (
-                    <Button variant="outline" size="sm" className="mt-3" onClick={messageRow.button.run}>
-                      {messageRow.button.label}
-                    </Button>
-                  )}
+                <TableCell colSpan={6} className="p-0">
+                  <DocBoardEmptyState title={messageRow.text} icon={messageRow.icon} action={messageRow.button} />
                 </TableCell>
               </TableRow>
             ) : (
               visible.map((r) => (
-                <TableRow key={r.apt.appointmentId}>
-                  <TableCell>{patientCell(r)}</TableCell>
-                  <TableCell className="whitespace-nowrap">{dateLabel(r)}</TableCell>
-                  <TableCell>{statusCell(r)}</TableCell>
-                  <TableCell><CaseTag apt={r.apt} /></TableCell>
-                  <TableCell className="text-center">{actionsMenu(r)}</TableCell>
-                  <TableCell className="text-right">{printButton(r)}</TableCell>
+                <TableRow key={r.apt.appointmentId} className={DOCBOARD_BODY_ROW_CLASS}>
+                  <TableCell className={DOCBOARD_CELL_CLASS}>{patientCell(r)}</TableCell>
+                  <TableCell className={`${DOCBOARD_CELL_CLASS} whitespace-nowrap ${DOCBOARD_DATE_CLASS}`}>{dateLabel(r)}</TableCell>
+                  <TableCell className={DOCBOARD_CELL_CLASS}>{statusCell(r)}</TableCell>
+                  <TableCell className={DOCBOARD_CELL_CLASS}>{caseCell(r)}</TableCell>
+                  <TableCell className={`${DOCBOARD_CELL_CLASS} text-center`}>{actionsMenu(r)}</TableCell>
+                  <TableCell className={`${DOCBOARD_CELL_CLASS} text-right`}>{printButton(r)}</TableCell>
                 </TableRow>
               ))
             )}
           </TableBody>
         </Table>
-      </Card>
+      </DocBoardTableCard>
 
       {/* Small screens: one card per appointment */}
-      <div className="space-y-3 md:hidden">
+      <DocBoardTableCard className="md:hidden">
         {messageRow ? (
-          <Card className="p-6 text-center">
-            <p className="text-sm font-medium text-muted-foreground">{messageRow.text}</p>
-            {messageRow.button && (
-              <Button variant="outline" size="sm" className="mt-3" onClick={messageRow.button.run}>
-                {messageRow.button.label}
-              </Button>
-            )}
-          </Card>
+          <DocBoardEmptyState title={messageRow.text} icon={messageRow.icon} action={messageRow.button} />
         ) : (
-          visible.map((r) => (
-            <Card key={r.apt.appointmentId} className="space-y-3 p-4">
+          <div className={DOCBOARD_MOBILE_LIST_CLASS}>
+          {visible.map((r) => (
+            <div key={r.apt.appointmentId} className={DOCBOARD_MOBILE_ITEM_CLASS}>
               <div className="flex items-start justify-between gap-2">
                 {patientCell(r)}
-                <span className="shrink-0 text-sm font-semibold">{dateLabel(r)}</span>
+                <span className={`shrink-0 ${DOCBOARD_DATE_CLASS}`}>{dateLabel(r)}</span>
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 {statusCell(r)}
-                <CaseTag apt={r.apt} />
+                {caseCell(r)}
               </div>
               <div className="flex items-center justify-end gap-2">
                 {printButton(r)}
                 {actionsMenu(r)}
               </div>
-            </Card>
-          ))
+            </div>
+          ))}
+          </div>
         )}
-      </div>
+      </DocBoardTableCard>
 
       {!messageRow && totalPages > 1 && (
         <Pagination>

@@ -191,14 +191,14 @@ export const BillingPolicyConfig = () => {
                     angle: 60,
                     spread: 55,
                     origin: { x: 0 },
-                    colors: ['#4f46e5', '#10b981', '#fbbf24']
+                    colors: ['#0b6fcc', '#10b981', '#fbbf24']
                 });
                 confetti({
                     particleCount: 5,
                     angle: 120,
                     spread: 55,
                     origin: { x: 1 },
-                    colors: ['#4f46e5', '#10b981', '#fbbf24']
+                    colors: ['#0b6fcc', '#10b981', '#fbbf24']
                 });
 
                 if (Date.now() < end) {

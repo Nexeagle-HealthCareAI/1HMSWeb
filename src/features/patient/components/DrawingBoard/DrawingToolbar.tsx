@@ -12,7 +12,7 @@ const COLORS = [
     { label: 'Rose', value: '#f43f5e' },
     { label: 'Forest Green', value: '#16a34a' },
     { label: 'Emerald', value: '#10b981' },
-    { label: 'Purple', value: '#7c3aed' },
+    { label: 'Purple', value: '#085aa8' },
     { label: 'Orange', value: '#ea580c' },
     { label: 'Amber', value: '#d97706' },
     { label: 'Highlight Yellow', value: '#facc15' },

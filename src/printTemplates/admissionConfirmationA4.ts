@@ -16,11 +16,11 @@ export const buildAdmissionConfirmationA4 = (data: AdmissionConfirmationPrintDat
             @page { size: A4; margin: 0; }
             * { box-sizing: border-box; }
             body { font-family: 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif; color: #1e293b; margin: 0; padding: 14mm; font-size: 10pt; }
-            .head { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 3px solid #4f46e5; padding-bottom: 14px; }
+            .head { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 3px solid #0b6fcc; padding-bottom: 14px; }
             .h-name { font-size: 20pt; font-weight: 800; color: #0f172a; letter-spacing: -.3px; margin: 0; }
             .h-sub { font-size: 8.5pt; color: #64748b; margin: 3px 0 0; line-height: 1.5; }
             .title { text-align: right; }
-            .title .t { font-size: 17pt; font-weight: 800; color: #4f46e5; letter-spacing: 1px; }
+            .title .t { font-size: 17pt; font-weight: 800; color: #0b6fcc; letter-spacing: 1px; }
             .parties { display: flex; justify-content: space-between; gap: 24px; margin-top: 20px; }
             .parties .box { flex: 1; }
             .label { font-size: 7.5pt; text-transform: uppercase; letter-spacing: 1px; color: #94a3b8; font-weight: 700; margin-bottom: 4px; }

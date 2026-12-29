@@ -46,11 +46,11 @@ export const buildSurgeryCaseA4 = (data: SurgeryCasePrintData, settings: PrintSe
             @page { size: A4; margin: 0; }
             * { box-sizing: border-box; }
             body { font-family: 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif; color: #1e293b; margin: 0; padding: 14mm; font-size: 10pt; }
-            .head { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 3px solid #4f46e5; padding-bottom: 14px; }
+            .head { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 3px solid #0b6fcc; padding-bottom: 14px; }
             .h-name { font-size: 19pt; font-weight: 800; color: #0f172a; letter-spacing: -.3px; margin: 0; }
             .h-sub { font-size: 8.5pt; color: #64748b; margin: 3px 0 0; line-height: 1.5; }
             .title { text-align: right; }
-            .title .t { font-size: 15pt; font-weight: 800; color: #4f46e5; letter-spacing: 1px; }
+            .title .t { font-size: 15pt; font-weight: 800; color: #0b6fcc; letter-spacing: 1px; }
             .title .s { font-size: 8pt; color: #94a3b8; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; margin-top: 2px; }
             .parties { display: flex; justify-content: space-between; gap: 24px; margin-top: 18px; }
             .parties .box { flex: 1; }
@@ -61,7 +61,7 @@ export const buildSurgeryCaseA4 = (data: SurgeryCasePrintData, settings: PrintSe
             .adm-meta td.k { color: #94a3b8; padding-right: 14px; text-transform: uppercase; font-size: 7.5pt; letter-spacing: .5px; }
             .adm-meta td.v { color: #0f172a; font-weight: 700; text-align: right; }
             .panel { margin-top: 18px; border: 1px solid #eef2f7; border-radius: 8px; padding: 12px 14px; break-inside: avoid; }
-            .panel-title { font-size: 8pt; text-transform: uppercase; letter-spacing: 1px; color: #4f46e5; font-weight: 800; margin-bottom: 8px; }
+            .panel-title { font-size: 8pt; text-transform: uppercase; letter-spacing: 1px; color: #0b6fcc; font-weight: 800; margin-bottom: 8px; }
             .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 20px; }
             .cell .k { font-size: 7.5pt; text-transform: uppercase; letter-spacing: .8px; color: #94a3b8; font-weight: 700; }
             .cell .v { font-size: 9.5pt; color: #0f172a; font-weight: 600; margin-top: 2px; }

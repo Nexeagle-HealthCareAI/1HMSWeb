@@ -170,7 +170,7 @@ export const buildDischargeTemplateBoundPreview = async ({ templateFile, margins
     const sizeHeading = sizeBase + 1.5;
     const lineHeight = sizeBase * 1.45;
     const textColor = hexToPdfRgb(typography.color);
-    const accentColor = hexToPdfRgb('#4f46e5');
+    const accentColor = hexToPdfRgb('#0b6fcc');
 
     const leftPad = mmToPt(margins.left);
     const rightPad = mmToPt(margins.right);
@@ -479,7 +479,7 @@ export const buildDischargeTemplateBoundPreview = async ({ templateFile, margins
             nextVisitDrawn = true;
             const date = valueIfShown('followUpDate');
             const text = valueIfShown('followUpInstructions');
-            if (date || text) await drawBox({ title: 'Next visit', big: date, text, translated: text ? translatedFor('followUpInstructions') : undefined, borderHex: '#4f46e5', fillHex: '#eef2ff' });
+            if (date || text) await drawBox({ title: 'Next visit', big: date, text, translated: text ? translatedFor('followUpInstructions') : undefined, borderHex: '#0b6fcc', fillHex: '#eef2ff' });
             continue;
         }
         if (f.key === 'warningSigns') {

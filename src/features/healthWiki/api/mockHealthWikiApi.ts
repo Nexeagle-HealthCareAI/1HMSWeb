@@ -16,7 +16,7 @@ type Stored = ArticleDetail;
 const seed = (): Stored[] => [
   {
     slug: 'high-blood-pressure', type: 'MEDICAL', title: 'Living with High Blood Pressure', description: 'What the numbers mean, and daily habits that help keep them in range.',
-    coverImageUrl: gradient('#6366F1', '#0EA5E9'), coverImageAlt: 'Abstract blue gradient', authorName: 'NexEagle content team', waitingDays: 4, views: null, likes: null,
+    coverImageUrl: gradient('#2580D4', '#0EA5E9'), coverImageAlt: 'Abstract blue gradient', authorName: 'NexEagle content team', waitingDays: 4, views: null, likes: null,
     publishedAt: null, updatedAt: iso(4), relatedConditionSlug: 'hypertension', disclosure: null, references: 'World Health Organization. Hypertension fact sheet.\nICMR. Guidelines for management of hypertension.',
     content: '## Know your numbers\n\nA normal reading is below **120/80**. Readings above **140/90** on two visits usually need treatment.\n\n## Daily habits that help\n\n- Cut salt to under 5 g a day\n- Walk 30 minutes, five days a week\n- Check your pressure at home, at the same time each day\n\n> Do not stop a prescribed medicine without asking your doctor.',
     reviewer: REVIEWER, status: 'IN_REVIEW', canDecide: true, dailyViews: [],
@@ -30,14 +30,14 @@ const seed = (): Stored[] => [
   },
   {
     slug: 'diabetes-type-2', type: 'MEDICAL', title: 'Understanding Type 2 Diabetes', description: 'A plain-language guide to symptoms, causes and management.',
-    coverImageUrl: gradient('#4F46E5', '#0E9F6E'), coverImageAlt: 'Abstract indigo and green gradient', authorName: 'NexEagle content team', waitingDays: null, views: 842, likes: 61,
+    coverImageUrl: gradient('#0B6FCC', '#0E9F6E'), coverImageAlt: 'Abstract indigo and green gradient', authorName: 'NexEagle content team', waitingDays: null, views: 842, likes: 61,
     publishedAt: iso(9), updatedAt: iso(9), relatedConditionSlug: 'diabetes', disclosure: null, references: null,
     content: '## What is Type 2 Diabetes?\n\nYour body cannot use insulin well, so sugar builds up in your blood.\n\n## Common symptoms\n\n- Increased thirst\n- Frequent urination\n- **Slow-healing** wounds',
     reviewer: REVIEWER, status: 'PUBLISHED', canDecide: false, dailyViews: [22, 31, 28, 40, 35, 52, 61, 48, 57, 66, 71, 64, 80, 94],
   },
   {
     slug: 'insulin-storage', type: 'MEDICAL', title: 'How to Store and Inject Insulin', description: 'Keep insulin effective: storage, travel and injection-site tips.',
-    coverImageUrl: gradient('#14B8A6', '#6366F1'), coverImageAlt: 'Abstract teal and violet gradient', authorName: 'Arjun Mehta', waitingDays: null, views: 319, likes: 27,
+    coverImageUrl: gradient('#14B8A6', '#2580D4'), coverImageAlt: 'Abstract teal and violet gradient', authorName: 'Arjun Mehta', waitingDays: null, views: 319, likes: 27,
     publishedAt: iso(20), updatedAt: iso(20), relatedConditionSlug: 'diabetes', disclosure: null, references: null,
     content: '## Storage\n\nKeep unopened insulin in the fridge. In-use pens stay at room temperature for up to 28 days.',
     reviewer: REVIEWER, status: 'PUBLISHED', canDecide: false, dailyViews: [10, 14, 9, 18, 22, 15, 19, 24, 21, 30, 26, 28, 33, 29],

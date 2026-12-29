@@ -44,11 +44,11 @@ export const buildInvoiceA4 = (data: InvoicePrintData, settings: PrintSettings):
             * { box-sizing: border-box; }
             body { font-family: 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif; color: #1e293b; margin: 0; padding: 14mm; font-size: 10pt; position: relative; }
             .watermark { position: fixed; top: 42%; left: 50%; transform: translate(-50%,-50%) rotate(-24deg); font-size: 70pt; font-weight: 800; color: rgba(79,70,229,0.06); letter-spacing: 6px; z-index: 0; }
-            .head { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 3px solid #4f46e5; padding-bottom: 14px; position: relative; z-index: 1; }
+            .head { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 3px solid #0b6fcc; padding-bottom: 14px; position: relative; z-index: 1; }
             .h-name { font-size: 20pt; font-weight: 800; color: #0f172a; letter-spacing: -.3px; margin: 0; }
             .h-sub { font-size: 8.5pt; color: #64748b; margin: 3px 0 0; line-height: 1.5; }
             .title { text-align: right; }
-            .title .t { font-size: 17pt; font-weight: 800; color: #4f46e5; letter-spacing: 1px; }
+            .title .t { font-size: 17pt; font-weight: 800; color: #0b6fcc; letter-spacing: 1px; }
             .badge { display: inline-block; border-radius: 999px; padding: 3px 12px; font-size: 8pt; font-weight: 700; text-transform: uppercase; letter-spacing: .8px; background: ${st.bg}; color: ${st.fg}; border: 1px solid ${st.bd}; margin-top: 6px; }
             .parties { display: flex; justify-content: space-between; gap: 24px; margin-top: 20px; position: relative; z-index: 1; }
             .parties .box { flex: 1; }
@@ -59,7 +59,7 @@ export const buildInvoiceA4 = (data: InvoicePrintData, settings: PrintSettings):
             .inv-meta td.k { color: #94a3b8; padding-right: 14px; text-transform: uppercase; font-size: 7.5pt; letter-spacing: .5px; }
             .inv-meta td.v { color: #0f172a; font-weight: 700; text-align: right; }
             table.items { width: 100%; border-collapse: collapse; margin-top: 22px; position: relative; z-index: 1; }
-            table.items thead th { background: #4f46e5; color: #fff; text-align: left; font-size: 8pt; text-transform: uppercase; letter-spacing: .6px; padding: 9px 10px; }
+            table.items thead th { background: #0b6fcc; color: #fff; text-align: left; font-size: 8pt; text-transform: uppercase; letter-spacing: .6px; padding: 9px 10px; }
             table.items thead th:first-child { border-top-left-radius: 8px; }
             table.items thead th:last-child { border-top-right-radius: 8px; }
             table.items td { padding: 9px 10px; border-bottom: 1px solid #eef2f7; font-size: 9.5pt; }
@@ -68,7 +68,7 @@ export const buildInvoiceA4 = (data: InvoicePrintData, settings: PrintSettings):
             .totals td { padding: 5px 0; font-size: 9.5pt; }
             .totals td.k { color: #64748b; }
             .totals td.v { text-align: right; font-weight: 600; color: #0f172a; }
-            .totals .grand td { border-top: 2px solid #4f46e5; padding-top: 10px; font-size: 13pt; font-weight: 800; color: #4f46e5; }
+            .totals .grand td { border-top: 2px solid #0b6fcc; padding-top: 10px; font-size: 13pt; font-weight: 800; color: #0b6fcc; }
             .totals .paid td.v { color: #047857; }
             .totals .due td { border-top: 1px solid #e2e8f0; padding-top: 8px; font-weight: 800; }
             .totals .due td.v { color: ${data.balanceDue > 0 ? '#b91c1c' : '#047857'}; }
