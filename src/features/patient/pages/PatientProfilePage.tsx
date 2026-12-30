@@ -35,6 +35,9 @@ import { PastVisitsPanel, formatVisitDate } from '../components/consult/PastVisi
 import { PastPrescriptionView } from '../components/consult/PastPrescriptionView';
 import { repeatMedicines } from '../components/consult/pastVisits';
 import { ToastAction } from '@/components/ui/toast';
+import { VoiceControl } from '../components/consult/VoiceControl';
+import { VoiceTranscriptPanel } from '../components/consult/VoiceTranscriptPanel';
+import { useVoiceRecorder } from '../components/consult/useVoiceRecorder';
 import { useSubscriptionReadOnly } from '@/features/subscription/hooks/useSubscriptionReadOnly';
 import { InkRxPad } from '@/features/patient/components/DrawingBoard/InkRxPad';
 import { prescriptionFieldConfigApi } from '@/features/doctor/services/prescriptionFieldConfigApi';
@@ -240,8 +243,30 @@ export const PatientProfilePage: React.FC = () => {
     setInkRxOpen(false);
     if (m === 'voice') { setVoiceOpen(true); } else { setVoiceOpen(false); }
   };
+  const chooseWriteMode = (m: 'type' | 'voice') => {
+    // Switching to Type while recording stops and fills, so nothing said is lost.
+    if (m === 'type' && voiceLive) voice.stop();
+    chooseMode(m);
+  };
 
   const inkRxAppointmentId = appointmentId || activeAppointmentId || '';
+
+  // Voice (consult pad redesign, step 5): control in the top bar; the whole recording is sent once
+  // after Stop & fill and the page fills, with each filled item amber until checked.
+  const [voicePending, setVoicePending] = useState(0);
+  const [transcriptOpen, setTranscriptOpen] = useState(false);
+  const [voiceConsented, setVoiceConsented] = useState(false);
+  const voice = useVoiceRecorder({
+    hospitalId: hospitalId || '',
+    doctorId: doctorId || '',
+    patientId: patient?.id,
+    onResult: res => {
+      const filled = ePrescriptionPadRef.current?.applyVoice(res.fields) ?? 0;
+      if (!filled) toast({ title: t('consultPad.voiceNothing', 'Nothing to fill'), description: t('consultPad.voiceNothingHint', 'Voice did not find prescription details. See the transcript.') });
+    },
+  });
+  const voiceLive = voice.phase === 'recording' || voice.phase === 'paused';
+  const showVoiceBar = writeMode === 'voice' || voice.phase === 'processing' || voicePending > 0;
 
   // The card owns vitals; this keeps the pad's copy (used by draft, submit and print) in step with it.
   const syncPadVitals = useCallback(() => ePrescriptionPadRef.current?.reloadVitals(), []);
@@ -385,7 +410,7 @@ export const PatientProfilePage: React.FC = () => {
             {/* Top bar (D16): Back to queue, and the Type / Voice switch beside it (no Handwrite on the consult page). */}
             {patient && (
               <div className="bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 shadow-sm sticky top-0 z-20" data-testid="consult-topbar">
-                <div className="px-3 sm:px-6 py-3 flex items-center gap-3 text-gray-900 dark:text-gray-50">
+                <div className="px-3 sm:px-6 py-3 flex flex-wrap items-center gap-3 text-gray-900 dark:text-gray-50">
                   <Button variant="outline" size="sm" onClick={() => navigate(-1)} className="h-10 gap-1.5 rounded-[10px] border-[#CBD5E1] dark:border-gray-700" data-testid="back-to-queue">
                     <ArrowLeft className="h-4 w-4" />
                     {t('consultPad.backToQueue', 'Back to queue')}
@@ -400,7 +425,7 @@ export const PatientProfilePage: React.FC = () => {
                         type="button"
                         aria-pressed={writeMode === id}
                         data-testid={`mode-${id}`}
-                        onClick={() => chooseMode(id)}
+                        onClick={() => chooseWriteMode(id)}
                         className={`h-10 rounded-[9px] px-4 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${writeMode === id
                           ? 'bg-[#4F46E5] text-white hover:bg-[#4338CA]'
                           : 'text-[#0F172A] dark:text-gray-300 hover:bg-accent hover:text-accent-foreground'}`}
@@ -409,6 +434,30 @@ export const PatientProfilePage: React.FC = () => {
                       </button>
                     ))}
                   </div>
+                  {showVoiceBar && (
+                    <VoiceControl
+                      className="order-last basis-full xl:order-none xl:basis-auto"
+                      phase={voice.phase}
+                      seconds={voice.seconds}
+                      error={voice.error}
+                      mode={voice.mode}
+                      onModeChange={voice.setMode}
+                      language={voice.language}
+                      onLanguageChange={voice.setLanguage}
+                      consented={voiceConsented}
+                      onConsentedChange={setVoiceConsented}
+                      online={typeof navigator === 'undefined' || navigator.onLine}
+                      pendingCount={voicePending}
+                      hasTranscript={Boolean(voice.transcript)}
+                      transcriptOpen={transcriptOpen}
+                      onStart={() => { setTranscriptOpen(false); void voice.start(); }}
+                      onPause={voice.pause}
+                      onResume={voice.resume}
+                      onStop={voice.stop}
+                      onConfirmAll={() => ePrescriptionPadRef.current?.confirmAllVoice()}
+                      onToggleTranscript={() => setTranscriptOpen(o => !o)}
+                    />
+                  )}
                   <span
                     className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground"
                     data-testid="save-status"
@@ -509,12 +558,16 @@ export const PatientProfilePage: React.FC = () => {
                     onSaveStatusChange={setSaveStatus}
                     onLabNewCountChange={setLabNewCount}
                     onCompletenessChange={setPadMissing}
+                    onVoicePendingChange={setVoicePending}
                     appointmentId={appointmentId || activeAppointmentId || undefined}
                   />
                   </div>
                 </div>
                 {/* "Add to this visit" (consult pad redesign): beside the pad from laptop width, below it on tablet and phone. */}
                 <div className="px-3 pb-4 sm:px-6 lg:px-0 lg:pt-4 [grid-area:rail]">
+                  {transcriptOpen && voice.transcript && (
+                    <VoiceTranscriptPanel className="mb-3" transcript={voice.transcript} onClose={() => setTranscriptOpen(false)} />
+                  )}
                   <AddToVisitRail
                     onInvestigations={() => ePrescriptionPadRef.current?.openInvestigations()}
                     onLabReports={() => ePrescriptionPadRef.current?.openLabReports()}
@@ -561,11 +614,13 @@ export const PatientProfilePage: React.FC = () => {
           {activeTab === 'prescriptions' && patient && (
             <div className="flex-none border-t border-border bg-background px-3 sm:px-6 py-3 flex flex-wrap items-center justify-end gap-2" data-testid="end-bar">
               <p
-                className={`mr-auto min-w-0 basis-full text-[13px] font-semibold sm:basis-auto ${padMissing.length ? 'text-[#92400E] dark:text-amber-300' : 'text-[#047857] dark:text-emerald-400'}`}
+                className={`mr-auto min-w-0 basis-full text-[13px] font-semibold sm:basis-auto ${padMissing.length || voicePending ? 'text-[#92400E] dark:text-amber-300' : 'text-[#047857] dark:text-emerald-400'}`}
                 role="status"
                 data-testid="end-bar-status"
               >
-                {padMissing.length
+                {voicePending > 0 && t('consultPad.voiceToCheck', '{{count}} item(s) from voice to check', { count: voicePending })}
+                {voicePending > 0 && padMissing.length > 0 && ' · '}
+                {voicePending > 0 && !padMissing.length ? null : padMissing.length
                   ? t('consultPad.notWrittenYet', 'Not written yet: {{items}}', { items: padMissing.map(m => missingLabel[m]).join(', ') })
                   : t('consultPad.readyToComplete', 'Ready to complete')}
               </p>

@@ -580,6 +580,10 @@ export interface EPrescriptionPadRef {
    * today's line and shows the past dosing on it. Returns counts and an undo for the toast.
    */
   repeatPastMedicines: (meds: RepeatMedicine[], label: string) => { added: number; matched: number; undo: () => void };
+  /** Voice (step 5): fills the page from the voice API and marks what it filled in amber until checked. */
+  applyVoice: (fields: VoiceRxFields) => number;
+  /** Voice: clears every amber "From voice" mark. */
+  confirmAllVoice: () => void;
 }
 
 /** What the page's end bar reports as not written yet. */
@@ -598,6 +602,8 @@ interface EPrescriptionPadProps {
   onVoiceOpenChange?: (open: boolean) => void;
   /** End bar status line: which of complaint, diagnosis and medicines are still empty. */
   onCompletenessChange?: (missing: PadMissingItem[]) => void;
+  /** Voice (step 5): how many voice-filled items still wait for "Looks right". */
+  onVoicePendingChange?: (count: number) => void;
   /** Consult pad redesign: the sections sit on the prescription page the parent draws above them. */
   paperMode?: boolean;
 }
@@ -658,7 +664,7 @@ const MedicineInfoPanel: React.FC<{ entry: MedicineInfoResponse | 'loading' | 'e
   );
 };
 
-const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(({ prescriptionFieldPreferences, appointmentId: propAppointmentId, hideVitalsSection = false, onSaveStatusChange, onLabNewCountChange, voiceOpen, onVoiceOpenChange, onCompletenessChange, paperMode = false }, ref) => {
+const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(({ prescriptionFieldPreferences, appointmentId: propAppointmentId, hideVitalsSection = false, onSaveStatusChange, onLabNewCountChange, voiceOpen, onVoiceOpenChange, onCompletenessChange, onVoicePendingChange, paperMode = false }, ref) => {
   const { patientId } = useParams<{ patientId: string }>();
   const [searchParams] = useSearchParams();
 
@@ -790,6 +796,8 @@ const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(
     openAdmission: () => setAdmissionOpen(true),
     applyFields: (fields: VoiceRxFields) => applyVoiceRx(fields),
     repeatPastMedicines: (meds: RepeatMedicine[], label: string) => repeatPastMedicines(meds, label),
+    applyVoice: (fields: VoiceRxFields) => applyVoice(fields),
+    confirmAllVoice: () => { setVoiceMarks({}); setVoiceMedNotes({}); },
     openSection: (fieldId: string) => {
       const layout = layoutByKey.get(fieldId);
       const field = finalFieldConfigs.find(f => f.id === fieldId);
@@ -2184,7 +2192,13 @@ const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(
 
   // Apply parsed Voice Rx fields into the pad, keeping the multi-select chip state and the saved
   // strings in sync. Everything is appended (never replaced) so the doctor's existing entries stay.
-  const applyVoiceRx = (vf: VoiceRxFields) => {
+  const applyVoiceRx = (vf: VoiceRxFields): string[] => {
+    const stamp = Date.now();
+    const newMeds = (vf.medications || []).filter(m => (m.name || '').trim()).map((m, i) => ({
+      id: `rx_${stamp}_${i}_${Math.floor(Math.random() * 100000)}`,
+      name: m.name || '', dosage: m.dose || '', route: '', frequency: m.frequency || '',
+      timing: '', duration: m.duration || '', durationUnit: '', saltName: '', instructions: m.instructions || '',
+    }));
     const join = (arr: string[]) => arr.filter(Boolean).join('; ');
     const newCC = vf.chiefComplaint ? [...selectedChiefComplaints, vf.chiefComplaint] : selectedChiefComplaints;
     const newHist = vf.history ? [...selectedHistoryItems, vf.history] : selectedHistoryItems;
@@ -2210,14 +2224,9 @@ const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(
         ? (prev.systemicExamination ? `${prev.systemicExamination}\n${vf.systemicExamination}` : vf.systemicExamination)
         : prev.systemicExamination,
       orders: { investigations: newInv, procedures: newProc },
-      medications: [
-        ...prev.medications,
-        ...(vf.medications || []).filter(m => (m.name || '').trim()).map(m => ({
-          id: `rx_${Date.now()}_${Math.floor(Math.random() * 100000)}`,
-          name: m.name || '', dosage: m.dose || '', route: '', frequency: m.frequency || '',
-          timing: '', duration: m.duration || '', durationUnit: '', saltName: '', instructions: m.instructions || '',
-        })),
-      ],
+      medications: newMeds.length
+        ? [...prev.medications.filter(m => m.name.trim()), ...newMeds, ...prev.medications.filter(m => !m.name.trim())]
+        : prev.medications,
       nonPharmacologicalAdvice: [
         ...prev.nonPharmacologicalAdvice,
         ...(vf.advice || []).filter(a => (a.advice || '').trim()).map(a => ({
@@ -2228,7 +2237,50 @@ const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(
         ? { ...prev.followUp, reason: [vf.followUp?.followUpOn, vf.followUp?.reason].filter(Boolean).join(' — ') || prev.followUp.reason }
         : prev.followUp,
     }));
+    return newMeds.map(m => m.id);
   };
+
+  // Voice (consult pad redesign, step 5): what voice filled stays amber with "Looks right" until the doctor checks it.
+  const [voiceMarks, setVoiceMarks] = useState<Record<string, true>>({});
+  const [voiceMedNotes, setVoiceMedNotes] = useState<Record<string, string[]>>({});
+  const applyVoice = (vf: VoiceRxFields): number => {
+    const medIds = applyVoiceRx(vf);
+    const filled: string[] = [];
+    const has = (v?: string) => Boolean((v || '').trim());
+    if (has(vf.chiefComplaint)) filled.push('chiefComplaint');
+    if (has(vf.history)) filled.push('history');
+    if (has(vf.examination)) filled.push('examination');
+    if (has(vf.systemicExamination)) filled.push('systemicExamination');
+    if (has(vf.diagnosis)) filled.push('diagnosis');
+    if (vf.investigations?.length) filled.push('investigations');
+    if (vf.procedures?.length) filled.push('procedures');
+    if ((vf.advice || []).some(a => has(a.advice))) filled.push('nonPharmacologicalAdvice');
+    if (has(vf.followUp?.followUpOn) || has(vf.followUp?.reason)) filled.push('followUp');
+    if (filled.length) setVoiceMarks(prev => ({ ...prev, ...Object.fromEntries(filled.map(k => [k, true as const])) }));
+    const meds = (vf.medications || []).filter(m => has(m.name));
+    if (medIds.length) {
+      setVoiceMedNotes(prev => ({
+        ...prev,
+        ...Object.fromEntries(medIds.map((id, i) => {
+          const m = meds[i] || {};
+          const missing = [!has(m.dose) && 'dose', !has(m.frequency) && 'frequency', !has(m.duration) && 'duration'].filter(Boolean) as string[];
+          return [id, missing];
+        })),
+      }));
+    }
+    return filled.length + medIds.length;
+  };
+  const voicePendingCount = Object.keys(voiceMarks).length
+    + Object.keys(voiceMedNotes).filter(id => prescriptionData.medications.some(m => m.id === id)).length;
+  useEffect(() => { onVoicePendingChange?.(voicePendingCount); }, [voicePendingCount, onVoicePendingChange]);
+  const confirmVoiceSection = (fieldId: string) => {
+    if (fieldId === 'medications') { setVoiceMedNotes({}); return; }
+    setVoiceMarks(prev => { const next = { ...prev }; delete next[fieldId]; return next; });
+  };
+  const confirmVoiceMed = (id: string) => setVoiceMedNotes(prev => { const next = { ...prev }; delete next[id]; return next; });
+  const voiceMissingText = (missing: string[]) => missing.map(k => (
+    k === 'dose' ? t('consultPad.medDose', 'Dose') : k === 'frequency' ? t('consultPad.medFrequency', 'Frequency') : t('consultPad.medDuration', 'Duration')
+  )).join(', ');
 
   // Repeat Rx from Past visits (consult pad redesign, step 4). A medicine already on today's page is
   // not added again; its line shows the past dosing with "Use <date> dose" (today's dose kept until then).
@@ -2430,10 +2482,14 @@ const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(
 
     const saveStatus = sectionSaveStatus[fieldId === 'vitals' ? 'vitalsJson' : fieldId];
     const summary = sectionSummary(fieldId, prescriptionData, customFieldValues);
+    const voiceMedCount = fieldId === 'medications'
+      ? Object.keys(voiceMedNotes).filter(id => prescriptionData.medications.some(m => m.id === id)).length
+      : 0;
+    const fromVoice = paperMode && (voiceMarks[fieldId] || voiceMedCount > 0);
 
     return (
       <div key={fieldId} data-testid={`rx-row-${fieldId}`} style={layout ? { order: layout.order } : undefined} className={paperMode
-        ? 'border-b border-[#F1F5F9] sm:scroll-mt-56 dark:border-gray-800'
+        ? `border-b border-[#F1F5F9] sm:scroll-mt-56 dark:border-gray-800 ${fromVoice ? 'rounded-[10px] bg-[#FFFBEB] px-2 dark:bg-amber-900/10' : ''}`
         : `-mt-px border border-border bg-card sm:scroll-mt-56 ${isOpen ? 'border-l-4 border-l-[#4F46E5]' : ''}`}>
         <div className="flex items-start gap-2">
         <button
@@ -2477,6 +2533,21 @@ const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(
           </button>
         )}
         </div>
+        {fromVoice && (
+          <div className="flex flex-wrap items-center gap-2 pb-2 text-xs text-[#92400E] sm:pl-40 dark:text-amber-200" data-testid={`voice-mark-${fieldId}`}>
+            <span>{voiceMedCount > 0
+              ? t('consultPad.voiceFromMeds', 'From voice · {{count}} medicine(s) to check', { count: voiceMedCount })
+              : t('consultPad.voiceFrom', 'From voice')}</span>
+            <button
+              type="button"
+              onClick={() => confirmVoiceSection(fieldId)}
+              className="min-h-[30px] rounded-lg border border-[#92400E] bg-white px-2.5 font-semibold text-[#92400E] hover:bg-[#FEF3C7] dark:bg-gray-900"
+              data-testid={`voice-ok-${fieldId}`}
+            >
+              {voiceMedCount > 0 ? t('consultPad.voiceAllRight', 'All look right') : t('consultPad.voiceLooksRight', 'Looks right')}
+            </button>
+          </div>
+        )}
         {alwaysVisible && <div className={`${paperMode ? 'pb-3 sm:pl-40' : 'px-4 pb-3'} empty:hidden`}>{alwaysVisible}</div>}
         <div hidden={!isOpen} className={`${paperMode ? 'pb-4 sm:pl-40' : 'px-4 pb-4'} [&>div]:border-0 [&>div]:bg-transparent [&>div]:p-0`}>
           {content}
@@ -2772,14 +2843,14 @@ const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(
                 />
                 {/* D73/D74: "Prescription" heading line with Customize pad on the right. Voice is in the page's
                     Type / Voice / Handwrite switch (D16). Timeline waits for the history panel (D81). */}
-                <VoiceRxSheet
+                {!paperMode && <VoiceRxSheet
                   open={voiceOpen}
                   onOpenChange={onVoiceOpenChange}
                   hospitalId={getHospitalId?.() || ''}
                   doctorId={getDoctorId() || ''}
                   patientId={resolvedPatientId}
                   onApply={applyVoiceRx}
-                />
+                />}
                 <PadCustomizeDialog
                   open={padCustomizeOpen}
                   onOpenChange={setPadCustomizeOpen}
@@ -4866,6 +4937,18 @@ const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(
                                 ×
                               </button>
                             </div>
+                            {voiceMedNotes[medication.id] && (
+                              <div className="ml-6 mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-[#FCD34D] bg-[#FFFBEB] px-2.5 py-1.5 text-[13px] text-[#92400E] dark:border-amber-700 dark:bg-amber-900/20 dark:text-amber-200" data-testid={`med-voice-note-${index}`}>
+                                <span className="min-w-0 flex-[1_1_200px]">
+                                  {voiceMedNotes[medication.id].length
+                                    ? t('consultPad.voiceMedMissing', 'From voice · {{fields}} not said', { fields: voiceMissingText(voiceMedNotes[medication.id]) })
+                                    : t('consultPad.voiceFrom', 'From voice')}
+                                </span>
+                                <button type="button" onClick={() => confirmVoiceMed(medication.id)} className="min-h-[30px] rounded-lg border border-[#92400E] bg-white px-2.5 font-semibold text-[#92400E] hover:bg-[#FEF3C7] dark:bg-gray-900" data-testid={`med-voice-ok-${index}`}>
+                                  {t('consultPad.voiceLooksRight', 'Looks right')}
+                                </button>
+                              </div>
+                            )}
                             {repeatNotes[medication.id] && (() => {
                               const note = repeatNotes[medication.id];
                               const line = [note.med.name, note.med.dose, note.med.frequency, note.med.duration, note.med.instructions].filter(Boolean).join(' · ');

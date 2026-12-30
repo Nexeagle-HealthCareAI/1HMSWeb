@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { PatientProfilePage } from './PatientProfilePage';
 import { patientProfileApi, type PatientProfileData } from '../services/patientProfileApi';
 import { timelineApi, type TimelineApiResponse, type TimelineEventData } from '../services/timelineApi';
+import { voiceRxApi } from '../services/voiceRxApi';
 import { vitalsApi, type PatientVitalsResponse } from '../services/vitalsApi';
 import { eprescriptionApi, type EPrescriptionDraftReq, type LookupDetailsResponse } from '../services/eprescriptionApi';
 import { prescriptionFieldConfigApi } from '@/features/doctor/services/prescriptionFieldConfigApi';
@@ -85,6 +86,25 @@ timelineApi.getEvents = async (): Promise<TimelineApiResponse> => {
         privateNotes: 'Other doctor note (must not show)',
       }),
     ] }],
+  };
+};
+
+// Voice (step 5): a sample answer from the voice API, nothing sent to the server.
+voiceRxApi.parse = async () => {
+  await new Promise(r => setTimeout(r, 1200));
+  return {
+    success: true, message: 'ok',
+    transcript: 'Speaker 0: Teen din se bukhar aur khansi, gale mein dard.\nSpeaker 0: Throat congested, chest clear.\nSpeaker 0: Cetirizine 10, raat ko ek, paanch din. Azithromycin 500, din mein ek baar.\nSpeaker 0: CBC karwa lijiye. Garam paani, aaram. Paanch din baad dikhaiye.',
+    fields: {
+      chiefComplaint: 'Sore throat', examination: 'Throat congested, chest clear',
+      investigations: ['CBC'],
+      medications: [
+        { name: 'Cetirizine 10 mg', dose: '1 tab', frequency: '0-0-1', duration: '5 days', instructions: 'At bedtime' },
+        { name: 'Azithromycin 500 mg', dose: '1 tab', frequency: '1-0-0' },
+      ],
+      advice: [{ advice: 'Warm fluids' }, { advice: 'Rest' }],
+      followUp: { followUpOn: '5 days' },
+    },
   };
 };
 
