@@ -70,17 +70,17 @@ const errorText = (e: unknown, fallback: string) => {
 
 export const connectedAppsApi = {
   list: async (hospitalId: string): Promise<ConnectedApp[]> =>
-    (await apiClient.get('/connected-apps', { params: { hospitalId } })).data.items ?? [],
+    ((await apiClient.get('/connected-apps', { params: { hospitalId } })) as { items?: ConnectedApp[] })?.items ?? [],
   doctors: async (hospitalId: string): Promise<DoctorOption[]> =>
-    (await apiClient.get('/connected-apps/doctors', { params: { hospitalId } })).data.items ?? [],
+    ((await apiClient.get('/connected-apps/doctors', { params: { hospitalId } })) as { items?: DoctorOption[] })?.items ?? [],
   create: async (hospitalId: string, scopes: LinkScopes, appName = 'NexMarket'): Promise<{ id: string; key: string; keyHint: string; permissions: string[] }> =>
-    (await apiClient.post('/connected-apps', { hospitalId, appName, scopes })).data,
+    (await apiClient.post('/connected-apps', { hospitalId, appName, scopes })),
   setScopes: async (hospitalId: string, id: string, scopes: LinkScopes) =>
-    (await apiClient.put(`/connected-apps/${id}/scopes`, { hospitalId, scopes })).data,
-  pause: async (hospitalId: string, id: string) => (await apiClient.post(`/connected-apps/${id}/pause`, { hospitalId })).data,
-  resume: async (hospitalId: string, id: string) => (await apiClient.post(`/connected-apps/${id}/resume`, { hospitalId })).data,
-  revoke: async (hospitalId: string, id: string) => (await apiClient.post(`/connected-apps/${id}/revoke`, { hospitalId })).data,
+    (await apiClient.put(`/connected-apps/${id}/scopes`, { hospitalId, scopes })),
+  pause: async (hospitalId: string, id: string) => (await apiClient.post(`/connected-apps/${id}/pause`, { hospitalId })),
+  resume: async (hospitalId: string, id: string) => (await apiClient.post(`/connected-apps/${id}/resume`, { hospitalId })),
+  revoke: async (hospitalId: string, id: string) => (await apiClient.post(`/connected-apps/${id}/revoke`, { hospitalId })),
   activity: async (hospitalId: string, id: string, page = 1): Promise<{ items: ActivityRow[]; more: boolean }> =>
-    (await apiClient.get(`/connected-apps/${id}/activity`, { params: { hospitalId, page } })).data,
+    (await apiClient.get(`/connected-apps/${id}/activity`, { params: { hospitalId, page } })),
   errorText,
 };

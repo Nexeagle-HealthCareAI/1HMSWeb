@@ -29,9 +29,9 @@ beforeEach(() => {
   get.mockReset(); post.mockReset(); put.mockReset(); toast.mockClear();
   apps = [];
   get.mockImplementation(async (url: string) => {
-    if (url === '/connected-apps') return { data: { items: apps } };
-    if (url === '/connected-apps/doctors') return { data: { items: [{ id: 'd-1', name: 'Dr Md Taquedis Noori' }] } };
-    return { data: { items: [], more: false } };
+    if (url === '/connected-apps') return { items: apps };
+    if (url === '/connected-apps/doctors') return { items: [{ id: 'd-1', name: 'Dr Md Taquedis Noori' }] };
+    return { items: [], more: false };
   });
 });
 
@@ -45,7 +45,7 @@ describe('Connected apps', () => {
   });
 
   it('sends only what was ticked and shows the key once', async () => {
-    post.mockResolvedValue({ data: { id: 'k-1', key: 'hms_link_TESTVALUE', keyHint: 'ALUE', permissions: ['book_opd', 'opd_records'] } });
+    post.mockResolvedValue({ id: 'k-1', key: 'hms_link_TESTVALUE', keyHint: 'ALUE', permissions: ['book_opd', 'opd_records'] });
     render(<ConnectedAppsConfig />);
     await userEvent.click(await screen.findByRole('button', { name: 'Connect NexMarket' }));
     await userEvent.click(screen.getByLabelText(/Book OPD appointments/));
@@ -67,7 +67,7 @@ describe('Connected apps', () => {
 
   it('lists the app with what it may do and pauses it', async () => {
     apps = [APP];
-    post.mockResolvedValue({ data: { ok: true, status: 'paused' } });
+    post.mockResolvedValue({ ok: true, status: 'paused' });
     render(<ConnectedAppsConfig />);
     expect(await screen.findByText('Book OPD')).toBeInTheDocument();
     expect(screen.getByText('Prescriptions')).toBeInTheDocument();
@@ -78,7 +78,7 @@ describe('Connected apps', () => {
 
   it('asks before revoking', async () => {
     apps = [APP];
-    post.mockResolvedValue({ data: { ok: true, status: 'revoked' } });
+    post.mockResolvedValue({ ok: true, status: 'revoked' });
     render(<ConnectedAppsConfig />);
     await userEvent.click(await screen.findByRole('button', { name: 'Revoke' }));
     expect(post).not.toHaveBeenCalled();
