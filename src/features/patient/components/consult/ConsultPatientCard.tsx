@@ -33,6 +33,13 @@ interface ConsultPatientCardProps {
   onVitalsSaved?: () => void | Promise<void>;
   /** Buttons at the end of the row (Customize pad). */
   actions?: React.ReactNode;
+  /**
+   * Consult pad redesign: 'strip' is the pinned identity row (name, age, UHID, allergy; no vitals),
+   * 'paper' is the patient and vitals block on the prescription page. Default 'row' is the old card.
+   */
+  variant?: 'row' | 'strip' | 'paper';
+  /** 'paper' only: the prescription date shown under the UHID. */
+  dateLabel?: string;
 }
 
 // Vitals response from the API comes in a few shapes; same unwrapping the pad uses.
@@ -60,6 +67,8 @@ export const ConsultPatientCard: React.FC<ConsultPatientCardProps> = ({
   allergies,
   onVitalsSaved,
   actions,
+  variant = 'row',
+  dateLabel,
 }) => {
   const { t } = useTranslation();
   const { toast } = useToast();
@@ -72,6 +81,8 @@ export const ConsultPatientCard: React.FC<ConsultPatientCardProps> = ({
   const syncedPadRef = useRef(false);
 
   const loadVitals = useCallback(async () => {
+    // The strip has no vitals; the paper block owns loading, saving and handing vitals to the pad.
+    if (variant === 'strip') return;
     if (!patientId || !appointmentId) return;
     setLoading(true);
     try {
@@ -90,7 +101,7 @@ export const ConsultPatientCard: React.FC<ConsultPatientCardProps> = ({
     } finally {
       setLoading(false);
     }
-  }, [patientId, appointmentId, onVitalsSaved]);
+  }, [patientId, appointmentId, onVitalsSaved, variant]);
 
   useEffect(() => {
     void loadVitals();
@@ -140,6 +151,103 @@ export const ConsultPatientCard: React.FC<ConsultPatientCardProps> = ({
   ]
     .filter(Boolean)
     .join(' · ');
+
+  const allergyBadge = allergyItems.length > 0 ? (
+    <Badge variant="destructive" className="gap-1.5 whitespace-normal">
+      <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+      {t('consultCard.allergy', { list: allergyItems.join(', ') })}
+    </Badge>
+  ) : (
+    <Badge variant="outline" className="text-muted-foreground">
+      {t('consultCard.noAllergy')}
+    </Badge>
+  );
+
+  const vitalsDialog = (
+    <VitalsEditDialog
+      open={dialogOpen}
+      patientName={name}
+      initial={form}
+      saving={saving}
+      onClose={() => setDialogOpen(false)}
+      onSave={handleSave}
+    />
+  );
+
+  if (variant === 'strip') {
+    return (
+      <section
+        aria-label="Patient"
+        className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border bg-card px-3 py-2 text-card-foreground sm:px-6"
+        data-testid="consult-patient-strip"
+      >
+        <div className="flex items-center gap-3">
+          <Avatar className="h-11 w-11">
+            <AvatarFallback className="bg-primary/10 text-primary font-bold">{initials(name)}</AvatarFallback>
+          </Avatar>
+          <div className="min-w-0">
+            <div className="text-base font-bold truncate">{name}</div>
+            <div className="text-sm text-muted-foreground">{details}</div>
+          </div>
+        </div>
+        {allergyBadge}
+        <span className="flex-1" />
+        {actions}
+      </section>
+    );
+  }
+
+  if (variant === 'paper') {
+    const ageSex = [ageYears !== undefined && ageYears !== null ? `${ageYears} y` : '', sexLabel(sex)].filter(Boolean).join(' · ');
+    return (
+      <section
+        aria-label="Patient"
+        className="flex flex-wrap items-start gap-x-7 gap-y-3 border-b border-[#E2E8F0] py-2.5 text-[13px] leading-[1.45] dark:border-gray-800"
+        data-testid="consult-patient-paper"
+      >
+        <div className="flex min-w-[200px] flex-[1_1_220px] flex-col gap-0.5 text-[#475569] dark:text-gray-400">
+          <div className="text-base font-bold text-[#0F172A] dark:text-gray-100">{name}</div>
+          {ageSex && <div>{ageSex}</div>}
+          <div>{patientId}</div>
+          {dateLabel && (
+            <div>
+              {t('consultPad.dateLabel', 'Date')}: <b className="font-semibold text-[#0F172A] dark:text-gray-100">{dateLabel}</b>
+            </div>
+          )}
+        </div>
+        <div className="flex min-w-0 max-w-[420px] flex-[1_1_320px] flex-col gap-0.5" aria-label={t('consultCard.vitalsLabel')}>
+          <div className="flex h-[23px] items-center justify-between gap-2">
+            <span className="text-xs font-bold uppercase tracking-[0.04em] text-[#475569] dark:text-gray-400">{t('consultCard.vitalsLabel')}</span>
+            <button
+              type="button"
+              className="h-[23px] rounded px-1 text-[13px] font-semibold text-[#4338CA] hover:underline disabled:opacity-50 dark:text-indigo-300"
+              onClick={() => setDialogOpen(true)}
+              disabled={loading || !appointmentId}
+              data-testid="paper-edit-vitals"
+            >
+              {recorded ? t('consultPad.editVitals', 'Edit vitals') : t('consultCard.addVitals')}
+            </button>
+          </div>
+          {recorded ? (
+            <div className="grid grid-flow-col grid-cols-2 grid-rows-3 gap-x-7 gap-y-0.5">
+              {cells.map((c) => (
+                <div key={c.key} className="flex h-[19px] items-center gap-2.5">
+                  <span className="w-[58px] shrink-0 text-[#475569] dark:text-gray-400">{t(`consultCard.${c.key}`)}</span>
+                  <span className="font-bold text-[#0F172A] dark:text-gray-100">
+                    {c.value}
+                    {c.unit && <span className="ml-1 text-xs font-medium text-[#64748B]">{c.unit}</span>}
+                  </span>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="text-[#64748B]">{loading ? t('consultCard.loadingVitals') : t('consultCard.notRecorded')}</div>
+          )}
+        </div>
+        {vitalsDialog}
+      </section>
+    );
+  }
 
   return (
     <section

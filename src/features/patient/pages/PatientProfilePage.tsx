@@ -30,6 +30,7 @@ import { PrescriptionPreviewModal, type GeneratePrescriptionDetailsRequest } fro
 import { timelineApi, TimelineEventData } from '../services/timelineApi';
 import { ConsultPatientCard } from '../components/consult/ConsultPatientCard';
 import { AddToVisitRail, type RailSection } from '../components/consult/AddToVisitRail';
+import { PaperLetterhead } from '../components/consult/PaperLetterhead';
 import { useSubscriptionReadOnly } from '@/features/subscription/hooks/useSubscriptionReadOnly';
 import { InkRxPad } from '@/features/patient/components/DrawingBoard/InkRxPad';
 import { prescriptionFieldConfigApi } from '@/features/doctor/services/prescriptionFieldConfigApi';
@@ -79,6 +80,7 @@ export const PatientProfilePage: React.FC = () => {
     doctorId: storedDoctorId,
     getHospitalId,
     getDoctorId,
+    user: authUser,
   } = useAuthStore();
   const { isReadOnly: isSubscriptionReadOnly, blockAction } = useSubscriptionReadOnly();
 
@@ -251,6 +253,12 @@ export const PatientProfilePage: React.FC = () => {
     }
   }, [t, toast]);
 
+  // Date printed on the prescription: this visit's date when opened from a past visit, else today.
+  const paperDate = useMemo(() => {
+    const d = appointmentDate ? new Date(appointmentDate) : new Date();
+    return format(Number.isNaN(d.getTime()) ? new Date() : d, 'd MMM yyyy');
+  }, [appointmentDate]);
+
   const missingLabel: Record<PadMissingItem, string> = {
     complaint: t('consultPad.missingComplaint', 'complaint'),
     diagnosis: t('consultPad.missingDiagnosis', 'diagnosis'),
@@ -403,6 +411,7 @@ export const PatientProfilePage: React.FC = () => {
             {/* Consult patient card (D55): details, allergy and vitals. History band waits for D81. */}
             {patient && (
               <ConsultPatientCard
+                variant={activeTab === 'prescriptions' ? 'strip' : 'row'}
                 patientId={patient.id}
                 appointmentId={inkRxAppointmentId || undefined}
                 name={patient.name}
@@ -426,7 +435,27 @@ export const PatientProfilePage: React.FC = () => {
             {activeTab === 'prescriptions' && (
               <div className="mx-auto flex w-full max-w-[1400px] flex-col lg:flex-row lg:items-start lg:pr-6">
                 <div className="min-w-0 flex-1">
+                  {/* Prescription page (consult pad redesign, step 2): letterhead, patient and vitals, then the pad's sections. */}
+                  <div className="mx-auto w-full max-w-5xl px-3 pt-4 sm:px-6" data-testid="rx-paper">
+                    <div className="rounded-t-md border border-b-0 border-[#E2E8F0] bg-white px-4 pt-5 sm:px-7 dark:border-gray-800 dark:bg-gray-900">
+                      <PaperLetterhead hospitalId={hospitalId || ''} doctorId={doctorId || ''} doctorName={authUser?.name} />
+                      {patient && (
+                        <ConsultPatientCard
+                          variant="paper"
+                          dateLabel={paperDate}
+                          patientId={patient.id}
+                          appointmentId={inkRxAppointmentId || undefined}
+                          name={patient.name}
+                          ageYears={patient.age}
+                          sex={patient.gender}
+                          allergies={patient.allergies}
+                          onVitalsSaved={syncPadVitals}
+                        />
+                      )}
+                    </div>
+                  </div>
                   <EPrescriptionPad
+                    paperMode
                     ref={ePrescriptionPadRef}
                     hideVitalsSection
                     voiceOpen={voiceOpen}

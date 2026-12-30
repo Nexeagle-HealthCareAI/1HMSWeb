@@ -52,7 +52,7 @@ import { ConsultToolsRow } from './consult/ConsultToolsRow';
 import { PadCustomizeDialog } from './consult/PadCustomizeDialog';
 import { usePadLayout } from './consult/usePadLayout';
 import { normalizeVitals } from './consult/consultCard';
-import { OPTIONAL_SECTIONS, sectionSummary } from './consult/rxSheet';
+import { OPTIONAL_SECTIONS, sectionSummary, nextSectionId, FOLLOW_UP_QUICK, followUpDate, COMMON_CERTIFICATE_TYPES, parseFollowUpText } from './consult/rxSheet';
 import { hasContentByKey, keptKeys, keptPrintKeys } from './consult/padLayoutModel';
 import { InvestigationsDialog } from './consult/InvestigationsDialog';
 import { LabReportsDialog } from './consult/LabReportsDialog';
@@ -590,6 +590,8 @@ interface EPrescriptionPadProps {
   onVoiceOpenChange?: (open: boolean) => void;
   /** End bar status line: which of complaint, diagnosis and medicines are still empty. */
   onCompletenessChange?: (missing: PadMissingItem[]) => void;
+  /** Consult pad redesign: the sections sit on the prescription page the parent draws above them. */
+  paperMode?: boolean;
 }
 
 // Ingredient-level enrichment (RxNorm/RxNav cross-reference) for a selected master-catalog
@@ -648,7 +650,7 @@ const MedicineInfoPanel: React.FC<{ entry: MedicineInfoResponse | 'loading' | 'e
   );
 };
 
-const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(({ prescriptionFieldPreferences, appointmentId: propAppointmentId, hideVitalsSection = false, onSaveStatusChange, onLabNewCountChange, voiceOpen, onVoiceOpenChange, onCompletenessChange }, ref) => {
+const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(({ prescriptionFieldPreferences, appointmentId: propAppointmentId, hideVitalsSection = false, onSaveStatusChange, onLabNewCountChange, voiceOpen, onVoiceOpenChange, onCompletenessChange, paperMode = false }, ref) => {
   const { patientId } = useParams<{ patientId: string }>();
   const [searchParams] = useSearchParams();
 
@@ -2266,6 +2268,70 @@ const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(
   // Rx sheet: one row per section, in the doctor's field order. Only the tapped row is open. Closed
   // content stays mounted (just hidden) so lookups and checks keep their state.
   const [openSection, setOpenSection] = useState<string | null>(null);
+
+  // Consult pad redesign (paper mode): Next, Enter on an empty box, click outside and Esc.
+  const padArrowNav = useRef(false);
+  // Paper mode medicines: which chip's options are open ({ medication id, field }).
+  const [medPick, setMedPick] = useState<{ id: string; field: 'dosage' | 'frequency' | 'duration' | 'instructions' } | null>(null);
+  const [followUpMore, setFollowUpMore] = useState(false);
+  const [immQuery, setImmQuery] = useState('');
+  const [followUpQuery, setFollowUpQuery] = useState('');
+  const [certQuery, setCertQuery] = useState<Record<number, string>>({});
+  const [padNext, setPadNext] = useState<{ id: string; title: string } | null>(null);
+  const shownRows = (): Array<{ id: string; order: number; el: HTMLElement }> =>
+    Array.from(document.querySelectorAll<HTMLElement>('[data-testid^="rx-row-"]')).map(el => ({
+      id: (el.dataset.testid || '').replace('rx-row-', ''),
+      order: Number(el.style.order) || 0,
+      el,
+    }));
+  const goToNextSection = (fromId: string) => {
+    const rows = shownRows();
+    const next = nextSectionId(rows, fromId);
+    setOpenSection(next);
+    if (next) {
+      requestAnimationFrame(() => {
+        const row = document.querySelector<HTMLElement>(`[data-testid="rx-row-${next}"]`);
+        row?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
+        row?.querySelector<HTMLElement>('input:not([type=hidden]), textarea')?.focus();
+      });
+    }
+  };
+  /** Shared by the chip sections' key handlers: Enter on an empty box (no arrow pick) moves on. */
+  const padEnterGoesNext = (e: React.KeyboardEvent, trimmed: string, fieldId: string): boolean => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { padArrowNav.current = true; return false; }
+    if (e.key !== 'Enter') { if (e.key.length === 1 || e.key === 'Backspace') padArrowNav.current = false; return false; }
+    if (!paperMode || trimmed || padArrowNav.current) return false;
+    e.preventDefault();
+    goToNextSection(fieldId);
+    return true;
+  };
+  useEffect(() => {
+    padArrowNav.current = false;
+    if (!paperMode || !openSection) { setPadNext(null); return; }
+    const id = requestAnimationFrame(() => {
+      const next = nextSectionId(shownRows(), openSection);
+      const label = next ? document.querySelector<HTMLElement>(`[data-testid="rx-row-${next}"] [data-row-label]`)?.textContent?.trim() : '';
+      setPadNext(next ? { id: next, title: label || '' } : null);
+    });
+    return () => cancelAnimationFrame(id);
+  }, [openSection, paperMode]);
+  useEffect(() => {
+    if (!paperMode || !openSection) return;
+    const keep = '[data-testid^="rx-row-"],[data-testid="rx-add-links"],[data-testid="add-to-visit"],[role="dialog"],[role="alertdialog"],[role="listbox"],[role="menu"],[data-radix-popper-content-wrapper],[data-sonner-toaster]';
+    const onDown = (e: MouseEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && !target.closest(keep)) setOpenSection(null);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !document.querySelector('[role="dialog"],[role="alertdialog"]')) setOpenSection(null);
+    };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [openSection, paperMode]);
   // Unused optional sections, collected while the rows render and drawn as "+ links" after them.
   const addLinks: Array<{ id: string; title: React.ReactNode }> = [];
 
@@ -2299,7 +2365,10 @@ const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(
     const summary = sectionSummary(fieldId, prescriptionData, customFieldValues);
 
     return (
-      <div key={fieldId} data-testid={`rx-row-${fieldId}`} style={layout ? { order: layout.order } : undefined} className={`-mt-px border border-border bg-card sm:scroll-mt-56 ${isOpen ? 'border-l-4 border-l-[#4F46E5]' : ''}`}>
+      <div key={fieldId} data-testid={`rx-row-${fieldId}`} style={layout ? { order: layout.order } : undefined} className={paperMode
+        ? 'border-b border-[#F1F5F9] sm:scroll-mt-56 dark:border-gray-800'
+        : `-mt-px border border-border bg-card sm:scroll-mt-56 ${isOpen ? 'border-l-4 border-l-[#4F46E5]' : ''}`}>
+        <div className="flex items-start gap-2">
         <button
           type="button"
           aria-expanded={isOpen}
@@ -2308,11 +2377,19 @@ const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(
             setOpenSection(isOpen ? null : fieldId);
             if (!isOpen) requestAnimationFrame(() => row?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }));
           }}
-          className="flex w-full flex-col gap-1 px-4 py-3 text-left hover:bg-muted/40 sm:flex-row sm:gap-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className={paperMode
+            ? 'flex min-w-0 flex-1 flex-col gap-1 rounded-lg py-2.5 text-left hover:bg-[#F8FAFF] sm:flex-row sm:gap-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:hover:bg-gray-800/60'
+            : 'flex w-full flex-col gap-1 px-4 py-3 text-left hover:bg-muted/40 sm:flex-row sm:gap-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'}
         >
-          <span className="w-44 shrink-0 text-sm font-semibold text-muted-foreground">{displayTitle}</span>
-          <span className="min-w-0 flex-1 whitespace-pre-line break-words text-sm">
-            {!isOpen && (summary || <span className="text-muted-foreground">{t('consultPad.sheetAdd', 'Add')}</span>)}
+          <span data-row-label className={paperMode
+            ? 'w-36 shrink-0 pt-0.5 text-xs font-bold uppercase tracking-[0.04em] text-[#475569] dark:text-gray-400'
+            : 'w-44 shrink-0 text-sm font-semibold text-muted-foreground'}>{displayTitle}</span>
+          <span className={`min-w-0 flex-1 whitespace-pre-line break-words ${paperMode ? 'text-[15px] text-[#0F172A] dark:text-gray-100' : 'text-sm'}`}>
+            {!isOpen && (summary || (
+              <span className={paperMode ? 'text-[#94A3B8]' : 'text-muted-foreground'}>
+                {paperMode ? t('consultPad.paperAdd', '+ Add') : t('consultPad.sheetAdd', 'Add')}
+              </span>
+            ))}
           </span>
           {saveStatus === 'error' && (
             <span className="flex items-center gap-1 text-xs text-red-600" title="Could not save this section. It will retry automatically on your next edit.">
@@ -2320,10 +2397,21 @@ const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(
               Save failed
             </span>
           )}
-          {isOpen && <span className="text-xs font-semibold text-[#4F46E5]">{t('consultPad.sheetDone', 'Done')}</span>}
+          {isOpen && !paperMode && <span className="text-xs font-semibold text-[#4F46E5]">{t('consultPad.sheetDone', 'Done')}</span>}
         </button>
-        {alwaysVisible && <div className="px-4 pb-3 empty:hidden">{alwaysVisible}</div>}
-        <div hidden={!isOpen} className="px-4 pb-4 [&>div]:border-0 [&>div]:bg-transparent [&>div]:p-0">
+        {isOpen && paperMode && padNext && (
+          <button
+            type="button"
+            onClick={() => goToNextSection(fieldId)}
+            className="mt-1.5 h-9 shrink-0 whitespace-nowrap rounded-lg bg-[#4F46E5] px-3 text-[13px] font-semibold text-white hover:bg-[#4338CA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            data-testid="rx-next"
+          >
+            {padNext.title ? t('consultPad.paperNext', 'Next: {{section}}', { section: padNext.title }) : t('consultPad.paperNextPlain', 'Next')} ›
+          </button>
+        )}
+        </div>
+        {alwaysVisible && <div className={`${paperMode ? 'pb-3 sm:pl-40' : 'px-4 pb-3'} empty:hidden`}>{alwaysVisible}</div>}
+        <div hidden={!isOpen} className={`${paperMode ? 'pb-4 sm:pl-40' : 'px-4 pb-4'} [&>div]:border-0 [&>div]:bg-transparent [&>div]:p-0`}>
           {content}
         </div>
       </div>
@@ -2331,7 +2419,9 @@ const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(
   };
 
   const renderAddLinks = (extra: React.ReactNode) => (
-    <div className="-mt-px flex flex-wrap items-center gap-x-4 gap-y-1 border border-border bg-card px-4 py-2" style={{ order: 1000 }} data-testid="rx-add-links">
+    <div className={paperMode
+      ? 'flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-[#F1F5F9] py-2 sm:pl-40 dark:border-gray-800'
+      : '-mt-px flex flex-wrap items-center gap-x-4 gap-y-1 border border-border bg-card px-4 py-2'} style={{ order: 1000 }} data-testid="rx-add-links">
       {addLinks.map(l => (
         <button key={l.id} type="button" onClick={() => setOpenSection(l.id)} className="flex min-h-9 items-center gap-1 text-sm font-semibold text-[#4F46E5] hover:underline">
           + {l.title}
@@ -2403,7 +2493,13 @@ const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(
     updateMedication(id, 'name', trimmed);
 
     if (itemData) {
-      if (itemData.strength) {
+      if (itemData.strength && paperMode) {
+        // Consult pad redesign (prototype): strength is part of the medicine line ("Paracetamol 650 mg");
+        // the Dose chip is left for how much to take ("1 tab"). Same saved fields, no API change.
+        if (!trimmed.toLowerCase().includes(String(itemData.strength).toLowerCase())) {
+          updateMedication(id, 'name', `${trimmed} ${itemData.strength}`);
+        }
+      } else if (itemData.strength) {
         updateMedication(id, 'dosage', itemData.strength);
       }
       // Map dosage form to route if possible or leave empty
@@ -2426,6 +2522,11 @@ const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(
     }
 
     setMedicationOpenForId(null);
+    // Paper mode: a medicine with a name becomes a one-line row; open its first empty chip.
+    if (paperMode) {
+      setActiveMedicationId(null);
+      setMedPick({ id, field: 'dosage' });
+    }
   };
 
   const addInvestigationItem = (label: string) => {
@@ -2555,11 +2656,13 @@ const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(
       />
       <div className="bg-gray-50 dark:bg-gray-950 text-gray-900 dark:text-gray-100">
 
-        <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-3 py-4 sm:px-6">
+        <div className={`mx-auto flex w-full max-w-5xl flex-col gap-4 px-3 sm:px-6 ${paperMode ? 'pb-4' : 'py-4'}`}>
           {/* Main Content */}
           <div className="flex-1 overflow-visible">
             {/* flex-col + per-section CSS `order` lets the doctor's personalized field order drive layout */}
-            <div className="w-full flex flex-col">
+            <div className={paperMode
+              ? 'flex w-full flex-col rounded-b-md border border-t-0 border-[#E2E8F0] bg-white px-4 pb-6 sm:px-7 dark:border-gray-800 dark:bg-gray-900'
+              : 'w-full flex flex-col'}>
               <div className="empty:hidden" style={{ order: 999 }}>
               <AdmissionStatusBanner
                 hospitalId={getHospitalId?.() || ''}
@@ -2962,6 +3065,7 @@ const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(
                           const general = chiefComplaintOptions.filter(item => item.source === 'general');
                           const combined = [...personal, ...general];
                           const trimmed = (chiefComplaintQuery || '').trim();
+                          if (padEnterGoesNext(e, trimmed, 'chiefComplaint')) return;
                           if (e.key === 'ArrowDown') {
                             e.preventDefault();
                             setChiefComplaintOpen(true);
@@ -3174,6 +3278,7 @@ const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(
                           const general = historyOptions.filter(item => item.source === 'general');
                           const combined = [...personal, ...general];
                           const trimmed = (historyQuery || '').trim();
+                          if (padEnterGoesNext(e, trimmed, 'history')) return;
                           if (e.key === 'ArrowDown') {
                             e.preventDefault();
                             setHistoryOpen(true);
@@ -3382,6 +3487,7 @@ const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(
                           const general = comorbidityOptions.filter(item => item.source === 'general');
                           const combined = [...personal, ...general];
                           const trimmed = (comorbidityQuery || '').trim();
+                          if (padEnterGoesNext(e, trimmed, 'comorbidity')) return;
                           if (e.key === 'ArrowDown') {
                             e.preventDefault();
                             setComorbidityOpen(true);
@@ -3590,6 +3696,7 @@ const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(
                           const general = examinationOptions.filter(item => item.source === 'general');
                           const combined = [...personal, ...general];
                           const trimmed = (examinationQuery || '').trim();
+                          if (padEnterGoesNext(e, trimmed, 'examination')) return;
                           if (e.key === 'ArrowDown') {
                             e.preventDefault();
                             setExaminationOpen(true);
@@ -3829,6 +3936,7 @@ const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(
                             const general = investigationOptions.filter(item => item.source === 'general');
                             const combined = [...personal, ...general];
                             const trimmed = (investigationQuery || '').trim();
+                            if (padEnterGoesNext(e, trimmed, 'investigations')) return;
                             if (e.key === 'ArrowDown') {
                               e.preventDefault();
                               setInvestigationOpen(true);
@@ -4056,6 +4164,7 @@ const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(
                             const general = procedureOptions.filter(item => item.source === 'general');
                             const combined = [...personal, ...general];
                             const trimmed = (procedureQuery || '').trim();
+                            if (padEnterGoesNext(e, trimmed, 'procedures')) return;
                             if (e.key === 'ArrowDown') {
                               e.preventDefault();
                               setProcedureOpen(true);
@@ -4268,6 +4377,7 @@ const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(
                           const general = diagnosisOptions.filter(item => item.source === 'general');
                           const combined = [...personal, ...general];
                           const trimmed = (diagnosisQuery || '').trim();
+                          if (padEnterGoesNext(e, trimmed, 'diagnosis')) return;
                           if (e.key === 'ArrowDown') {
                             e.preventDefault();
                             setDiagnosisOpen(true);
@@ -4595,9 +4705,22 @@ const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(
                   )}
 
                   <div className="space-y-3">
+                    {paperMode && prescriptionData.medications.some(m => m.name.trim()) && (
+                      <div className="hidden items-center gap-1.5 px-1 text-[11px] font-semibold uppercase tracking-[0.04em] text-[#64748B] sm:flex" aria-hidden="true">
+                        <span className="w-5" />
+                        <span className="min-w-[140px] flex-[1.6_1_0]">{t('consultPad.medColMedicine', 'Medicine')}</span>
+                        <span className="flex-[1_1_0]">{t('consultPad.medDose', 'Dose')}</span>
+                        <span className="flex-[1_1_0]">{t('consultPad.medFrequency', 'Frequency')}</span>
+                        <span className="flex-[1_1_0]">{t('consultPad.medDuration', 'Duration')}</span>
+                        <span className="flex-[1_1_0]">{t('consultPad.medInstructions', 'Instructions')}</span>
+                        <span className="w-[88px]" />
+                      </div>
+                    )}
                     {prescriptionData.medications.map((medication, index) => {
                       const nameMissing = !medication.name.trim();
-                      const isActive = activeMedicationId === medication.id || (!activeMedicationId && index === prescriptionData.medications.length - 1);
+                      const isActive = paperMode
+                        ? activeMedicationId === medication.id || !medication.name.trim()
+                        : activeMedicationId === medication.id || (!activeMedicationId && index === prescriptionData.medications.length - 1);
                       const missingRequired = nameMissing;
                       const summaryParts = [medication.name, medication.dosage, medication.route, medication.frequency]
                         .filter(Boolean)
@@ -4606,6 +4729,105 @@ const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(
                       const quickInstructions = ['After food', 'Before food', 'With water', 'At bedtime'];
                       const quickDurations = ['3D', '5D', '7D', '10D', '14D', '1M'];
                       const quickRoutes = ['Oral', 'Sublingual', 'IV', 'IM', 'Topical', 'Inhalation', 'Eye', 'Ear', 'Nasal'];
+
+                      // Consult pad redesign (prototype): one row per medicine with Dose, Frequency, Duration and
+                      // Instructions chips; a chip opens its options; an empty chip is amber; More opens the full editor.
+                      if (paperMode && !isActive) {
+                        const durationText = medication.duration ? `${medication.duration} ${medication.durationUnit || ''}`.trim() : '';
+                        const fields = [
+                          { field: 'dosage' as const, value: medication.dosage, empty: t('consultPad.medDose', 'Dose'), options: ['1 tab', '½ tab', '2 tabs', '5 ml', '10 ml', '1 sachet'] },
+                          { field: 'frequency' as const, value: medication.frequency, empty: t('consultPad.medFrequency', 'Frequency'), options: ['1-0-0', '1-0-1', '1-1-1', '0-0-1', '1-1-1-1', 'SOS(PRN)', 'STAT'] },
+                          { field: 'duration' as const, value: durationText, empty: t('consultPad.medDuration', 'Duration'), options: quickDurations },
+                          { field: 'instructions' as const, value: medication.instructions, empty: t('consultPad.medInstructions', 'Instructions'), options: quickInstructions },
+                        ];
+                        const open = medPick?.id === medication.id ? fields.find(f => f.field === medPick.field) : undefined;
+                        const pick = (field: typeof fields[number]['field'], option: string) => {
+                          if (field === 'duration') {
+                            const value = option.replace(/[A-Z]/g, '');
+                            const unit = option.endsWith('W') ? 'weeks' : option.endsWith('M') ? 'months' : 'days';
+                            setPrescriptionData(prev => ({ ...prev, medications: prev.medications.map(m => m.id === medication.id ? { ...m, duration: value, durationUnit: unit } : m) }));
+                          } else {
+                            setPrescriptionData(prev => ({ ...prev, medications: prev.medications.map(m => m.id === medication.id ? { ...m, [field]: option } : m) }));
+                          }
+                          // Then the next empty chip of this row, like the prototype.
+                          const order = fields.map(f => f.field);
+                          const after = order.slice(order.indexOf(field) + 1).find(f => {
+                            const cur = fields.find(x => x.field === f);
+                            return cur && !cur.value && f !== 'instructions';
+                          });
+                          setMedPick(after ? { id: medication.id, field: after } : null);
+                        };
+                        return (
+                          <div
+                            key={medication.id}
+                            className={`rounded-[10px] px-1 py-1.5 ${(!medication.frequency || !durationText) ? 'bg-[#FFFBEB]/60 dark:bg-amber-900/10' : ''}`}
+                            data-testid={`med-line-${index}`}
+                          >
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="w-5 text-[13px] text-[#64748B]">{index + 1}.</span>
+                              <span className="min-w-[140px] flex-[1.6_1_0] truncate text-sm font-bold text-[#0F172A] dark:text-gray-100">{medication.name}</span>
+                              {fields.map(f => (
+                                <button
+                                  key={f.field}
+                                  type="button"
+                                  aria-expanded={open?.field === f.field}
+                                  onClick={() => setMedPick(open?.field === f.field ? null : { id: medication.id, field: f.field })}
+                                  className={`min-h-[34px] min-w-0 flex-[1_1_0] truncate rounded-lg px-2 text-[13px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${f.value
+                                    ? 'border border-[#E2E8F0] bg-white text-[#0F172A] dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100'
+                                    : f.field === 'instructions'
+                                      ? 'border border-dashed border-[#CBD5E1] bg-white text-[#64748B] dark:bg-gray-900'
+                                      : 'border border-dashed border-[#F59E0B] bg-[#FFFBEB] text-[#92400E]'}`}
+                                  data-testid={`med-chip-${f.field}-${index}`}
+                                >
+                                  {f.value || f.empty}
+                                </button>
+                              ))}
+                              <button
+                                type="button"
+                                onClick={() => { setMedPick(null); setActiveMedicationId(medication.id); }}
+                                className="min-h-[34px] rounded-lg px-2 text-[13px] font-semibold text-[#4338CA] hover:underline dark:text-indigo-300"
+                                data-testid={`med-more-${index}`}
+                              >
+                                {t('consultPad.medMore', 'More')}
+                              </button>
+                              <button
+                                type="button"
+                                aria-label={t('consultPad.medRemove', 'Remove {{name}}', { name: medication.name })}
+                                onClick={() => { setMedPick(null); removeMedication(medication.id); }}
+                                className="h-[34px] w-[34px] rounded-lg text-xl text-[#64748B] hover:bg-muted"
+                              >
+                                ×
+                              </button>
+                            </div>
+                            {open && (
+                              <div className="flex flex-wrap gap-1.5 pl-6 pt-2" data-testid={`med-options-${index}`}>
+                                {open.options.map(o => {
+                                  const on = open.field === 'duration'
+                                    ? durationText === `${o.replace(/[A-Z]/g, '')} ${o.endsWith('W') ? 'weeks' : o.endsWith('M') ? 'months' : 'days'}`
+                                    : open.value === o;
+                                  return (
+                                    <button
+                                      key={o}
+                                      type="button"
+                                      onClick={() => pick(open.field, o)}
+                                      className={`min-h-[34px] rounded-lg px-2.5 text-[13px] font-semibold ${on ? 'bg-[#4F46E5] text-white' : 'border border-[#CBD5E1] bg-white text-[#0F172A] hover:bg-[#EEF2FF] dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100'}`}
+                                    >
+                                      {o}
+                                    </button>
+                                  );
+                                })}
+                                <button
+                                  type="button"
+                                  onClick={() => { setMedPick(null); setActiveMedicationId(medication.id); }}
+                                  className="min-h-[34px] rounded-lg px-2.5 text-[13px] font-semibold text-[#4338CA] hover:underline"
+                                >
+                                  {t('consultPad.medOther', 'Other…')}
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      }
 
                       return (
                         <div
@@ -5080,7 +5302,7 @@ const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(
                               className="w-full md:w-auto min-w-[200px]"
                             >
                               <Plus className="h-4 w-4 mr-2" />
-                              Add another medication
+                              {paperMode ? t('consultPad.medAdd', 'Add medicine') : 'Add another medication'}
                             </Button>
                           </div>
                         </TooltipTrigger>
@@ -5205,17 +5427,7 @@ const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(
                   {(Array.isArray(prescriptionData.certificates) ? prescriptionData.certificates : []).map((entry, idx) => {
                     const templateOptions = certificationTemplates.types;
                     const selectedTemplate = templateOptions.find(t => t.typeCode === entry.type);
-                    return (
-                      <Card key={idx} className="bg-slate-50/50 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800 shadow-sm p-4">
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                          {/* Left Column: Inputs */}
-                          <div className="space-y-4">
-                            {/* Type Dropdown */}
-                            <div className="space-y-1">
-                              <Label className="text-xs text-gray-600">Type *</Label>
-                              <Select
-                                value={entry.type || ''}
-                                onValueChange={typeCode => {
+                    const applyCertificateType = (typeCode: string) => {
                                   const template = templateOptions.find(t => t.typeCode === typeCode);
                                   const next = [...prescriptionData.certificates];
                                   next[idx] = {
@@ -5230,7 +5442,77 @@ const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(
                                     content: template?.template || '',
                                   };
                                   setPrescriptionData(prev => ({ ...prev, certificates: next }));
-                                }}
+                    };
+                    return (
+                      <Card key={idx} className="bg-slate-50/50 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800 shadow-sm p-4">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                          {/* Left Column: Inputs */}
+                          <div className="space-y-4">
+                            {/* Type Dropdown */}
+                            <div className="space-y-1">
+                              <Label className="text-xs text-gray-600">Type *</Label>
+                              {(() => {
+                                const q = (certQuery[idx] || '').trim().toLowerCase();
+                                const hits = q ? templateOptions.filter(tp => tp.displayName.toLowerCase().includes(q) || tp.category.toLowerCase().includes(q)).slice(0, 8) : [];
+                                return (
+                                  <>
+                                    <input
+                                      value={certQuery[idx] || ''}
+                                      onChange={e => setCertQuery(prev => ({ ...prev, [idx]: e.target.value }))}
+                                      onKeyDown={e => {
+                                        if (padEnterGoesNext(e, q, 'certificates')) return;
+                                        if (e.key === 'Enter' && hits[0]) {
+                                          e.preventDefault();
+                                          applyCertificateType(hits[0].typeCode);
+                                          setCertQuery(prev => ({ ...prev, [idx]: '' }));
+                                        }
+                                      }}
+                                      placeholder={t('consultPad.certSearch', 'Search certificate type, e.g. sick leave; Enter to pick')}
+                                      aria-label={t('consultPad.certSearchLabel', 'Certificate type')}
+                                      className="mb-1.5 h-9 w-full rounded-lg border border-[#CBD5E1] bg-white px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:border-gray-700 dark:bg-gray-900"
+                                      data-testid={`cert-search-${idx}`}
+                                    />
+                                    {q && (
+                                      <div className="flex flex-wrap gap-1.5 pb-1" data-testid={`cert-hits-${idx}`}>
+                                        {hits.length === 0 && <span className="text-xs text-[#92400E]">{t('consultPad.certNoMatch', 'No certificate type matches. Try another word.')}</span>}
+                                        {hits.map(tp => (
+                                          <button
+                                            key={tp.typeCode}
+                                            type="button"
+                                            onClick={() => { applyCertificateType(tp.typeCode); setCertQuery(prev => ({ ...prev, [idx]: '' })); }}
+                                            className="min-h-8 rounded-full border border-[#CBD5E1] bg-white px-3 text-[13px] font-semibold text-[#0F172A] hover:bg-[#EEF2FF] dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
+                                          >
+                                            {tp.displayName}
+                                          </button>
+                                        ))}
+                                      </div>
+                                    )}
+                                  </>
+                                );
+                              })()}
+                              <div className="flex flex-wrap gap-1.5 pb-1" hidden={Boolean((certQuery[idx] || '').trim())} data-testid={`cert-quick-${idx}`}>
+                                {COMMON_CERTIFICATE_TYPES.map(({ code, key, label }) => {
+                                  const tpl = templateOptions.find(t => t.typeCode === code);
+                                  if (!tpl) return null;
+                                  const on = entry.type === code;
+                                  return (
+                                    <button
+                                      key={code}
+                                      type="button"
+                                      aria-pressed={on}
+                                      onClick={() => applyCertificateType(code)}
+                                      className={`min-h-8 rounded-full px-3 text-[13px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${on
+                                        ? 'bg-[#4F46E5] text-white'
+                                        : 'border border-[#CBD5E1] bg-white text-[#0F172A] hover:bg-[#EEF2FF] dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100'}`}
+                                    >
+                                      {t(`consultPad.${key}`, label)}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                              <Select
+                                value={entry.type || ''}
+                                onValueChange={applyCertificateType}
                               >
                                 <SelectTrigger className="h-9 text-sm bg-white dark:bg-slate-900 border rounded w-full">
                                   <SelectValue placeholder="Select type" />
@@ -5436,6 +5718,105 @@ const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(
                   'immunizations',
                   <span className="flex items-center gap-2">Immunizations</span>,
                   <div className="space-y-4">
+                    {paperMode && (() => {
+                      // Consult pad redesign (prototype): type a vaccine or pick one; each vaccine is a row with status chips, dose, date and next due.
+                      const list = Array.isArray(prescriptionData.immunizations) ? prescriptionData.immunizations : [];
+                      const setList = (next: typeof list) => setPrescriptionData(prev => ({ ...prev, immunizations: next }));
+                      const today = new Date();
+                      const todayIso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+                      const addVaccine = (raw: string) => {
+                        const name = raw.trim();
+                        if (!name || list.some(v => (v.name || '').toLowerCase() === name.toLowerCase())) { setImmQuery(''); return; }
+                        setList([...list, { name, status: 'given', date: todayIso }]);
+                        setImmQuery('');
+                      };
+                      const statuses: Array<[string, string]> = [
+                        ['given', t('consultPad.immGiven', 'Given')],
+                        ['advised', t('consultPad.immAdvised', 'Advised')],
+                        ['due', t('consultPad.immDue', 'Due')],
+                        ['missed', t('consultPad.immMissed', 'Missed')],
+                        ['contraindicated', t('consultPad.immContraindicated', 'Contraindicated')],
+                      ];
+                      const picks = ['Influenza', 'Tetanus toxoid (TT)', 'Hepatitis B', 'Typhoid', 'Pneumococcal'].filter(n => !list.some(v => v.name === n));
+                      const inputCls = 'h-8 rounded-lg border border-[#CBD5E1] bg-white px-2 text-[13px] dark:border-gray-700 dark:bg-gray-900';
+                      return (
+                        <div className="space-y-2" data-testid="imm-paper">
+                          <input
+                            value={immQuery}
+                            onChange={e => setImmQuery(e.target.value)}
+                            onKeyDown={e => {
+                              if (padEnterGoesNext(e, immQuery.trim(), 'immunizations')) return;
+                              if (e.key === 'Enter' && immQuery.trim()) { e.preventDefault(); addVaccine(immQuery); }
+                            }}
+                            placeholder={t('consultPad.immType', 'Type vaccine name, Enter to add')}
+                            aria-label={t('consultPad.immAdd', 'Add vaccine')}
+                            className="h-9 w-full rounded-lg border border-[#CBD5E1] bg-white px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:border-gray-700 dark:bg-gray-900"
+                            data-testid="imm-input"
+                          />
+                          {list.map((entry, idx) => {
+                            const upd = (patch: Partial<typeof entry>) => setList(list.map((v, i) => (i === idx ? { ...v, ...patch } : v)));
+                            return (
+                              <div key={idx} className="space-y-1.5 rounded-[10px] border border-[#E2E8F0] bg-white p-2 dark:border-gray-800 dark:bg-gray-900" data-testid={`imm-row-${idx}`}>
+                                <div className="flex items-center gap-2">
+                                  <b className="min-w-0 flex-1 truncate text-sm text-[#0F172A] dark:text-gray-100">{entry.name || t('consultPad.immUnnamed', 'Vaccine')}</b>
+                                  <button
+                                    type="button"
+                                    aria-label={t('consultPad.medRemove', 'Remove {{name}}', { name: entry.name })}
+                                    onClick={() => setList(list.filter((_, i) => i !== idx))}
+                                    className="h-8 w-8 rounded-lg text-lg text-[#64748B] hover:bg-muted"
+                                  >
+                                    ×
+                                  </button>
+                                </div>
+                                <div className="flex flex-wrap gap-1.5">
+                                  {statuses.map(([k, label]) => {
+                                    const on = (entry.status || 'given') === k;
+                                    return (
+                                      <button
+                                        key={k}
+                                        type="button"
+                                        aria-pressed={on}
+                                        onClick={() => upd({ status: k })}
+                                        className={`min-h-8 rounded-full px-3 text-[13px] font-semibold ${on ? 'bg-[#4F46E5] text-white' : 'border border-[#CBD5E1] bg-white text-[#0F172A] hover:bg-[#EEF2FF] dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100'}`}
+                                      >
+                                        {label}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                                <div className="flex flex-wrap gap-3">
+                                  <label className="flex flex-col gap-0.5 text-xs text-[#475569]">
+                                    {t('consultPad.immDose', 'Dose')}
+                                    <select value={entry.doseNumber || ''} onChange={e => upd({ doseNumber: e.target.value })} className={inputCls}>
+                                      <option value="">—</option>
+                                      {['1', '2', '3', '4', '5'].map(n => <option key={n} value={n}>{t('consultPad.immDoseN', 'Dose {{n}}', { n })}</option>)}
+                                    </select>
+                                  </label>
+                                  <label className="flex flex-col gap-0.5 text-xs text-[#475569]">
+                                    {t('consultPad.immDate', 'Date')}
+                                    <input type="date" value={entry.date || ''} onChange={e => upd({ date: e.target.value })} className={inputCls} />
+                                  </label>
+                                  <label className="flex flex-col gap-0.5 text-xs text-[#475569]">
+                                    {t('consultPad.immNextDue', 'Next due')}
+                                    <input type="date" value={entry.nextDueDate || ''} onChange={e => upd({ nextDueDate: e.target.value })} className={inputCls} />
+                                  </label>
+                                </div>
+                              </div>
+                            );
+                          })}
+                          {picks.length > 0 && (
+                            <div className="flex flex-wrap gap-1.5">
+                              {picks.map(n => (
+                                <button key={n} type="button" onClick={() => addVaccine(n)} className="min-h-8 rounded-full border border-[#CBD5E1] bg-white px-3 text-[13px] text-[#0F172A] hover:bg-[#EEF2FF] dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100">
+                                  + {n}
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })()}
+                    {!paperMode && (<>
                     {/* Minimal grid: Vaccine | Status | Date | Dose | Next Due | Expand */}
                     <div className="md:overflow-x-auto">
                       <table className="w-full text-xs block md:table md:border md:border-gray-200 md:dark:border-gray-700 md:rounded-md">
@@ -5566,6 +5947,7 @@ const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(
                     >
                       <Plus className="h-4 w-4" /> Add Vaccine
                     </Button>
+                    </>)}
                   </div>
                 )
               }
@@ -5575,6 +5957,90 @@ const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(
                 'followUp',
                 'Follow-up',
                 <div className="space-y-6 bg-brand-50/60 dark:bg-brand-900/40 border border-brand-200 dark:border-brand-700 rounded-lg p-4">
+                  {/* Consult pad redesign (prototype): follow-up chips; the detail fields sit behind "More details". */}
+                  {paperMode && (() => {
+                    const fu = prescriptionData.followUp;
+                    const isSos = !fu.followUpOn && /^SOS/i.test(fu.reason || '');
+                    const review = fu.followUpOn ? new Date(`${fu.followUpOn}T00:00:00`) : null;
+                    return (
+                      <div className="space-y-2" data-testid="followup-quick">
+                        <input
+                          value={followUpQuery}
+                          onChange={e => setFollowUpQuery(e.target.value)}
+                          onKeyDown={e => {
+                            if (padEnterGoesNext(e, followUpQuery.trim(), 'followUp')) return;
+                            if (e.key !== 'Enter') return;
+                            const typed = parseFollowUpText(followUpQuery);
+                            if (!typed) return;
+                            e.preventDefault();
+                            setPrescriptionData(prev => ({
+                              ...prev,
+                              followUp: typed.kind === 'date'
+                                ? { ...prev.followUp, followUpOn: typed.date, reason: /^SOS/i.test(prev.followUp.reason || '') ? '' : prev.followUp.reason }
+                                : typed.kind === 'sos'
+                                  ? { ...prev.followUp, followUpOn: '', reason: 'SOS (if needed)' }
+                                  : { ...prev.followUp, reason: typed.text },
+                            }));
+                            setFollowUpQuery('');
+                          }}
+                          placeholder={t('consultPad.fuType', 'Type e.g. 10 days, 3 weeks, SOS or a purpose; Enter to add')}
+                          aria-label={t('consultPad.fuTypeLabel', 'Follow-up')}
+                          className="h-9 w-full rounded-lg border border-[#CBD5E1] bg-white px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:border-gray-700 dark:bg-gray-900"
+                          data-testid="followup-input"
+                        />
+                        <div className="flex flex-wrap gap-1.5">
+                          {FOLLOW_UP_QUICK.map(q => {
+                            const value = followUpDate(q);
+                            const on = fu.followUpOn === value;
+                            return (
+                              <button
+                                key={q.key}
+                                type="button"
+                                aria-pressed={on}
+                                onClick={() => setPrescriptionData(prev => ({ ...prev, followUp: { ...prev.followUp, followUpOn: on ? '' : value, reason: /^SOS/i.test(prev.followUp.reason || '') ? '' : prev.followUp.reason } }))}
+                                className={`min-h-9 rounded-lg px-3 text-[13px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${on
+                                  ? 'bg-[#4F46E5] text-white'
+                                  : 'border border-[#CBD5E1] bg-white text-[#0F172A] hover:bg-[#EEF2FF] dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100'}`}
+                                data-testid={`followup-${q.key}`}
+                              >
+                                {t(`consultPad.${q.key}`, q.label)}
+                              </button>
+                            );
+                          })}
+                          <button
+                            type="button"
+                            aria-pressed={isSos}
+                            onClick={() => setPrescriptionData(prev => ({ ...prev, followUp: { ...prev.followUp, followUpOn: '', reason: isSos ? '' : 'SOS (if needed)' } }))}
+                            className={`min-h-9 rounded-lg px-3 text-[13px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${isSos
+                              ? 'bg-[#4F46E5] text-white'
+                              : 'border border-[#CBD5E1] bg-white text-[#0F172A] hover:bg-[#EEF2FF] dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100'}`}
+                            data-testid="followup-sos"
+                          >
+                            SOS
+                          </button>
+                        </div>
+                        {review && !Number.isNaN(review.getTime()) && (
+                          <div className="text-[13px] text-[#475569] dark:text-gray-400" data-testid="followup-review">
+                            {t('consultPad.reviewOn', 'Review on {{date}}', { date: review.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) })}
+                            {fu.reason && !isSos ? ` · ${fu.reason}` : ''}
+                          </div>
+                        )}
+                        {!review && fu.reason && !isSos && (
+                          <div className="text-[13px] text-[#475569] dark:text-gray-400">{t('consultPad.fuPurpose', 'Purpose: {{text}}', { text: fu.reason })}</div>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => setFollowUpMore(v => !v)}
+                          className="text-[13px] font-semibold text-[#4338CA] hover:underline dark:text-indigo-300"
+                          aria-expanded={followUpMore}
+                          data-testid="followup-more"
+                        >
+                          {followUpMore ? t('consultPad.lessDetails', 'Hide details') : t('consultPad.moreDetails', 'More details (date, purpose, instructions, referral)')}
+                        </button>
+                      </div>
+                    );
+                  })()}
+                  <div className="space-y-6" hidden={paperMode && !followUpMore && !(prescriptionData.followUp.patientInstructions || prescriptionData.followUp.referral?.referredTo?.doctorName || (prescriptionData.followUp.reason && !/^SOS/i.test(prescriptionData.followUp.reason)))} data-testid="followup-details">
                   {/* Follow-up Fields */}
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
@@ -5710,6 +6176,7 @@ const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(
                         </div>
                       </>
                     )}
+                  </div>
                   </div>
                 </div>
               )}
