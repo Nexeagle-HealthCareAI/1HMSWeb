@@ -3196,6 +3196,9 @@
     "signingIn": "Signing you in..."
   },
   "consultPad": {
+    "pastVisitsCount": "Past visits ({{count}})",
+    "completeShort": "Complete",
+    "completeNextShort": "Complete & next",
     "voiceOffline": "Voice needs an internet connection",
     "voiceListening": "Listening · {{time}}",
     "voicePaused": "Paused · {{time}}",

@@ -3243,6 +3243,9 @@
     }
   },
   "consultPad": {
+    "pastVisitsCount": "पिछली विज़िट ({{count}})",
+    "completeShort": "पूरा करें",
+    "completeNextShort": "पूरा करें और अगला",
     "voiceOffline": "वॉइस के लिए इंटरनेट चाहिए",
     "voiceListening": "सुन रहे हैं · {{time}}",
     "voicePaused": "रुका हुआ · {{time}}",

@@ -31,7 +31,8 @@ import { timelineApi, TimelineEventData } from '../services/timelineApi';
 import { ConsultPatientCard } from '../components/consult/ConsultPatientCard';
 import { AddToVisitRail, type RailSection } from '../components/consult/AddToVisitRail';
 import { PaperLetterhead } from '../components/consult/PaperLetterhead';
-import { PastVisitsPanel, formatVisitDate } from '../components/consult/PastVisitsPanel';
+import { PastVisitsPanel, formatVisitDate, usePastVisits } from '../components/consult/PastVisitsPanel';
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { PastPrescriptionView } from '../components/consult/PastPrescriptionView';
 import { repeatMedicines } from '../components/consult/pastVisits';
 import { ToastAction } from '@/components/ui/toast';
@@ -284,6 +285,9 @@ export const PatientProfilePage: React.FC = () => {
 
   // Past visits (consult pad redesign, step 4): a visit shown read only in place of today's page.
   const [pastView, setPastView] = useState<TimelineEventData | null>(null);
+  // Below laptop width (step 6) past visits open in a side panel from the top bar instead of sitting under the page.
+  const [pastSheetOpen, setPastSheetOpen] = useState(false);
+  const { visits: pastVisitsForCount } = usePastVisits(patient?.id || '', hospitalId || '', doctorId || '', appointmentId || activeAppointmentId || undefined);
   const repeatVisit = useCallback((visit: TimelineEventData) => {
     const date = formatVisitDate(visit.appDate);
     const res = ePrescriptionPadRef.current?.repeatPastMedicines(repeatMedicines(visit), date);
@@ -468,9 +472,15 @@ export const PatientProfilePage: React.FC = () => {
                     {(saveStatus === 'saved' || saveStatus === 'idle') && (<><CheckCircle className="h-3.5 w-3.5" />{t('consultPad.saved', 'Saved')}</>)}
                   </span>
                   {activeTab === 'prescriptions' && (
-                    <Button variant="outline" size="sm" className="ml-auto h-10 gap-2 rounded-[10px] border-[#CBD5E1] dark:border-gray-700" onClick={() => ePrescriptionPadRef.current?.openCustomize()} data-testid="customize-pad-button">
+                    <Button variant="outline" size="sm" className="ml-auto h-10 gap-2 rounded-[10px] border-[#CBD5E1] lg:hidden dark:border-gray-700" onClick={() => setPastSheetOpen(true)} data-testid="past-visits-button">
+                      <History className="h-4 w-4" />
+                      {t('consultPad.pastVisitsCount', 'Past visits ({{count}})', { count: pastVisitsForCount.length })}
+                    </Button>
+                  )}
+                  {activeTab === 'prescriptions' && (
+                    <Button variant="outline" size="sm" className="h-10 gap-2 lg:ml-auto rounded-[10px] border-[#CBD5E1] dark:border-gray-700" onClick={() => ePrescriptionPadRef.current?.openCustomize()} data-testid="customize-pad-button">
                       <Settings className="h-4 w-4" />
-                      <span className="sr-only sm:not-sr-only">{t('consultPad.customizePad', 'Customize pad')}</span>
+                      <span className="sr-only lg:not-sr-only">{t('consultPad.customizePad', 'Customize pad')}</span>
                     </Button>
                   )}
                 </div>
@@ -505,7 +515,7 @@ export const PatientProfilePage: React.FC = () => {
               <div className="mx-auto grid w-full max-w-[1640px] grid-cols-1 items-start [grid-template-areas:'paper'_'past'_'rail'] lg:grid-cols-[minmax(0,1fr)_240px] lg:grid-rows-[auto_1fr] lg:pr-6 lg:[grid-template-areas:'paper_rail'_'paper_past'] xl:grid-cols-[260px_minmax(0,1fr)_240px] xl:grid-rows-1 xl:pl-6 xl:[grid-template-areas:'past_paper_rail']">
                 {/* Past visits: left of the page on wide laptops, under the tools column below that, after the page on tablet and phone. */}
                 {patient && (
-                  <div className="px-3 pb-4 sm:px-6 lg:px-0 lg:pt-3 xl:pt-4 [grid-area:past]">
+                  <div className="hidden px-3 pb-4 sm:px-6 lg:block lg:px-0 lg:pt-3 xl:pt-4 [grid-area:past]">
                     <PastVisitsPanel
                       patientId={patient.id}
                       hospitalId={hospitalId || ''}
@@ -612,7 +622,7 @@ export const PatientProfilePage: React.FC = () => {
 
           {/* End-of-visit bar (D19): Preview, Complete back to queue, Complete and next patient */}
           {activeTab === 'prescriptions' && patient && (
-            <div className="flex-none border-t border-border bg-background px-3 sm:px-6 py-3 flex flex-wrap items-center justify-end gap-2" data-testid="end-bar">
+            <div className="flex-none border-t border-border bg-background px-3 sm:px-6 py-2 sm:py-3 flex flex-wrap items-center justify-end gap-x-2 gap-y-1.5" data-testid="end-bar">
               <p
                 className={`mr-auto min-w-0 basis-full text-[13px] font-semibold sm:basis-auto ${padMissing.length || voicePending ? 'text-[#92400E] dark:text-amber-300' : 'text-[#047857] dark:text-emerald-400'}`}
                 role="status"
@@ -624,18 +634,43 @@ export const PatientProfilePage: React.FC = () => {
                   ? t('consultPad.notWrittenYet', 'Not written yet: {{items}}', { items: padMissing.map(m => missingLabel[m]).join(', ') })
                   : t('consultPad.readyToComplete', 'Ready to complete')}
               </p>
-              <Button variant="outline" className="h-11 rounded-[10px] border-[#CBD5E1] dark:border-gray-700" onClick={handlePreview}>
+              {/* Phone (step 6): the three buttons share one row with short labels. */}
+              <div className="grid w-full grid-cols-3 gap-2 sm:flex sm:w-auto">
+              <Button variant="outline" className="h-10 rounded-[10px] border-[#CBD5E1] px-2 text-[13px] sm:h-11 sm:px-4 sm:text-sm dark:border-gray-700" onClick={handlePreview}>
                 {t('consultPad.preview', 'Preview')}
               </Button>
-              <Button variant="outline" className="h-11 rounded-[10px] border-[#CBD5E1] dark:border-gray-700" onClick={() => handleComplete(false)} disabled={isSubscriptionReadOnly || completing}>
-                {t('consultPad.completeBack', 'Complete, back to queue')}
+              <Button variant="outline" className="h-10 rounded-[10px] border-[#CBD5E1] px-2 text-[13px] sm:h-11 sm:px-4 sm:text-sm dark:border-gray-700" onClick={() => handleComplete(false)} disabled={isSubscriptionReadOnly || completing}>
+                <span className="sm:hidden">{t('consultPad.completeShort', 'Complete')}</span>
+                <span className="hidden sm:inline">{t('consultPad.completeBack', 'Complete, back to queue')}</span>
               </Button>
-              <Button className="h-11 rounded-[10px] bg-[#4F46E5] text-white hover:bg-[#4338CA] hover:shadow-md" onClick={() => handleComplete(true)} disabled={isSubscriptionReadOnly || completing}>
-                {t('consultPad.completeNext', 'Complete and next patient')}
+              <Button className="h-10 rounded-[10px] bg-[#4F46E5] px-2 text-[13px] text-white hover:bg-[#4338CA] hover:shadow-md sm:h-11 sm:px-4 sm:text-sm" onClick={() => handleComplete(true)} disabled={isSubscriptionReadOnly || completing}>
+                <span className="sm:hidden">{t('consultPad.completeNextShort', 'Complete & next')}</span>
+                <span className="hidden sm:inline">{t('consultPad.completeNext', 'Complete and next patient')}</span>
               </Button>
+              </div>
             </div>
           )}
         </div>
+
+        {patient && (
+          <Sheet open={pastSheetOpen} onOpenChange={setPastSheetOpen}>
+            <SheetContent side="right" className="w-full overflow-y-auto p-3 sm:max-w-md" data-testid="past-visits-sheet">
+              <SheetHeader className="sr-only">
+                <SheetTitle>{t('consultPad.pastVisits', 'Past visits')}</SheetTitle>
+                <SheetDescription>{t('consultPad.pastVisitsHint', 'View only. Repeat copies medicines onto today\u2019s prescription.')}</SheetDescription>
+              </SheetHeader>
+              <PastVisitsPanel
+                className="mt-8 border-0 p-0"
+                patientId={patient.id}
+                hospitalId={hospitalId || ''}
+                doctorId={doctorId || ''}
+                currentAppointmentId={appointmentId || activeAppointmentId || undefined}
+                onRepeat={v => { setPastSheetOpen(false); repeatVisit(v); }}
+                onViewFull={v => { setPastSheetOpen(false); setPastView(v); }}
+              />
+            </SheetContent>
+          </Sheet>
+        )}
 
         <InkRxPad
           open={inkRxOpen && Boolean(inkRxAppointmentId)}

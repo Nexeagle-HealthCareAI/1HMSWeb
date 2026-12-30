@@ -3,6 +3,7 @@ import { PatientProfilePage } from './PatientProfilePage';
 import { patientProfileApi, type PatientProfileData } from '../services/patientProfileApi';
 import { timelineApi, type TimelineApiResponse, type TimelineEventData } from '../services/timelineApi';
 import { voiceRxApi } from '../services/voiceRxApi';
+import { generatePrescriptionDetailsService } from '@/components/shared/prescription-preview/services/generatePrescriptionDetailsService';
 import { vitalsApi, type PatientVitalsResponse } from '../services/vitalsApi';
 import { eprescriptionApi, type EPrescriptionDraftReq, type LookupDetailsResponse } from '../services/eprescriptionApi';
 import { prescriptionFieldConfigApi } from '@/features/doctor/services/prescriptionFieldConfigApi';
@@ -88,6 +89,35 @@ timelineApi.getEvents = async (): Promise<TimelineApiResponse> => {
     ] }],
   };
 };
+
+// Print preview (step 6): a sample saved prescription, shaped like the server's answer, so the
+// preview PDF can be checked here. Nothing is sent to the server.
+generatePrescriptionDetailsService.fetch = async () => ({
+  success: true, message: 'ok', appointmentId: 'apt-1',
+  data: {
+    template: {
+      prescriptionSettingsId: null, hospitalId: 'PREVIEW-HOSPITAL', doctorId: 'PREVIEW-USER', headerHeight: 40, footerHeight: 20,
+      contentLeftMargin: 15, contentRightMargin: 15, overFlowPage: true, fontFamily: null, fontSize: 11, fontWeight: null,
+      textColour: null, uri: null, useSystemDefaultLetterhead: true, createdBy: null, createdAtUtc: '', updatedAtUtc: '',
+    },
+    patientData: {
+      patientDetails: [{ patientId: 'UHID-1001', name: 'Rajesh Kumar Sharma', age: 45, ageUnit: 'Year', sex: 'Male', address: '', contact: '' }],
+      vitals: { bp: { sys: 120, dia: 80 }, pulse: 76, tempC: 36.8, spo2: 98, heightCm: 170, weightKg: 72, bmi: 24.9 },
+    },
+    chiefComplaint: 'Fever and cough for 3 days; Sore throat', history: '', comorbidity: '',
+    examination: 'Throat congested; Chest clear', diagnosis: 'Acute viral upper respiratory infection',
+    orders: { investigations: ['CBC'], procedures: [] },
+    medications: [
+      { drugName: 'Paracetamol 650 mg', dose: '1 tab', route: 'Oral', frequency: '1-1-1', duration: '3 days', instructions: 'After food', saltName: 'Paracetamol', displayOrder: 1 },
+      { drugName: 'Cetirizine 10 mg', dose: '1 tab', route: 'Oral', frequency: '0-0-1', duration: '5 days', instructions: 'At bedtime', saltName: 'Cetirizine', displayOrder: 2 },
+    ],
+    nonPharmacologicalAdvice: [{ advice: 'Warm fluids', duration: '', notes: '' }, { advice: 'Rest', duration: '', notes: '' }],
+    privateNotes: 'Private note (must not print)',
+    certificates: { type: 'FIT_TO_JOIN', content: '', issuedDate: '', fromDate: '', toDate: '', fitnessStatus: 'Fit', remarks: '', category: 'Fitness' },
+    followUp: { followUpOn: '2027-01-04', reason: 'Review', patientInstructions: '', referralEnabled: false },
+    immunizations: [{ name: 'Influenza', status: 'given', date: '2026-12-30', nextDueDate: '2027-12-30', doseNumber: 1, remarks: '' }],
+  },
+});
 
 // Voice (step 5): a sample answer from the voice API, nothing sent to the server.
 voiceRxApi.parse = async () => {

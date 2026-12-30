@@ -4903,7 +4903,9 @@ const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(
                           >
                             <div className="flex flex-wrap items-center gap-1.5">
                               <span className="w-5 text-[13px] text-[#64748B]">{index + 1}.</span>
-                              <span className="min-w-[140px] flex-[1.6_1_0] truncate text-sm font-bold text-[#0F172A] dark:text-gray-100">{medication.name}</span>
+                              <span className="min-w-0 flex-1 text-sm font-bold text-[#0F172A] sm:min-w-[140px] sm:flex-[1.6_1_0] sm:truncate dark:text-gray-100">{medication.name}</span>
+                              {/* Phone (step 6): name on its own line, the four chips in a 2x2 grid below it. */}
+                              <div className="grid basis-full grid-cols-2 gap-1.5 pl-6 max-sm:order-1 sm:contents">
                               {fields.map(f => (
                                 <button
                                   key={f.field}
@@ -4917,9 +4919,10 @@ const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(
                                       : 'border border-dashed border-[#F59E0B] bg-[#FFFBEB] text-[#92400E]'}`}
                                   data-testid={`med-chip-${f.field}-${index}`}
                                 >
-                                  {f.value || f.empty}
+                                  {f.value ? (<><span className="font-medium text-[#64748B] sm:hidden">{f.empty}: </span>{f.value}</>) : f.empty}
                                 </button>
                               ))}
+                              </div>
                               <button
                                 type="button"
                                 onClick={() => { setMedPick(null); setActiveMedicationId(medication.id); }}
