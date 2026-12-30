@@ -64,7 +64,7 @@ const pickFirstFreeSlot = (
   doctorId: string,
   dateStr: string,
   now: Date,
-): { slot: PopupSlot | null; reason: '' | 'leave' | 'full' | 'passed' } => {
+): { slot: PopupSlot | null; reason: '' | 'leave' | 'full' | 'passed'; dayStart?: string } => {
   if (slotsResponse?.isTimeOff) return { slot: null, reason: 'leave' };
   const shiftDayDetails = slotsResponse?.shiftInfo?.[0]?.shiftDayDetails;
   let slots: PopupSlot[];
@@ -86,7 +86,7 @@ const pickFirstFreeSlot = (
   }
   const booked: string[] = bookedResponse?.bookedSlots ?? [];
   const free = slots.filter((s) => !booked.includes(s.time + ':00') && !s.isBooked);
-  if (free.length === 0) return { slot: null, reason: 'full' };
+  if (free.length === 0) return { slot: null, reason: 'full', dayStart: slots.map((s) => s.time).sort()[0] };
   if (dateStr !== format(now, 'yyyy-MM-dd')) return { slot: free[0], reason: '' };
   const nowMin = now.getHours() * 60 + now.getMinutes();
   const live = free.find((s) => toMinutes(s.time) + (s.slotDurationInMinutes || 10) > nowMin);
@@ -155,12 +155,10 @@ export const BookingPopup: React.FC<BookingPopupProps> = ({ hospitalId, onClose 
     }
   }, [doctors, doctorsLoading, departmentId, departmentName, doctor, t]);
 
-  // The first free slot for this doctor and date (see pickFirstFreeSlot). todayStuck = it is today and
-  // nothing usable is left: the receptionist then chooses tomorrow or books today anyway.
-  const [bookAnyway, setBookAnyway] = useState(false);
-  useEffect(() => { setBookAnyway(false); }, [doctor?.id, dateStr]);
-
-  const { slot, blockedReason, todayStuck } = useMemo<{ slot: PopupSlot | null; blockedReason: string; todayStuck: boolean }>(() => {
+  // The first free slot for this doctor and date (see pickFirstFreeSlot). todayStuck = no usable slot is
+  // left (today or any other date) and the doctor is not on leave: the booking then goes in as a walk-in
+  // (no warning shown). Only leave blocks.
+  const { slot, blockedReason, todayStuck, dayStart } = useMemo<{ slot: PopupSlot | null; blockedReason: string; todayStuck: boolean; dayStart?: string }>(() => {
     const none = (blockedReason: string) => ({ slot: null, blockedReason, todayStuck: false });
     if (doctorsLoading) return none(t('bookingPopup.loading', { defaultValue: 'Loading…' }));
     if (!departmentId || doctors.length === 0) {
@@ -174,22 +172,23 @@ export const BookingPopup: React.FC<BookingPopupProps> = ({ hospitalId, onClose 
     const r = pickFirstFreeSlot(slotsResponse, bookedResponse, doctor.id, dateStr, new Date());
     if (r.slot) return { slot: r.slot, blockedReason: '', todayStuck: false };
     if (r.reason === 'leave') return none(t('bookingPopup.onLeave', { defaultValue: 'This doctor is on leave on the chosen date.' }));
-    const isToday = dateStr === format(new Date(), 'yyyy-MM-dd');
-    if (isToday) {
-      return { slot: null, blockedReason: t('bookingPopup.noSlotToday', { defaultValue: 'No free slot left today for this doctor. Choose tomorrow or book today anyway.' }), todayStuck: true };
-    }
-    return none(t('bookingPopup.noFreeSlot', { defaultValue: 'No free slot left for this doctor on this date.' }));
+    return { slot: null, blockedReason: '', todayStuck: true, dayStart: r.dayStart };
   }, [doctor, doctors.length, doctorsLoading, departmentId, slotsResponse, slotsLoading, slotsFetching, slotsError, bookedResponse, bookedLoading, bookedFetching, dateStr, t]);
 
-  // "Book today anyway": the doctor agrees to see the patient outside the slot list, so the time is the
-  // current time rounded up to 5 minutes.
+  // Walk-in: the doctor sees the patient outside the slot list. Today the time is the current time rounded
+  // up to 5 minutes; on another date it is the start of that day's first slot.
   const overflowSlot = useMemo<PopupSlot | null>(() => {
-    if (!bookAnyway || !todayStuck || !doctor) return null;
-    const now = new Date();
-    const mins = Math.min(Math.ceil((now.getHours() * 60 + now.getMinutes()) / 5) * 5, 23 * 60 + 59);
-    const time = `${String(Math.floor(mins / 60)).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`;
+    if (!todayStuck || !doctor) return null;
+    let time: string;
+    if (dateStr === format(new Date(), 'yyyy-MM-dd')) {
+      const now = new Date();
+      const mins = Math.min(Math.ceil((now.getHours() * 60 + now.getMinutes()) / 5) * 5, 23 * 60 + 59);
+      time = `${String(Math.floor(mins / 60)).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`;
+    } else {
+      time = dayStart || FALLBACK_TIMES[0];
+    }
     return { id: `${doctor.id}-${dateStr}-${time}-overflow`, time, isBooked: false, doctorId: doctor.id, date: dateStr, slotDurationInMinutes: 10, shiftName: 'Overflow' };
-  }, [bookAnyway, todayStuck, doctor, dateStr]);
+  }, [todayStuck, doctor, dateStr, dayStart]);
 
   const refreshAfterBooking = () => {
     queryClient.invalidateQueries({ queryKey: ['bookedSlots'] });
@@ -358,22 +357,6 @@ export const BookingPopup: React.FC<BookingPopupProps> = ({ hospitalId, onClose 
               }}
             />
           </div>
-        )}
-        {todayStuck && !bookAnyway && (
-          <div className="mt-2 rounded-xl border border-amber-300 bg-amber-50 dark:bg-amber-500/10 p-3 flex flex-col gap-2" role="group" aria-label={t('bookingPopup.noSlotTodayTitle', { defaultValue: 'No free slot left today' })}>
-            <p className="text-xs font-semibold text-amber-900 dark:text-amber-200">{t('bookingPopup.noSlotTodayTitle', { defaultValue: 'No free slot left today' })}</p>
-            <div className="flex flex-wrap gap-2">
-              <Button type="button" size="sm" variant="outline" onClick={() => setBookAnyway(true)}>
-                {t('bookingPopup.bookTodayAnyway', { defaultValue: 'Book today anyway' })}
-              </Button>
-            </div>
-          </div>
-        )}
-        {bookAnyway && overflowSlot && (
-          <p className="mt-2 text-xs text-amber-900 dark:text-amber-200" role="status">
-            {t('bookingPopup.anywayNote', { defaultValue: 'Booking today at {{time}}, outside the doctor’s slots.', time: overflowSlot.time })}{' '}
-            <button type="button" className="underline font-semibold" onClick={() => setBookAnyway(false)}>{t('bookingPopup.undo', { defaultValue: 'Undo' })}</button>
-          </p>
         )}
       </div>
     </div>
