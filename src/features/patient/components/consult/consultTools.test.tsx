@@ -12,33 +12,24 @@ const row = (mockOn: boolean, over: Partial<React.ComponentProps<typeof ConsultT
       mockOn={mockOn}
       onRepeatLast={vi.fn()}
       onApplyTemplate={vi.fn()}
-      onOpenInvestigations={vi.fn()}
-      labReports={<button>Lab reports</button>}
-      adviseAdmission={<button>Advise admission</button>}
       {...over}
     />,
   );
 
 describe('ConsultToolsRow', () => {
-  it('keeps the prototype order', () => {
+  it('shows only Repeat last Rx and Templates', () => {
     row(true);
-    const labels = screen.getAllByRole('button').map((b) => b.textContent);
-    expect(labels).toEqual(['Repeat last Rx', 'Templates', 'Investigations', 'Lab reports', 'Advise admission']);
+    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Repeat last Rx', 'Templates']);
   });
-  it('disables Repeat last Rx and Templates when the mock is off', () => {
+  it('shows nothing when there is no data for them', () => {
     row(false);
-    expect(screen.getByTestId('tool-repeat')).toBeDisabled();
-    expect(screen.getByTestId('tool-templates')).toBeDisabled();
-    expect(screen.getByTestId('tool-investigations')).toBeEnabled();
+    expect(screen.queryByTestId('consult-tools-row')).toBeNull();
   });
-  it('Repeat last Rx and Investigations call back when the mock is on', () => {
+  it('Repeat last Rx calls back', () => {
     const onRepeatLast = vi.fn();
-    const onOpenInvestigations = vi.fn();
-    row(true, { onRepeatLast, onOpenInvestigations });
+    row(true, { onRepeatLast });
     fireEvent.click(screen.getByTestId('tool-repeat'));
-    fireEvent.click(screen.getByTestId('tool-investigations'));
     expect(onRepeatLast).toHaveBeenCalledTimes(1);
-    expect(onOpenInvestigations).toHaveBeenCalledTimes(1);
   });
   it('a template hands its fields to the pad', () => {
     const onApplyTemplate = vi.fn();

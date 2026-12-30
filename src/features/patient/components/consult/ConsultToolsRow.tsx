@@ -1,10 +1,9 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { Copy, FileText, FlaskConical, Plus, Repeat, X } from 'lucide-react';
+import { Copy, FileText, Plus, Repeat, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import type { VoiceRxFields } from '../../services/voiceRxApi';
 import { MOCK_TEMPLATES, TEMPLATE_GROUP_ORDER, type PadTemplate } from './padMock';
 import { addMyTemplate, hasTemplateContent, loadMyTemplates, removeMyTemplate } from './myTemplates';
@@ -14,11 +13,6 @@ interface ConsultToolsRowProps {
   mockOn: boolean;
   onRepeatLast: () => void;
   onApplyTemplate: (fields: VoiceRxFields) => void;
-  onOpenInvestigations: () => void;
-  /** Existing Lab Tests sheet (trigger renders its own button). */
-  labReports: React.ReactNode;
-  /** Existing Advise admission sheet (trigger renders its own button). */
-  adviseAdmission?: React.ReactNode;
   /** What is on the pad now, for "Save this pad as my template". */
   getPadFields?: () => VoiceRxFields;
   /** Opens My saved items (Edit quick picks). */
@@ -36,9 +30,10 @@ const GROUP_DEFAULT: Record<PadTemplate['group'], string> = {
   starter: 'Starter set',
 };
 
-// Tools row of the consult pad (D14, D47, D60): Repeat last Rx, Templates, Investigations, Lab reports, Advise admission.
+// Tools row of the consult pad (D14, D47, D60): Repeat last Rx and Templates.
+// Investigations is in its own row, Lab reports in the patient row.
 export const ConsultToolsRow: React.FC<ConsultToolsRowProps> = ({
-  mockOn, onRepeatLast, onApplyTemplate, onOpenInvestigations, labReports, adviseAdmission, getPadFields, onOpenSavedItems,
+  mockOn, onRepeatLast, onApplyTemplate, getPadFields, onOpenSavedItems,
 }) => {
   const { t } = useTranslation();
   const [tplOpen, setTplOpen] = React.useState(false);
@@ -68,33 +63,25 @@ export const ConsultToolsRow: React.FC<ConsultToolsRowProps> = ({
     setHint(t('consultPad.templateSaved', 'Saved. Find it under My templates.'));
   };
   const allTemplates = [...mine, ...MOCK_TEMPLATES];
-  const noData = t('consultPad.noDataYet', 'Available when the server provides it');
-
-  const disabledWrap = (btn: React.ReactNode) => (
-    <Tooltip>
-      <TooltipTrigger asChild><span tabIndex={0}>{btn}</span></TooltipTrigger>
-      <TooltipContent>{noData}</TooltipContent>
-    </Tooltip>
-  );
+  // Repeat last Rx and Templates have no server data yet, so they are not shown until they do.
+  if (!mockOn) return null;
 
   const repeatBtn = (
-    <Button variant="outline" size="sm" className="gap-2" disabled={!mockOn} onClick={onRepeatLast} data-testid="tool-repeat">
+    <Button variant="outline" size="sm" className="gap-2" onClick={onRepeatLast} data-testid="tool-repeat">
       <Repeat className="w-4 h-4" />
       {t('consultPad.repeatLast', 'Repeat last Rx')}
     </Button>
   );
   const templatesBtn = (
-    <Button variant="outline" size="sm" className="gap-2" disabled={!mockOn} data-testid="tool-templates">
+    <Button variant="outline" size="sm" className="gap-2" data-testid="tool-templates">
       <FileText className="w-4 h-4" />
       {t('consultPad.templates', 'Templates')}
     </Button>
   );
 
   return (
-    <TooltipProvider>
     <div className="flex flex-wrap items-center gap-2 mb-2" style={{ order: -1 }} data-testid="consult-tools-row">
-      {mockOn ? repeatBtn : disabledWrap(repeatBtn)}
-      {mockOn ? (
+      {repeatBtn}
         <Popover open={tplOpen} onOpenChange={onPopoverChange}>
           <PopoverTrigger asChild>{templatesBtn}</PopoverTrigger>
           <PopoverContent align="start" className="w-72 p-2 space-y-2">
@@ -153,14 +140,6 @@ export const ConsultToolsRow: React.FC<ConsultToolsRowProps> = ({
             </div>
           </PopoverContent>
         </Popover>
-      ) : disabledWrap(templatesBtn)}
-      <Button variant="outline" size="sm" className="gap-2" onClick={onOpenInvestigations} data-testid="tool-investigations">
-        <FlaskConical className="w-4 h-4" />
-        {t('consultPad.investigations', 'Investigations')}
-      </Button>
-      {labReports}
-      {adviseAdmission}
     </div>
-    </TooltipProvider>
   );
 };
