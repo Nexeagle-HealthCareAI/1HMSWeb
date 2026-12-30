@@ -1,6 +1,7 @@
 import { PDFDocument, PDFFont, StandardFonts, rgb, RGB } from 'pdf-lib';
 import { MarginConfig, TypographySettings } from '@/features/prescription/hooks/usePrescriptionDesigner';
 import { GeneratePrescriptionDetailsPayload, PrescriptionPatientDetail, PrescriptionVitals } from './generatePrescriptionDetailsService';
+import { immunizationPrintLines } from '../utils/immunizationText';
 
 const MM_TO_PT = 72 / 25.4;
 
@@ -814,6 +815,14 @@ export const buildTemplateBoundPreview = async ({ templateFile, layout, typograp
     }
   };
 
+  // Immunizations (consult pad redesign, step 6): one line per vaccine. Was never printed before.
+  const drawImmunizations = async () => {
+    const lines = immunizationPrintLines(payload.immunizations);
+    if (lines.length === 0) return;
+    const h = await renderTabularItem(printLabel('immunizations', 'Immunization'), lines.join('; '), leftPad, contentWidth, false);
+    if (h) cursorY -= (h + 6);
+  };
+
   // Certificates
   const drawCertificates = async () => {
     if (!(payload.certificates && payload.certificates.content)) return;
@@ -971,6 +980,7 @@ export const buildTemplateBoundPreview = async ({ templateFile, layout, typograp
     nonPharmacologicalAdvice: drawAdvice,
     medications: drawMedications,
     certificates: drawCertificates,
+    immunizations: drawImmunizations,
     followUp: drawFollowUp,
   };
   // The doctor's custom field VALUES (key → label/value) for this prescription.

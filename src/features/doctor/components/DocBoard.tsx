@@ -1323,7 +1323,23 @@ export const ClinicalDashboard: React.FC = () => {
 
         {/* Doctor Calendar - embedded in DocBoard */}
         {activeNavButton === 'calendar' && (
-          <div className="w-full mx-auto px-3 sm:px-4 lg:px-6 py-2 sm:py-4">
+          <div className="w-full mx-auto px-3 sm:px-4 lg:px-6 py-2 sm:py-4 space-y-4">
+            {/* The Doc Board band stays on My practice. No tab is selected; picking one goes back to the queue. */}
+            <Tabs
+              value=""
+              onValueChange={(value) => {
+                setActiveTab(value as 'current' | 'past' | 'future');
+                setActiveNavButton('appointments');
+              }}
+            >
+              <DocBoardHeader
+                active={activeTab}
+                views={appointmentTabsConfig.map(({ value }) => value as DocBoardView)}
+                disabled={isDoctorExperienceLocked}
+                myPracticeOpen
+                onOpenMyPractice={() => setActiveNavButton('analytics')}
+              />
+            </Tabs>
             <Suspense fallback={<div className="p-6 text-center">{t('docBoard.loading.calendar')}</div>}>
               {/* AdminDoctor is a doctor first -- inside their own personalized Doctor Board,
                   jump straight to their own calendar instead of the generic multi-doctor roster

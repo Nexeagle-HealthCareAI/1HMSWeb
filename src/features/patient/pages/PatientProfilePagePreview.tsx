@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { PatientProfilePage } from './PatientProfilePage';
 import { patientProfileApi, type PatientProfileData } from '../services/patientProfileApi';
-import { timelineApi, type TimelineApiResponse } from '../services/timelineApi';
+import { timelineApi, type TimelineApiResponse, type TimelineEventData } from '../services/timelineApi';
+import { voiceRxApi } from '../services/voiceRxApi';
+import { generatePrescriptionDetailsService } from '@/components/shared/prescription-preview/services/generatePrescriptionDetailsService';
 import { vitalsApi, type PatientVitalsResponse } from '../services/vitalsApi';
 import { eprescriptionApi, type EPrescriptionDraftReq, type LookupDetailsResponse } from '../services/eprescriptionApi';
 import { prescriptionFieldConfigApi } from '@/features/doctor/services/prescriptionFieldConfigApi';
@@ -56,7 +58,84 @@ patientProfileApi.getPatientProfile = async (): Promise<PatientProfileData> => {
 
 timelineApi.getEvents = async (): Promise<TimelineApiResponse> => {
   await new Promise(r => setTimeout(r, 100));
-  return { success: true, message: 'ok', data: [] };
+  // Two past visits so the consult page's Past visits panel has something to show (step 4).
+  const visit = (o: Partial<TimelineEventData>): TimelineEventData => ({
+    apptID: '', appDate: '', status: 'Completed', statusJsonHistory: [], vitalsJson: {} as TimelineEventData['vitalsJson'],
+    chiefComplaint: '', history: '', comorbidity: '', examination: '', diagnosis: '',
+    orders: { investigations: [], procedures: [] } as unknown as TimelineEventData['orders'],
+    medications: [], nonPharmacologicalAdvice: [], privateNotes: '',
+    certificates: {} as TimelineEventData['certificates'], followUp: {} as TimelineEventData['followUp'],
+    immunizations: [], attachments: [], ...o,
+  });
+  return {
+    success: true, message: 'ok', data: [{ patientID: 'UHID-1001', hospitalId: 'PREVIEW-HOSPITAL', doctorId: 'PREVIEW-USER', timelineData: [
+      visit({
+        apptID: 'apt-old-1', appDate: '2026-11-12T10:30:00', doctorId: 'PREVIEW-USER', doctorName: 'Dr. Preview',
+        chiefComplaint: 'Headache, giddiness for 1 week', diagnosis: 'Essential hypertension',
+        examination: 'BP 150/96, no focal deficit',
+        vitalsJson: { bp: { sys: 150, dia: 96 }, pulse: 84, tempC: 36.7, spo2: 98, heightCm: 170, weightKg: 74, bmi: 25.6 } as unknown as TimelineEventData['vitalsJson'],
+        medications: [
+          { drugName: 'Amlodipine 5 mg', dose: '1 tab', route: 'Oral', frequency: '1-0-0', duration: '30 days', instructions: 'After food', saltName: 'Amlodipine' },
+          { drugName: 'Paracetamol 650 mg', dose: '1 tab', route: 'Oral', frequency: 'SOS(PRN)', duration: '5 days', instructions: '', saltName: 'Paracetamol' },
+        ] as unknown as TimelineEventData['medications'],
+        privateNotes: 'Check adherence next visit',
+      }),
+      visit({
+        apptID: 'apt-old-2', appDate: '2026-08-03T17:00:00', doctorId: 'OTHER-DOC', doctorName: 'Dr. Mehta',
+        chiefComplaint: 'Sore throat', diagnosis: 'Acute pharyngitis',
+        medications: [{ drugName: 'Azithromycin 500 mg', dose: '1 tab', route: 'Oral', frequency: '1-0-0', duration: '3 days', instructions: 'Before food', saltName: 'Azithromycin' }] as unknown as TimelineEventData['medications'],
+        privateNotes: 'Other doctor note (must not show)',
+      }),
+    ] }],
+  };
+};
+
+// Print preview (step 6): a sample saved prescription, shaped like the server's answer, so the
+// preview PDF can be checked here. Nothing is sent to the server.
+generatePrescriptionDetailsService.fetch = async () => ({
+  success: true, message: 'ok', appointmentId: 'apt-1',
+  data: {
+    template: {
+      prescriptionSettingsId: null, hospitalId: 'PREVIEW-HOSPITAL', doctorId: 'PREVIEW-USER', headerHeight: 40, footerHeight: 20,
+      contentLeftMargin: 15, contentRightMargin: 15, overFlowPage: true, fontFamily: null, fontSize: 11, fontWeight: null,
+      textColour: null, uri: null, useSystemDefaultLetterhead: true, createdBy: null, createdAtUtc: '', updatedAtUtc: '',
+    },
+    patientData: {
+      patientDetails: [{ patientId: 'UHID-1001', name: 'Rajesh Kumar Sharma', age: 45, ageUnit: 'Year', sex: 'Male', address: '', contact: '' }],
+      vitals: { bp: { sys: 120, dia: 80 }, pulse: 76, tempC: 36.8, spo2: 98, heightCm: 170, weightKg: 72, bmi: 24.9 },
+    },
+    chiefComplaint: 'Fever and cough for 3 days; Sore throat', history: '', comorbidity: '',
+    examination: 'Throat congested; Chest clear', diagnosis: 'Acute viral upper respiratory infection',
+    orders: { investigations: ['CBC'], procedures: [] },
+    medications: [
+      { drugName: 'Paracetamol 650 mg', dose: '1 tab', route: 'Oral', frequency: '1-1-1', duration: '3 days', instructions: 'After food', saltName: 'Paracetamol', displayOrder: 1 },
+      { drugName: 'Cetirizine 10 mg', dose: '1 tab', route: 'Oral', frequency: '0-0-1', duration: '5 days', instructions: 'At bedtime', saltName: 'Cetirizine', displayOrder: 2 },
+    ],
+    nonPharmacologicalAdvice: [{ advice: 'Warm fluids', duration: '', notes: '' }, { advice: 'Rest', duration: '', notes: '' }],
+    privateNotes: 'Private note (must not print)',
+    certificates: { type: 'FIT_TO_JOIN', content: '', issuedDate: '', fromDate: '', toDate: '', fitnessStatus: 'Fit', remarks: '', category: 'Fitness' },
+    followUp: { followUpOn: '2027-01-04', reason: 'Review', patientInstructions: '', referralEnabled: false },
+    immunizations: [{ name: 'Influenza', status: 'given', date: '2026-12-30', nextDueDate: '2027-12-30', doseNumber: 1, remarks: '' }],
+  },
+});
+
+// Voice (step 5): a sample answer from the voice API, nothing sent to the server.
+voiceRxApi.parse = async () => {
+  await new Promise(r => setTimeout(r, 1200));
+  return {
+    success: true, message: 'ok',
+    transcript: 'Speaker 0: Teen din se bukhar aur khansi, gale mein dard.\nSpeaker 0: Throat congested, chest clear.\nSpeaker 0: Cetirizine 10, raat ko ek, paanch din. Azithromycin 500, din mein ek baar.\nSpeaker 0: CBC karwa lijiye. Garam paani, aaram. Paanch din baad dikhaiye.',
+    fields: {
+      chiefComplaint: 'Sore throat', examination: 'Throat congested, chest clear',
+      investigations: ['CBC'],
+      medications: [
+        { name: 'Cetirizine 10 mg', dose: '1 tab', frequency: '0-0-1', duration: '5 days', instructions: 'At bedtime' },
+        { name: 'Azithromycin 500 mg', dose: '1 tab', frequency: '1-0-0' },
+      ],
+      advice: [{ advice: 'Warm fluids' }, { advice: 'Rest' }],
+      followUp: { followUpOn: '5 days' },
+    },
+  };
 };
 
 vitalsApi.fetchVitals = async (): Promise<PatientVitalsResponse> => {
