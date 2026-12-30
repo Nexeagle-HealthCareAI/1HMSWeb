@@ -31,6 +31,10 @@ import { timelineApi, TimelineEventData } from '../services/timelineApi';
 import { ConsultPatientCard } from '../components/consult/ConsultPatientCard';
 import { AddToVisitRail, type RailSection } from '../components/consult/AddToVisitRail';
 import { PaperLetterhead } from '../components/consult/PaperLetterhead';
+import { PastVisitsPanel, formatVisitDate } from '../components/consult/PastVisitsPanel';
+import { PastPrescriptionView } from '../components/consult/PastPrescriptionView';
+import { repeatMedicines } from '../components/consult/pastVisits';
+import { ToastAction } from '@/components/ui/toast';
 import { useSubscriptionReadOnly } from '@/features/subscription/hooks/useSubscriptionReadOnly';
 import { InkRxPad } from '@/features/patient/components/DrawingBoard/InkRxPad';
 import { prescriptionFieldConfigApi } from '@/features/doctor/services/prescriptionFieldConfigApi';
@@ -253,6 +257,22 @@ export const PatientProfilePage: React.FC = () => {
     }
   }, [t, toast]);
 
+  // Past visits (consult pad redesign, step 4): a visit shown read only in place of today's page.
+  const [pastView, setPastView] = useState<TimelineEventData | null>(null);
+  const repeatVisit = useCallback((visit: TimelineEventData) => {
+    const date = formatVisitDate(visit.appDate);
+    const res = ePrescriptionPadRef.current?.repeatPastMedicines(repeatMedicines(visit), date);
+    setPastView(null);
+    if (!res || (!res.added && !res.matched)) return;
+    toast({
+      title: t('consultPad.pastRepeated', 'Medicines copied from {{date}}', { date }),
+      description: res.matched
+        ? t('consultPad.repeatSummary', '{{added}} added · {{matched}} already on today\u2019s page', { added: res.added, matched: res.matched })
+        : t('consultPad.repeatAdded', '{{added}} added', { added: res.added }),
+      action: <ToastAction altText={t('consultPad.repeatUndo', 'Undo')} onClick={res.undo}>{t('consultPad.repeatUndo', 'Undo')}</ToastAction>,
+    });
+  }, [t, toast]);
+
   // Date printed on the prescription: this visit's date when opened from a past visit, else today.
   const paperDate = useMemo(() => {
     const d = appointmentDate ? new Date(appointmentDate) : new Date();
@@ -433,8 +453,34 @@ export const PatientProfilePage: React.FC = () => {
 
             {/* Prescriptions Tab */}
             {activeTab === 'prescriptions' && (
-              <div className="mx-auto flex w-full max-w-[1400px] flex-col lg:flex-row lg:items-start lg:pr-6">
-                <div className="min-w-0 flex-1">
+              <div className="mx-auto grid w-full max-w-[1640px] grid-cols-1 items-start [grid-template-areas:'paper'_'past'_'rail'] lg:grid-cols-[minmax(0,1fr)_240px] lg:grid-rows-[auto_1fr] lg:pr-6 lg:[grid-template-areas:'paper_rail'_'paper_past'] xl:grid-cols-[260px_minmax(0,1fr)_240px] xl:grid-rows-1 xl:pl-6 xl:[grid-template-areas:'past_paper_rail']">
+                {/* Past visits: left of the page on wide laptops, under the tools column below that, after the page on tablet and phone. */}
+                {patient && (
+                  <div className="px-3 pb-4 sm:px-6 lg:px-0 lg:pt-3 xl:pt-4 [grid-area:past]">
+                    <PastVisitsPanel
+                      patientId={patient.id}
+                      hospitalId={hospitalId || ''}
+                      doctorId={doctorId || ''}
+                      currentAppointmentId={appointmentId || activeAppointmentId || undefined}
+                      onRepeat={repeatVisit}
+                      onViewFull={setPastView}
+                    />
+                  </div>
+                )}
+                <div className="min-w-0 [grid-area:paper]">
+                  {pastView && patient && (
+                    <PastPrescriptionView
+                      visit={pastView}
+                      hospitalId={hospitalId || ''}
+                      doctorId={doctorId || ''}
+                      doctorName={authUser?.name}
+                      patient={{ id: patient.id, name: patient.name, age: patient.age, gender: patient.gender }}
+                      onRepeat={() => repeatVisit(pastView)}
+                      onBack={() => setPastView(null)}
+                    />
+                  )}
+                  {/* Today's page stays mounted (draft and autosave) while a past visit is shown. */}
+                  <div hidden={Boolean(pastView)}>
                   {/* Prescription page (consult pad redesign, step 2): letterhead, patient and vitals, then the pad's sections. */}
                   <div className="mx-auto w-full max-w-5xl px-3 pt-4 sm:px-6" data-testid="rx-paper">
                     <div className="rounded-t-md border border-b-0 border-[#E2E8F0] bg-white px-4 pt-5 sm:px-7 dark:border-gray-800 dark:bg-gray-900">
@@ -465,9 +511,10 @@ export const PatientProfilePage: React.FC = () => {
                     onCompletenessChange={setPadMissing}
                     appointmentId={appointmentId || activeAppointmentId || undefined}
                   />
+                  </div>
                 </div>
                 {/* "Add to this visit" (consult pad redesign): beside the pad from laptop width, below it on tablet and phone. */}
-                <div className="px-3 pb-4 sm:px-6 lg:w-60 lg:flex-none lg:px-0 lg:pt-4">
+                <div className="px-3 pb-4 sm:px-6 lg:px-0 lg:pt-4 [grid-area:rail]">
                   <AddToVisitRail
                     onInvestigations={() => ePrescriptionPadRef.current?.openInvestigations()}
                     onLabReports={() => ePrescriptionPadRef.current?.openLabReports()}

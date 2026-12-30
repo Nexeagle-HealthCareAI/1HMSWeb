@@ -47,6 +47,7 @@ import { VoiceRxSheet } from './VoiceRxSheet';
 import { AdviseAdmissionSheet } from './AdviseAdmissionSheet';
 import { AdmissionStatusBanner } from './AdmissionStatusBanner';
 import type { VoiceRxFields } from '../services/voiceRxApi';
+import { splitRepeat, type RepeatMedicine } from './consult/pastVisits';
 import { useTranslation } from 'react-i18next';
 import { ConsultToolsRow } from './consult/ConsultToolsRow';
 import { PadCustomizeDialog } from './consult/PadCustomizeDialog';
@@ -572,6 +573,13 @@ export interface EPrescriptionPadRef {
   openAdmission: () => void;
   /** "Add to this visit" column: opens a pad section and scrolls to it. False when the section is turned off in Customize pad. */
   openSection: (fieldId: string) => boolean;
+  /** Past visits "Repeat Rx": adds these fields (medicines) to the pad, same as applying a template. */
+  applyFields: (fields: VoiceRxFields) => void;
+  /**
+   * Past visits "Repeat Rx": adds medicines not already on today's page; for one already there, keeps
+   * today's line and shows the past dosing on it. Returns counts and an undo for the toast.
+   */
+  repeatPastMedicines: (meds: RepeatMedicine[], label: string) => { added: number; matched: number; undo: () => void };
 }
 
 /** What the page's end bar reports as not written yet. */
@@ -780,6 +788,8 @@ const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(
     openLabReports: () => setLabReportsOpen(true),
     openInvestigations: () => setInvestigationsDialogOpen(true),
     openAdmission: () => setAdmissionOpen(true),
+    applyFields: (fields: VoiceRxFields) => applyVoiceRx(fields),
+    repeatPastMedicines: (meds: RepeatMedicine[], label: string) => repeatPastMedicines(meds, label),
     openSection: (fieldId: string) => {
       const layout = layoutByKey.get(fieldId);
       const field = finalFieldConfigs.find(f => f.id === fieldId);
@@ -2218,6 +2228,63 @@ const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(
         ? { ...prev.followUp, reason: [vf.followUp?.followUpOn, vf.followUp?.reason].filter(Boolean).join(' — ') || prev.followUp.reason }
         : prev.followUp,
     }));
+  };
+
+  // Repeat Rx from Past visits (consult pad redesign, step 4). A medicine already on today's page is
+  // not added again; its line shows the past dosing with "Use <date> dose" (today's dose kept until then).
+  const [repeatNotes, setRepeatNotes] = useState<Record<string, { label: string; med: RepeatMedicine }>>({});
+  const splitDuration = (d: string): { duration: string; durationUnit: string } => {
+    const m = /^(\d+)\s*(day|week|month)s?$/i.exec((d || '').trim());
+    return m ? { duration: m[1], durationUnit: `${m[2].toLowerCase()}s` } : { duration: d || '', durationUnit: '' };
+  };
+  const repeatPastMedicines = (meds: RepeatMedicine[], label: string) => {
+    const { toAdd, matched } = splitRepeat(prescriptionData.medications, meds);
+    const stamp = Date.now();
+    const added = toAdd.map((m, i) => ({
+      id: `rx_${stamp}_${i}_${Math.floor(Math.random() * 100000)}`,
+      name: m.name, dosage: m.dose, route: m.route, frequency: m.frequency, timing: '',
+      ...splitDuration(m.duration), saltName: m.saltName, instructions: m.instructions,
+    }));
+    const addedIds = new Set(added.map(a => a.id));
+    if (added.length) {
+      setPrescriptionData(prev => ({
+        ...prev,
+        // New lines go after today's named medicines and before an empty "Add medicine" line.
+        medications: [...prev.medications.filter(m => m.name.trim()), ...added, ...prev.medications.filter(m => !m.name.trim())],
+      }));
+    }
+    if (matched.length) {
+      setRepeatNotes(prev => ({ ...prev, ...Object.fromEntries(matched.map(x => [x.todayId, { label, med: x.past }])) }));
+      // The note is on the open Medicines rows, so open the section and bring it into view.
+      setOpenSection('medications');
+      requestAnimationFrame(() => {
+        document.querySelector('[data-testid="rx-row-medications"]')?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+      });
+    }
+    const undo = () => {
+      if (addedIds.size) setPrescriptionData(prev => ({ ...prev, medications: prev.medications.filter(m => !addedIds.has(m.id)) }));
+      if (matched.length) {
+        setRepeatNotes(prev => {
+          const next = { ...prev };
+          matched.forEach(x => { if (next[x.todayId]?.med === x.past) delete next[x.todayId]; });
+          return next;
+        });
+      }
+    };
+    return { added: added.length, matched: matched.length, undo };
+  };
+  const dropRepeatNote = (id: string) => setRepeatNotes(prev => { const next = { ...prev }; delete next[id]; return next; });
+  const applyRepeatDose = (id: string) => {
+    const note = repeatNotes[id];
+    if (!note) return;
+    const m = note.med;
+    setPrescriptionData(prev => ({
+      ...prev,
+      medications: prev.medications.map(x => x.id === id
+        ? { ...x, name: m.name, saltName: m.saltName || x.saltName, dosage: m.dose, route: m.route || x.route, frequency: m.frequency, ...splitDuration(m.duration), instructions: m.instructions }
+        : x),
+    }));
+    dropRepeatNote(id);
   };
 
   // What a "my template" keeps from the pad now (D35): complaint, diagnosis, medicines, advice, follow-up.
@@ -4799,6 +4866,21 @@ const EPrescriptionPad = forwardRef<EPrescriptionPadRef, EPrescriptionPadProps>(
                                 ×
                               </button>
                             </div>
+                            {repeatNotes[medication.id] && (() => {
+                              const note = repeatNotes[medication.id];
+                              const line = [note.med.name, note.med.dose, note.med.frequency, note.med.duration, note.med.instructions].filter(Boolean).join(' · ');
+                              return (
+                                <div className="ml-6 mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-[#FCD34D] bg-[#FFFBEB] px-2.5 py-1.5 text-[13px] text-[#92400E] dark:border-amber-700 dark:bg-amber-900/20 dark:text-amber-200" data-testid={`med-repeat-note-${index}`}>
+                                  <span className="min-w-0 flex-[1_1_220px]">{t('consultPad.repeatNote', 'Also in {{date}} visit: {{line}}', { date: note.label, line })}</span>
+                                  <button type="button" onClick={() => applyRepeatDose(medication.id)} className="min-h-[32px] font-semibold text-[#3730A3] hover:underline dark:text-indigo-300" data-testid={`med-repeat-use-${index}`}>
+                                    {t('consultPad.repeatUse', 'Use {{date}} dose', { date: note.label })}
+                                  </button>
+                                  <button type="button" onClick={() => dropRepeatNote(medication.id)} className="min-h-[32px] font-semibold text-[#475569] hover:underline dark:text-gray-300">
+                                    {t('consultPad.repeatKeep', 'Keep today\u2019s')}
+                                  </button>
+                                </div>
+                              );
+                            })()}
                             {open && (
                               <div className="flex flex-wrap gap-1.5 pl-6 pt-2" data-testid={`med-options-${index}`}>
                                 {open.options.map(o => {
