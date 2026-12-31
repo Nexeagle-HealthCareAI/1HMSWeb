@@ -184,7 +184,10 @@ const Day: React.FC<Props> = ({ hospitalId, canFix, onOpenReaders }) => {
 
 const ToFix: React.FC<Props> = ({ hospitalId, canFix, canLeave, onOpenReaders }) => {
   const thisMonth = format(new Date(), 'yyyy-MM');
-  const [month, setMonth] = useState(thisMonth);
+  // Payroll sends people here for the month being paid.
+  const [params] = useSearchParams();
+  const asked = params.get('month') ?? '';
+  const [month, setMonth] = useState(/^\d{4}-(0[1-9]|1[0-2])$/.test(asked) && asked <= thisMonth ? asked : thisMonth);
   const [year, number] = month.split('-').map(Number);
   const { data, isLoading, isError } = useAttendanceToFix(hospitalId, year, number);
   const save = useSetAttendanceOverride();

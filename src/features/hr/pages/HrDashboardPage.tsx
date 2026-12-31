@@ -219,7 +219,12 @@ export const HrDashboardPage: React.FC = () => {
             {activeTab === 'devices' && <BiometricDevicesPanel hospitalId={hospitalId} />}
             {activeTab === 'payroll' && (
               <div className="space-y-6">
-                <PayrollWizard hospitalId={hospitalId} />
+                <PayrollWizard
+                  hospitalId={hospitalId}
+                  onOpenAttendance={tabs.some(t => t.id === 'attendance')
+                    ? (view, month) => setParams(view === 'fix' ? { tab: 'attendance', view, month } : { tab: 'attendance' })
+                    : undefined}
+                />
                 <PayrollSettingsCard hospitalId={hospitalId} />
               </div>
             )}
