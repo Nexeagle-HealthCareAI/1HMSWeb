@@ -22,18 +22,18 @@ const TYPES: { value: ApplyLeaveRequest['leaveType']; label: string; key?: 'casu
   { value: 'MATERNITY', label: 'Maternity' },
 ];
 
-export const EnterLeaveDialog: React.FC<{ hospitalId: string; onClose: () => void }> = ({ hospitalId, onClose }) => {
+export const EnterLeaveDialog: React.FC<{ hospitalId: string; onClose: () => void; staffId?: string; date?: string }> = ({ hospitalId, onClose, staffId, date }) => {
   const { data: staff = [] } = useHrEmployees({ hospitalId, isActive: true });
   const apply = useApplyLeave();
   const today = new Date().toISOString().slice(0, 10);
-  const [employeeId, setEmployeeId] = useState('');
+  const [employeeId, setEmployeeId] = useState(staffId ?? '');
   const [find, setFind] = useState('');
   const picked = staff.find(s => s.id === employeeId);
   const q = find.trim().toLowerCase();
   const matches = q ? staff.filter(s => `${s.firstName} ${s.lastName} ${s.employeeCode} ${s.designation}`.toLowerCase().includes(q)).slice(0, 6) : [];
   const [type, setType] = useState<ApplyLeaveRequest['leaveType']>('CASUAL');
-  const [from, setFrom] = useState(today);
-  const [to, setTo] = useState(today);
+  const [from, setFrom] = useState(date ?? today);
+  const [to, setTo] = useState(date ?? today);
   const [half, setHalf] = useState(false);
   const [reason, setReason] = useState('');
   const year = Number((from || today).slice(0, 4));

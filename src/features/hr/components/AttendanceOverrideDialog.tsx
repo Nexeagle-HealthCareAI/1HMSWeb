@@ -9,7 +9,17 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import { useSetAttendanceOverride } from '../hrApi';
-import type { AttendanceExceptionDto, AttendanceOverrideStatus } from '../types';
+import type { AttendanceOverrideStatus } from '../types';
+
+/** The person and day being corrected, with what is on record now. */
+export interface CorrectionTarget {
+  employeeId: string;
+  employeeName: string;
+  attendanceDate: string;
+  punchIn?: string;
+  punchOut?: string;
+  status: AttendanceOverrideStatus;
+}
 
 const STATUS_OPTIONS: { value: AttendanceOverrideStatus; label: string }[] = [
   { value: 'PRESENT', label: 'Present' },
@@ -35,7 +45,7 @@ export const localDateTime = (dateStr: string, time: string, after?: string) => 
   return `${date}T${time}:00`;
 };
 
-export const AttendanceOverrideDialog: React.FC<{ target: AttendanceExceptionDto | null; onClose: () => void }> = ({ target, onClose }) => {
+export const AttendanceOverrideDialog: React.FC<{ target: CorrectionTarget | null; onClose: () => void }> = ({ target, onClose }) => {
   const { toast } = useToast();
   const setOverride = useSetAttendanceOverride();
   const [status, setStatus] = useState<AttendanceOverrideStatus>('PRESENT');
@@ -44,10 +54,10 @@ export const AttendanceOverrideDialog: React.FC<{ target: AttendanceExceptionDto
   const [notes, setNotes] = useState('');
   const [reason, setReason] = useState('');
 
-  // Re-seed the form whenever a new exception is opened.
+  // Re-seed the form whenever a new day is opened.
   React.useEffect(() => {
     if (!target) return;
-    setStatus((target.exceptionType === 'ABSENT' ? 'ABSENT' : 'PRESENT'));
+    setStatus(target.status);
     setPunchIn(target.punchIn ? format(new Date(target.punchIn), 'HH:mm') : '');
     setPunchOut(target.punchOut ? format(new Date(target.punchOut), 'HH:mm') : '');
     setNotes('');
