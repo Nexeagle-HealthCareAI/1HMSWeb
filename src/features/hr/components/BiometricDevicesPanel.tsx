@@ -29,7 +29,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import {
   useBiometricDevices,
@@ -42,6 +41,7 @@ import {
   useUnmapDeviceUser,
   useUnmappedDeviceUsers,
 } from '../hrApi';
+import { StaffPickList } from './StaffPickList';
 import type { BiometricDevice, UnmappedDeviceUser } from '../types';
 
 // The API serialises UTC timestamps without a "Z", which the browser would read as local time.
@@ -220,10 +220,13 @@ const RegisterDeviceSheet: React.FC<{ hospitalId: string; open: boolean; onOpenC
 
 const LinkDeviceUserDialog: React.FC<{ hospitalId: string; user: UnmappedDeviceUser | null; onClose: () => void }> = ({ hospitalId, user, onClose }) => {
   const { toast } = useToast();
-  const { data: employees = [] } = useHrEmployees({ hospitalId });
+  const { data: employees = [], isLoading, isError } = useHrEmployees({ hospitalId });
   const { data: links = [] } = useEmployeeDeviceLinks(hospitalId);
   const map = useMapDeviceUser(hospitalId);
   const [employeeId, setEmployeeId] = useState('');
+  const [problem, setProblem] = useState('');
+
+  const close = () => { setEmployeeId(''); setProblem(''); onClose(); };
 
   // Someone who already has an ID on the device can't be offered again.
   const available = useMemo(() => {
@@ -233,41 +236,43 @@ const LinkDeviceUserDialog: React.FC<{ hospitalId: string; user: UnmappedDeviceU
 
   const submit = async () => {
     if (!user || !employeeId) return;
+    setProblem('');
     try {
       const res = await map.mutateAsync({ employeeId, deviceUserId: user.deviceUserId });
       if (!res.success) {
-        toast({ title: 'Could not link', description: res.message, variant: 'destructive' });
+        setProblem(res.message || 'The ID could not be linked. Try again.');
         return;
       }
       toast({ title: 'Linked', description: res.message });
-      setEmployeeId('');
-      onClose();
+      close();
     } catch (err) {
-      toast({ title: 'Could not link', description: err instanceof Error ? err.message : undefined, variant: 'destructive' });
+      setProblem(err instanceof Error && err.message ? err.message : 'The ID could not be linked. Try again.');
     }
   };
 
   return (
-    <Dialog open={!!user} onOpenChange={open => { if (!open) { setEmployeeId(''); onClose(); } }}>
+    <Dialog open={!!user} onOpenChange={open => { if (!open) close(); }}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Link device ID {user?.deviceUserId}</DialogTitle>
+          <DialogTitle>Link reader ID {user?.deviceUserId}</DialogTitle>
           <DialogDescription>
-            Choose the staff member who enrolled with this ID on the device. Their {user?.scanCount} earlier scan(s) will turn into attendance straight away.
+            Choose who enrolled with this ID on the reader. Their {user?.scanCount} earlier punches become attendance straight away.
           </DialogDescription>
         </DialogHeader>
-        <Select value={employeeId} onValueChange={setEmployeeId}>
-          <SelectTrigger><SelectValue placeholder="Select staff member" /></SelectTrigger>
-          <SelectContent>
-            {available.length === 0
-              ? <div className="px-3 py-2 text-sm text-gray-500">Everyone already has a device ID.</div>
-              : available.map(e => (
-                <SelectItem key={e.id} value={e.id}>{e.firstName} {e.lastName} · {e.employeeCode}</SelectItem>
-              ))}
-          </SelectContent>
-        </Select>
+        {isLoading && <p className="text-sm text-gray-500">Loading staff…</p>}
+        {isError && <p className="text-sm text-red-700">The staff list could not be loaded. Close this and try again.</p>}
+        {!isLoading && !isError && (
+          <StaffPickList
+            key={user?.deviceUserId ?? ''}
+            people={available}
+            value={employeeId}
+            onChange={id => { setEmployeeId(id); setProblem(''); }}
+            emptyText={employees.length === 0 ? 'No staff added yet. Add them under Staff first.' : 'Everyone already has a reader ID.'}
+          />
+        )}
+        {problem && <p role="alert" className="text-sm text-red-700">{problem}</p>}
         <DialogFooter>
-          <Button variant="outline" onClick={onClose}>Cancel</Button>
+          <Button variant="outline" onClick={close}>Cancel</Button>
           <Button onClick={submit} disabled={!employeeId || map.isPending} className="gap-2">
             {map.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
             Link
