@@ -95,6 +95,6 @@ export function range(start: string, end: string) {
 
 export const LEAVE_NAMES: Record<string, string> = {
   CASUAL: 'Casual', SICK: 'Sick', EARNED: 'Earned', MATERNITY: 'Maternity', PATERNITY: 'Paternity',
-  COMPENSATORY: 'Comp off', UNPAID: 'Unpaid', LOP: 'Unpaid', BEREAVEMENT: 'Bereavement', STUDY: 'Study',
+  COMPENSATORY: 'Comp off', COMP_OFF: 'Comp off', CME: 'CME', UNPAID: 'Unpaid', LOP: 'Unpaid', BEREAVEMENT: 'Bereavement', STUDY: 'Study',
 };
 export const leaveName = (t: string) => LEAVE_NAMES[t] ?? t.charAt(0) + t.slice(1).toLowerCase().replace(/_/g, ' ');

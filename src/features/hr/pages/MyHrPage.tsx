@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { addMonths, format, parseISO, subMonths } from 'date-fns';
 import { CalendarCheck2, ChevronLeft, ChevronRight, Clock, Loader2, Send, UmbrellaOff } from 'lucide-react';
 import { toast } from 'sonner';
@@ -6,7 +6,10 @@ import { Link } from 'react-router-dom';
 import { useAuthStore } from '@/store';
 import { fetchAndStoreUserPermissions } from '@/features/auth/services/authApi';
 import type { LeaveType } from '../types';
-import { useApplyMyLeave, useCancelMyLeave, useMyHr, type MyAttendanceDay } from '../selfServiceApi';
+import { shortClock } from '../attendanceWords';
+import { DayDetail, MonthCalendar, monthSummary } from '../components/MonthCalendar';
+import { LeaveLeft } from '../components/PersonPage';
+import { useApplyMyLeave, useCancelMyLeave, useMyHr } from '../selfServiceApi';
 import { useHrLook } from '../useHrLook';
 
 const LEAVE_LABEL: Record<string, string> = {
@@ -18,19 +21,6 @@ const LEAVE_LABEL: Record<string, string> = {
   MATERNITY: 'Maternity',
 };
 
-/** Colour and short label for each day in the calendar. Never colour alone: every day also carries its label. */
-const DAY_STYLE: Record<string, { label: string; cls: string }> = {
-  PRESENT: { label: 'Present', cls: 'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-900/20 dark:text-emerald-300 dark:border-emerald-800' },
-  LATE: { label: 'Late', cls: 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-900/20 dark:text-amber-300 dark:border-amber-800' },
-  HALF_DAY: { label: 'Half day', cls: 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-900/20 dark:text-amber-300 dark:border-amber-800' },
-  MISSED_PUNCH: { label: 'Missed punch', cls: 'bg-orange-50 text-orange-800 border-orange-200 dark:bg-orange-900/20 dark:text-orange-300 dark:border-orange-800' },
-  ABSENT: { label: 'Absent', cls: 'bg-red-50 text-red-800 border-red-200 dark:bg-red-900/20 dark:text-red-300 dark:border-red-800' },
-  ON_LEAVE: { label: 'Leave', cls: 'bg-sky-50 text-sky-800 border-sky-200 dark:bg-sky-900/20 dark:text-sky-300 dark:border-sky-800' },
-  WEEKLY_OFF: { label: 'Off', cls: 'bg-gray-50 text-gray-500 border-gray-200 dark:bg-gray-800/60 dark:text-gray-400 dark:border-gray-700' },
-  HOLIDAY: { label: 'Holiday', cls: 'bg-sky-50 text-sky-800 border-sky-200 dark:bg-sky-900/20 dark:text-sky-300 dark:border-sky-800' },
-  NONE: { label: '', cls: 'bg-white text-gray-400 border-gray-100 dark:bg-gray-900 dark:text-gray-500 dark:border-gray-800' },
-};
-
 const STATUS_CHIP: Record<string, { label: string; cls: string }> = {
   PENDING: { label: 'Waiting', cls: 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-900/20 dark:text-amber-300 dark:border-amber-800' },
   APPROVED: { label: 'Approved', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-900/20 dark:text-emerald-300 dark:border-emerald-800' },
@@ -38,15 +28,7 @@ const STATUS_CHIP: Record<string, { label: string; cls: string }> = {
   CANCELLED: { label: 'Withdrawn', cls: 'bg-gray-100 text-gray-600 border-gray-200 dark:bg-gray-800 dark:text-gray-300 dark:border-gray-700' },
 };
 
-// Same reading of punch times as the HR attendance screens.
-const time = (iso?: string | null) => (iso ? format(new Date(iso), 'HH:mm') : '');
-const shortTime = (t: string) => t.slice(0, 5);
-
-function dayTitle(d: MyAttendanceDay) {
-  const label = DAY_STYLE[d.status]?.label || d.status;
-  const punches = d.punchIn ? ` · in ${time(d.punchIn)}${d.punchOut ? `, out ${time(d.punchOut)}` : ''}` : '';
-  return `${format(parseISO(d.date), 'EEE d MMM')}: ${label || 'Nothing recorded'}${punches}`;
-}
+const shortTime = (t: string) => shortClock(t);
 
 export const MyHrPage: React.FC = () => {
   useHrLook();
@@ -66,17 +48,9 @@ export const MyHrPage: React.FC = () => {
   const today = format(new Date(), 'yyyy-MM-dd');
   const [form, setForm] = useState({ leaveType: 'CASUAL' as LeaveType, startDate: today, endDate: today, isHalfDay: false, reason: '' });
 
-  const leading = useMemo(() => {
-    if (!data?.days?.length) return 0;
-    const first = parseISO(data.days[0].date).getDay(); // 0 = Sunday
-    return (first + 6) % 7; // weeks start on Monday
-  }, [data?.days]);
-
-  const counts = useMemo(() => {
-    const c: Record<string, number> = {};
-    for (const d of data?.days ?? []) c[d.status] = (c[d.status] || 0) + 1;
-    return c;
-  }, [data?.days]);
+  const [picked, setPicked] = useState('');
+  const chosen = data?.days.find(d => d.date === picked) ?? data?.days.find(d => d.date === today);
+  const missed = data?.days.some(d => d.status === 'MISSED_PUNCH' || d.status === 'NO_PUNCH');
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -121,8 +95,15 @@ export const MyHrPage: React.FC = () => {
 
         {data && !data.linked && (
           <div className="rounded-md border border-amber-200 bg-amber-50 dark:bg-amber-900/20 dark:border-amber-800 p-5 text-amber-900 dark:text-amber-200">
-            <p className="font-semibold">Your login is not linked to a staff record yet</p>
-            <p className="text-sm mt-1">{data.message}</p>
+            <p className="font-semibold">You are not on the Staff list yet</p>
+            {data.isHead || data.isManager ? (
+              <>
+                <p className="mt-1 text-sm">Add yourself to see your attendance and take leave. Open Staff, press Show them, then Add to staff next to your name.</p>
+                <Link to="/hr?tab=employees" className="mt-3 inline-flex h-11 items-center rounded-md bg-[#0f5fb8] px-4 text-sm font-semibold text-white hover:bg-[#0c4f99]">Open Staff</Link>
+              </>
+            ) : (
+              <p className="mt-1 text-sm">Ask HR to add you to the Staff list{data.loginMobile ? <> with the mobile number you sign in with, <span className="font-semibold">{data.loginMobile}</span></> : ' with the mobile number you sign in with'}. This page then opens by itself.</p>
+            )}
           </div>
         )}
 
@@ -131,22 +112,12 @@ export const MyHrPage: React.FC = () => {
             {/* Leave left */}
             <section aria-labelledby="left-h" className="space-y-3">
               <h2 id="left-h" className="text-lg font-semibold text-gray-900 dark:text-white">Leave left in {data.year}</h2>
-              <div className="overflow-hidden rounded-md border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900">
-                {data.balances.map(b => (
-                  <div key={b.leaveType} className="flex items-baseline justify-between gap-3 border-b border-gray-100 px-4 py-2 text-sm last:border-0 dark:border-gray-800">
-                    <span className="text-gray-700 dark:text-gray-300">{LEAVE_LABEL[b.leaveType] || b.leaveType}</span>
-                    <span className="text-gray-500 dark:text-gray-400">
-                      <span className="font-medium tabular-nums text-gray-900 dark:text-white">{Number(b.left - b.pending).toLocaleString('en-IN')} left</span>
-                      {b.used > 0 ? ` · ${b.used} used` : ''}{b.pending > 0 ? ` · ${b.pending} waiting` : ''}
-                    </span>
-                  </div>
-                ))}
-              </div>
+              <LeaveLeft balances={data.balances} />
             </section>
 
             <div className="grid lg:grid-cols-5 gap-6 items-start">
               {/* Attendance calendar */}
-              <section aria-labelledby="cal-h" className="lg:col-span-3 rounded-md bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-4 sm:p-5 space-y-4">
+              <section aria-labelledby="cal-h" className="lg:col-span-3 rounded-md bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-2 sm:p-5 space-y-4">
                 <div className="flex items-center justify-between gap-2">
                   <h2 id="cal-h" className="text-lg font-semibold text-gray-900 dark:text-white">Attendance, {format(month, 'MMMM yyyy')}</h2>
                   <div className="flex gap-1">
@@ -160,34 +131,12 @@ export const MyHrPage: React.FC = () => {
                     </button>
                   </div>
                 </div>
-                <div className="grid grid-cols-7 gap-1.5 text-center text-xs font-semibold text-gray-500 dark:text-gray-400">
-                  {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(d => <div key={d}>{d}</div>)}
-                </div>
-                <div className="grid grid-cols-7 gap-1.5">
-                  {Array.from({ length: leading }).map((_, i) => <div key={`b${i}`} />)}
-                  {data.days.map(d => {
-                    const s = DAY_STYLE[d.status] || DAY_STYLE.NONE;
-                    const isToday = d.date === today;
-                    return (
-                      <div key={d.date} title={dayTitle(d)}
-                        className={`min-h-[56px] rounded-md border p-1.5 flex flex-col ${s.cls} ${isToday ? 'ring-2 ring-[#0f5fb8]' : ''}`}>
-                        <span className="text-sm font-bold tabular-nums">{parseISO(d.date).getDate()}</span>
-                        <span className="text-[11px] leading-tight">{s.label}</span>
-                        {d.punchIn && <span className="text-[11px] leading-tight tabular-nums">{time(d.punchIn)}{d.punchOut ? `–${time(d.punchOut)}` : ''}</span>}
-                      </div>
-                    );
-                  })}
-                </div>
+                <MonthCalendar days={data.days} selected={chosen?.date} onSelect={setPicked} />
                 <p className="text-sm text-gray-600 dark:text-gray-400">
-                  {[
-                    counts.PRESENT ? `${counts.PRESENT} present` : '',
-                    counts.LATE ? `${counts.LATE} late` : '',
-                    counts.ON_LEAVE ? `${counts.ON_LEAVE} on leave` : '',
-                    counts.MISSED_PUNCH ? `${counts.MISSED_PUNCH} missed punch` : '',
-                    counts.ABSENT ? `${counts.ABSENT} absent` : '',
-                  ].filter(Boolean).join(' · ') || 'Nothing recorded this month yet.'}
-                  {counts.MISSED_PUNCH ? ' Tell HR about a missed punch so they can fix it.' : ''}
+                  {monthSummary(data.days)}{missed ? ' Tell HR about a missed punch so they can fix it.' : ''}
                 </p>
+                {data.hasReaderId === false && <p className="text-sm text-amber-800 dark:text-amber-300">Your reader ID is not linked yet, so your punches do not show here. Tell HR your ID number on the reader.</p>}
+                {chosen && <div className="border-t border-gray-100 pt-4 dark:border-gray-800"><DayDetail day={chosen} /></div>}
               </section>
 
               {/* Apply */}
@@ -280,7 +229,7 @@ export const MyHrPage: React.FC = () => {
                     <li key={`${d.date}-${d.shiftName}`} className="flex items-center justify-between gap-3 rounded-md border border-gray-100 dark:border-gray-800 px-3 py-2">
                       <span className="font-medium text-gray-900 dark:text-white">{format(parseISO(d.date), 'EEE d MMM')}</span>
                       <span className="text-sm text-gray-600 dark:text-gray-300 flex items-center gap-1.5">
-                        <Clock className="h-4 w-4" /> {d.shiftName} {shortTime(d.start)}–{shortTime(d.end)}{d.isOnCall ? ', on call' : ''}
+                        <Clock className="h-4 w-4" /> {d.shiftName} {shortTime(d.start)} to {shortTime(d.end)}{d.isOnCall ? ', on call' : ''}
                       </span>
                     </li>
                   ))}

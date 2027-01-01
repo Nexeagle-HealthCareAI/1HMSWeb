@@ -146,6 +146,7 @@ export function toHrEmployee(r: Raw): HrEmployee {
     bankAccountNumber: r.bankAccountNumber ?? undefined,
     bankIfsc: r.bankIfsc ?? undefined,
     isActive: r.isActive ?? true,
+    hasLogin: r.hasLogin,
     status: (r.status ?? 'ACTIVE') as HrEmployee['status'],
     payrollTrack: r.payrollTrack,
     createdAt: r.createdAt ?? '',
@@ -294,6 +295,7 @@ export function useApplyLeave() {
   return useMutation<{ success: boolean; message?: string; totalDays: number; balanceAfter?: number }, Error, ApplyLeaveRequest>({
     mutationFn: body => unwrapMutationError(() => apiClient.post('/api/v1/hr/leave-requests', body)),
     onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['hr', 'attendance'] });
       qc.invalidateQueries({ queryKey: ['hr', 'leave-requests'] });
       qc.invalidateQueries({ queryKey: ['hr', 'kpi'] });
     },

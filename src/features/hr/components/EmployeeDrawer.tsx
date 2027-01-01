@@ -39,6 +39,8 @@ interface EmployeeDrawerProps {
   hospitalId: string;
   isOpen: boolean;
   onClose: () => void;
+  /** Opens this person's leave and attendance. */
+  onOpenAttendance?: (employeeId: string) => void;
 }
 
 type Tab = 'profile' | 'credentials' | 'payroll' | 'health' | 'documents';
@@ -79,7 +81,7 @@ const InfoRow: React.FC<{ icon?: React.ReactNode; label: string; value: React.Re
 const KIND_WORDS: Record<string, string> = { FULL_TIME_SALARIED: 'Full time', VISITING_CONSULTANT: 'Visiting consultant', CONTRACTUAL: 'Contract', INTERN: 'Intern' };
 const TRACK_WORDS: Record<string, string> = { TRACK_A_SALARIED: 'salary (TDS under section 192)', TRACK_B_CONSULTANT: 'consultant fees (TDS under section 194J)' };
 
-export const EmployeeDrawer: React.FC<EmployeeDrawerProps> = ({ employee: listEmployee, hospitalId, isOpen, onClose }) => {
+export const EmployeeDrawer: React.FC<EmployeeDrawerProps> = ({ employee: listEmployee, hospitalId, isOpen, onClose, onOpenAttendance }) => {
   const [activeTab, setActiveTab] = useState<Tab>('profile');
   const [isFeeConfigOpen, setIsFeeConfigOpen] = useState(false);
   const [editing, setEditing] = useState<Editing>(null);
@@ -141,6 +143,11 @@ export const EmployeeDrawer: React.FC<EmployeeDrawerProps> = ({ employee: listEm
                   <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
                     {[employee.employeeCode, KIND_WORDS[employee.employmentType] ?? employee.employmentType, TRACK_WORDS[employee.payrollTrack] ? `paid by ${TRACK_WORDS[employee.payrollTrack]}` : null].filter(Boolean).join(' · ')}
                   </p>
+                  {onOpenAttendance && (
+                    <button type="button" onClick={() => onOpenAttendance(employee.id)} className="h-11 text-sm font-semibold text-[#0f5fb8] underline">
+                      Leave and attendance
+                    </button>
+                  )}
                 </div>
               </div>
             </div>

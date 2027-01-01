@@ -28,7 +28,7 @@ export const HR_SWITCHES: { key: HrSwitchKey; label: string; hint: string }[] = 
 export interface MyLeaveBalance { leaveType: LeaveType; left: number; used: number; pending: number }
 
 export type MyDayStatus =
-  | 'PRESENT' | 'LATE' | 'HALF_DAY' | 'ABSENT' | 'ON_LEAVE' | 'MISSED_PUNCH' | 'WEEKLY_OFF' | 'HOLIDAY' | 'NONE' | string;
+  | 'PRESENT' | 'LATE' | 'HALF_DAY' | 'ABSENT' | 'ON_LEAVE' | 'MISSED_PUNCH' | 'NO_PUNCH' | 'WEEKLY_OFF' | 'HOLIDAY' | 'NONE' | string;
 
 export interface MyAttendanceDay {
   date: string;
@@ -37,6 +37,12 @@ export interface MyAttendanceDay {
   punchOut?: string | null;
   hours?: number | null;
   note?: string | null;
+  /** Every time the reader saw the person that date. */
+  punches?: string[];
+  shiftStart?: string | null;
+  shiftEnd?: string | null;
+  correctedByHr?: boolean;
+  leaveWaiting?: boolean;
 }
 
 export interface MyDuty { date: string; shiftName: string; start: string; end: string; isOnCall: boolean }
@@ -60,6 +66,10 @@ export interface MyHr {
   requests: HrLeaveRequest[];
   days: MyAttendanceDay[];
   duties: MyDuty[];
+  loginMobile?: string | null;
+  hasLogin?: boolean;
+  hasReaderId?: boolean;
+  firstPunch?: string | null;
 }
 
 export interface HrAccessPerson {
@@ -109,6 +119,16 @@ export function useMyHr(hospitalId: string, year: number, month: number) {
   });
 }
 
+/** One staff member's leave and attendance, for HR. Under ['hr', 'attendance'] so every fix refreshes it. */
+export function useStaffHr(hospitalId: string, employeeId: string, year: number, month: number) {
+  return useQuery<MyHr>({
+    queryKey: ['hr', 'attendance', 'person', hospitalId, employeeId, year, month],
+    queryFn: () => apiClient.get<MyHr>(`/api/v1/hr/employees/${encodeURIComponent(employeeId)}/leave-and-attendance?hospitalId=${encodeURIComponent(hospitalId)}&year=${year}&month=${month}`),
+    enabled: !!hospitalId && !!employeeId,
+    staleTime: 0,
+  });
+}
+
 export interface ApplyMyLeave {
   hospitalId: string;
   leaveType: LeaveType;
@@ -145,6 +165,21 @@ export function useCancelMyLeave() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['hr', 'me'] });
       qc.invalidateQueries({ queryKey: ['hr', 'leave-requests'] });
+    },
+  });
+}
+
+export interface StaffLoginResult { employeeId: string; name: string; mobile?: string | null; done: boolean; problem?: string | null }
+
+/** Gives staff a login that opens only their own leave and attendance. */
+export function useGiveStaffLogins(hospitalId: string) {
+  const qc = useQueryClient();
+  return useMutation<{ success: boolean; message?: string; results: StaffLoginResult[] }, Error, string[]>({
+    mutationFn: employeeIds => serverMessage(() => apiClient.post('/api/v1/hr/staff-logins', { hospitalId, employeeIds })),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['hr', 'employees'] });
+      qc.invalidateQueries({ queryKey: ['hr', 'attendance'] });
+      qc.invalidateQueries({ queryKey: ['hr', 'access', hospitalId] });
     },
   });
 }

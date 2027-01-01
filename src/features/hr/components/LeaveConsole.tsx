@@ -20,7 +20,7 @@ const STATUS_TEXT: Record<string, { text: string; cls: string }> = {
   CANCELLED: { text: 'Withdrawn', cls: 'text-gray-500' },
 };
 
-export const LeaveConsole: React.FC<{ hospitalId: string }> = ({ hospitalId }) => {
+export const LeaveConsole: React.FC<{ hospitalId: string; onOpenPerson: (employeeId: string, month: string) => void }> = ({ hospitalId, onOpenPerson }) => {
   const { data: leaves, isLoading, isError } = useLeaveRequests(hospitalId);
   const decideLeave = useDecideLeave();
 
@@ -81,7 +81,7 @@ export const LeaveConsole: React.FC<{ hospitalId: string }> = ({ hospitalId }) =
             <Row key={req.id}>
               <div className="min-w-0 flex-1">
                 <div className="text-sm font-medium text-gray-900 dark:text-white">
-                  {req.employeeName} <span className="font-normal text-gray-500">{req.departmentName}</span>
+                  <button type="button" onClick={() => onOpenPerson(req.employeeId, String(req.startDate).slice(0, 7))} className="font-medium text-[#0f5fb8] hover:underline">{req.employeeName}</button> <span className="font-normal text-gray-500">{req.departmentName}</span>
                 </div>
                 <div className="text-sm text-gray-700 dark:text-gray-300">
                   {leaveName(req.leaveType)}, {range(req.startDate, req.endDate)} ({req.totalDays} {Number(req.totalDays) === 1 ? 'day' : 'days'})

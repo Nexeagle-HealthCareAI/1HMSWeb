@@ -2,12 +2,16 @@ import React, { useMemo, useState } from 'react';
 import { differenceInDays, parseISO } from 'date-fns';
 import { useHrEmployees } from '../hrApi';
 import type { HrEmployee, EmploymentType } from '../types';
+import { GiveLogins } from './GiveLogins';
+import { LoginsWithoutRecord, type NewStaff } from './LoginsWithoutRecord';
 import { Box, Button, Empty, Filters, PageHead, Row, SearchBox, day } from './HrUi';
 
 interface EmployeeVaultProps {
   hospitalId: string;
   onEmployeeSelect: (employee: HrEmployee) => void;
-  onAddEmployee: () => void;
+  onAddEmployee: (prefill?: NewStaff) => void;
+  /** May add staff, so also sees which logins have no staff record. */
+  canStaff: boolean;
 }
 
 type Kind = 'ALL' | EmploymentType;
@@ -35,7 +39,7 @@ function licenceNote(e: HrEmployee): { text: string; cls: string } | null {
 
 const STATUS_NOTE: Record<string, string> = { ON_LEAVE: 'On leave', INACTIVE: 'Not working here now', RESIGNED: 'Left', TERMINATED: 'Left' };
 
-export const EmployeeVault: React.FC<EmployeeVaultProps> = ({ hospitalId, onEmployeeSelect, onAddEmployee }) => {
+export const EmployeeVault: React.FC<EmployeeVaultProps> = ({ hospitalId, onEmployeeSelect, onAddEmployee, canStaff }) => {
   const [search, setSearch] = useState('');
   const [kind, setKind] = useState<Kind>('ALL');
   const { data: employees = [], isLoading, isError } = useHrEmployees({ hospitalId });
@@ -56,8 +60,11 @@ export const EmployeeVault: React.FC<EmployeeVaultProps> = ({ hospitalId, onEmpl
       <PageHead
         title="Staff"
         objective="Find a person and open their record."
-        actions={<Button kind="primary" onClick={onAddEmployee}>Add staff</Button>}
+        actions={<Button kind="primary" onClick={() => onAddEmployee()}>Add staff</Button>}
       />
+
+      {canStaff && !isLoading && !isError && <LoginsWithoutRecord hospitalId={hospitalId} employees={employees} onAdd={onAddEmployee} />}
+      {canStaff && !isLoading && !isError && <GiveLogins hospitalId={hospitalId} employees={employees} />}
 
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <Filters<Kind>

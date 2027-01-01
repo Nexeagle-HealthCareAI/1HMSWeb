@@ -59,6 +59,8 @@ export interface HrEmployee {
   bankName?: string;
   bankAccountNumber?: string;
   bankIfsc?: string;
+  /** Can sign in to 1HMS. */
+  hasLogin?: boolean;
   isActive: boolean;
   status: EmployeeStatus;
   payrollTrack: PayrollTrack;

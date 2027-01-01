@@ -21,6 +21,8 @@ import { DutyRosterPlanner } from '../components/DutyRosterPlanner';
 import { LeaveConsole } from '../components/LeaveConsole';
 import { AttendanceView } from '../components/AttendanceView';
 import { BiometricDevicesPanel } from '../components/BiometricDevicesPanel';
+import { PersonPage } from '../components/PersonPage';
+import type { NewStaff } from '../components/LoginsWithoutRecord';
 import { PayrollWizard } from '../components/PayrollWizard';
 import { PayrollSettingsCard } from '../components/PayrollSettingsCard';
 import { LicenseAlertsPanel } from '../components/LicenseAlertsPanel';
@@ -102,6 +104,14 @@ export const HrDashboardPage: React.FC = () => {
   const [selectedEmployee, setSelectedEmployee] = useState<HrEmployee | null>(null);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [prefill, setPrefill] = useState<NewStaff | null>(null);
+
+  // One person's leave and attendance opens over the section it was asked from, so Back returns there.
+  const person = params.get('person');
+  const askedMonth = params.get('month') ?? '';
+  const nowMonth = format(new Date(), 'yyyy-MM');
+  const personMonth = /^\d{4}-(0[1-9]|1[0-2])$/.test(askedMonth) && askedMonth <= nowMonth ? askedMonth : nowMonth;
+  const openPerson = (id: string, month?: string) => setParams({ tab: activeTab, person: id, ...(month ? { month } : {}) });
 
   const { data: kpi } = useHrKpi(hospitalId);
   const { data: devices = [] } = useBiometricDevices(hospitalId);
@@ -189,7 +199,21 @@ export const HrDashboardPage: React.FC = () => {
           </nav>
 
           <main className="flex-1 min-w-0">
-            {activeTab === 'today' && (
+            {person && (
+              <PersonPage
+                key={person}
+                hospitalId={hospitalId}
+                employeeId={person}
+                month={personMonth}
+                onMonth={month => setParams({ tab: activeTab, person, month }, { replace: true })}
+                onBack={() => setActiveTab(activeTab)}
+                canFix={can('hr.manage_attendance')}
+                canLeave={can('hr.manage_leaves') || can('hr.manage_employees')}
+                canStaff={can('hr.manage_employees')}
+                onOpenLeave={tabs.some(t => t.id === 'leave') ? () => setActiveTab('leave') : undefined}
+              />
+            )}
+            {!person && activeTab === 'today' && (
               <HrTodayPanel
                 hospitalId={hospitalId}
                 canLeave={can('hr.manage_leaves')}
@@ -198,26 +222,28 @@ export const HrDashboardPage: React.FC = () => {
                 onOpen={tab => (tab === 'attendance' ? setParams({ tab, view: 'fix' }) : setActiveTab(tab))}
               />
             )}
-            {activeTab === 'employees' && (
+            {!person && activeTab === 'employees' && (
               <EmployeeVault
                 hospitalId={hospitalId}
                 onEmployeeSelect={handleEmployeeSelect}
-                onAddEmployee={() => setIsAddModalOpen(true)}
+                canStaff={can('hr.manage_employees')}
+                onAddEmployee={p => { setPrefill(p ?? null); setIsAddModalOpen(true); }}
               />
             )}
-            {activeTab === 'roster' && <DutyRosterPlanner hospitalId={hospitalId} />}
-            {activeTab === 'leave' && <LeaveConsole hospitalId={hospitalId} />}
-            {activeTab === 'attendance' && (
+            {!person && activeTab === 'roster' && <DutyRosterPlanner hospitalId={hospitalId} />}
+            {!person && activeTab === 'leave' && <LeaveConsole hospitalId={hospitalId} onOpenPerson={openPerson} />}
+            {!person && activeTab === 'attendance' && (
               <AttendanceView
                 hospitalId={hospitalId}
                 canFix={can('hr.manage_attendance')}
                 canLeave={can('hr.manage_leaves')}
                 canStaff={can('hr.manage_employees')}
+                onOpenPerson={openPerson}
                 onOpenReaders={tabs.some(t => t.id === 'devices') ? () => setActiveTab('devices') : undefined}
               />
             )}
-            {activeTab === 'devices' && <BiometricDevicesPanel hospitalId={hospitalId} />}
-            {activeTab === 'payroll' && (
+            {!person && activeTab === 'devices' && <BiometricDevicesPanel hospitalId={hospitalId} />}
+            {!person && activeTab === 'payroll' && (
               <div className="space-y-6">
                 <PayrollWizard
                   hospitalId={hospitalId}
@@ -228,14 +254,14 @@ export const HrDashboardPage: React.FC = () => {
                 <PayrollSettingsCard hospitalId={hospitalId} />
               </div>
             )}
-            {activeTab === 'licenses' && <LicenseAlertsPanel hospitalId={hospitalId} />}
-            {activeTab === 'access' && <HrAccessPanel hospitalId={hospitalId} />}
+            {!person && activeTab === 'licenses' && <LicenseAlertsPanel hospitalId={hospitalId} />}
+            {!person && activeTab === 'access' && <HrAccessPanel hospitalId={hospitalId} />}
           </main>
         </div>
       </div>
 
-      <EmployeeDrawer employee={selectedEmployee} hospitalId={hospitalId} isOpen={isDrawerOpen} onClose={handleDrawerClose} />
-      <AddEmployeeModal hospitalId={hospitalId} isOpen={isAddModalOpen} onClose={() => setIsAddModalOpen(false)} />
+      <EmployeeDrawer employee={selectedEmployee} hospitalId={hospitalId} isOpen={isDrawerOpen} onClose={handleDrawerClose} onOpenAttendance={id => { handleDrawerClose(); openPerson(id); }} />
+      <AddEmployeeModal hospitalId={hospitalId} isOpen={isAddModalOpen} onClose={() => setIsAddModalOpen(false)} prefill={prefill} />
     </div>
   );
 };
