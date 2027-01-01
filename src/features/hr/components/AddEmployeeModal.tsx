@@ -19,6 +19,8 @@ import { useDepartments } from '@/features/appointment/hooks/useDepartments';
 import type { EmploymentType, PayrollTrack } from '../types';
 
 interface AddEmployeeModalProps {
+  /** Filled in for someone who already signs in to 1HMS. */
+  prefill?: { firstName: string; lastName: string; contactNumber: string } | null;
   hospitalId: string;
   isOpen: boolean;
   onClose: () => void;
@@ -51,7 +53,7 @@ const PAYROLL_TRACK_FOR: Record<EmploymentType, PayrollTrack> = {
 };
 
 
-export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({ hospitalId, isOpen, onClose }) => {
+export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({ hospitalId, isOpen, onClose, prefill }) => {
   const [currentStep, setCurrentStep] = useState<Step>('personal');
   const [formData, setFormData] = useState<Record<string, string>>({
     gender: 'Male',
@@ -72,6 +74,10 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({ hospitalId, 
   const departments = departmentsData?.departments ?? [];
 
   const stepIndex = STEPS.findIndex(s => s.id === currentStep);
+
+  React.useEffect(() => {
+    if (isOpen && prefill) setFormData(prev => ({ ...prev, ...prefill }));
+  }, [isOpen, prefill]);
 
   const update = (key: string, value: string) => setFormData(prev => ({ ...prev, [key]: value }));
 

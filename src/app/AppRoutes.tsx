@@ -14,7 +14,9 @@ import NoAccessPage from '@/components/shared/NoAccessPage';
 const RoleBasedRedirect = () => {
   const store = useAuthStore.getState();
   const target = getLandingPath(store.getUserRoles(), store.getPermissions(), window.innerWidth < 1024);
-  return target ? <Navigate to={target} replace /> : <NoAccessPage />;
+  if (target) return <Navigate to={target} replace />;
+  // A login with no role is for the person's own leave and attendance.
+  return store.getUserRoles().length === 0 ? <Navigate to="/my-hr" replace /> : <NoAccessPage />;
 };
 
 // Lazy load pages for better performance

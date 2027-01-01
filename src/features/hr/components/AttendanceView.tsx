@@ -22,6 +22,8 @@ interface Props {
   canStaff: boolean;
   /** Opens Readers; missing when this person has no access to it. */
   onOpenReaders?: () => void;
+  /** Opens one person's leave and attendance for a month ("2026-12"). */
+  onOpenPerson: (employeeId: string, month: string) => void;
 }
 
 const TONE: Record<Tone, string> = {
@@ -81,7 +83,7 @@ export const AttendanceView: React.FC<Props> = props => {
 
 // ─── Day ─────────────────────────────────────────────────────────────────────
 
-const Day: React.FC<Props> = ({ hospitalId, canFix, onOpenReaders }) => {
+const Day: React.FC<Props> = ({ hospitalId, canFix, onOpenReaders, onOpenPerson }) => {
   const today = format(new Date(), 'yyyy-MM-dd');
   const [date, setDate] = useState(today);
   const isToday = date === today;
@@ -147,7 +149,7 @@ const Day: React.FC<Props> = ({ hospitalId, canFix, onOpenReaders }) => {
                 return (
                   <tr key={r.employeeId} className="border-t border-gray-100 dark:border-gray-800">
                     <th scope="row" className="px-3 py-2 font-normal sm:px-4">
-                      <span className="block font-medium text-gray-900 dark:text-white">{r.name}</span>
+                      <button type="button" onClick={() => onOpenPerson(r.employeeId, date.slice(0, 7))} className="block py-1 text-left font-medium text-[#0f5fb8] hover:underline">{r.name}</button>
                       <span className="block text-gray-500">{r.designation}</span>
                       {r.punchIn && <span className="block tabular-nums text-gray-600 dark:text-gray-400 sm:hidden">In {clock(r.punchIn)}{r.punchOut ? `, out ${clock(r.punchOut)}` : ''}</span>}
                     </th>
@@ -182,7 +184,7 @@ const Day: React.FC<Props> = ({ hospitalId, canFix, onOpenReaders }) => {
 
 // ─── To fix ──────────────────────────────────────────────────────────────────
 
-const ToFix: React.FC<Props> = ({ hospitalId, canFix, canLeave, onOpenReaders }) => {
+const ToFix: React.FC<Props> = ({ hospitalId, canFix, canLeave, onOpenReaders, onOpenPerson }) => {
   const thisMonth = format(new Date(), 'yyyy-MM');
   // Payroll sends people here for the month being paid.
   const [params] = useSearchParams();
@@ -236,7 +238,7 @@ const ToFix: React.FC<Props> = ({ hospitalId, canFix, canLeave, onOpenReaders })
             return (
               <li key={keyOf(i)} className="flex flex-col gap-3 border-b border-gray-100 px-4 py-3 text-sm last:border-0 dark:border-gray-800 md:flex-row md:items-center">
                 <div className="md:w-52 md:flex-none">
-                  <div className="font-medium text-gray-900 dark:text-white">{i.name}</div>
+                  <button type="button" onClick={() => onOpenPerson(i.employeeId, month)} className="block py-1 text-left font-medium text-[#0f5fb8] hover:underline">{i.name}</button>
                   <div className="text-gray-500">{i.designation}</div>
                 </div>
                 <div className="md:w-28 md:flex-none">{longDay(i.date)}</div>
