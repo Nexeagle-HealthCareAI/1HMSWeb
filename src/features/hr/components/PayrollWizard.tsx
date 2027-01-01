@@ -4,9 +4,17 @@ import { useRunPayroll, downloadBankExport, useGetPayslipsByRun, useDispatchPays
 import { usePayslipPdf } from '../hooks/usePayslipPdf';
 import { PayslipDocument } from './PayslipDocument';
 import { HrPayslipDto } from '../types';
+import { needsWarning, usePayrollCheck } from '../payrollCheck';
 import { Box, Button, PageHead } from './HrUi';
+import { PayrollWarning } from './PayrollWarning';
 
-export const PayrollWizard: React.FC<{ hospitalId: string }> = ({ hospitalId }) => {
+interface Props {
+  hospitalId: string;
+  /** Opens attendance for a month ("2026-12"); missing when this person cannot open it. */
+  onOpenAttendance?: (view: 'fix' | 'day', month: string) => void;
+}
+
+export const PayrollWizard: React.FC<Props> = ({ hospitalId, onOpenAttendance }) => {
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const [selectedMonth, setSelectedMonth] = useState(subMonths(new Date(), 1));
   const [payrollRunId, setPayrollRunId] = useState<string | null>(null);
@@ -18,33 +26,41 @@ export const PayrollWizard: React.FC<{ hospitalId: string }> = ({ hospitalId }) 
   const { data: payslipsData } = useGetPayslipsByRun(payrollRunId);
   const { payslipRef, generatePdf, isGenerating } = usePayslipPdf();
   
+  const check = usePayrollCheck();
+  const [warning, setWarning] = useState(false);
+
   const [exporting, setExporting] = useState<string | null>(null);
   const [localError, setLocalError] = useState<string | null>(null);
 
-  const handleNext = () => {
-    if (step === 1) {
-      runPayroll(
-        { 
-          hospitalId, 
-          month: selectedMonth.getMonth() + 1, 
-          year: selectedMonth.getFullYear() 
-        },
-        {
-          onSuccess: (data) => {
-            if (data.hrPayrollRunId) {
-              setPayrollRunId(data.hrPayrollRunId);
-              setTotals({
-                net: data.totalNetDisbursement || 0,
-                count: data.payslipsGenerated || 0
-              });
-              setStep(2);
-            }
+  const workOut = () => {
+    runPayroll(
+      { 
+        hospitalId, 
+        month: selectedMonth.getMonth() + 1, 
+        year: selectedMonth.getFullYear() 
+      },
+      {
+        onSuccess: (data) => {
+          if (data.hrPayrollRunId) {
+            setPayrollRunId(data.hrPayrollRunId);
+            setTotals({
+              net: data.totalNetDisbursement || 0,
+              count: data.payslipsGenerated || 0
+            });
+            setStep(2);
           }
         }
-      );
-    } else if (step === 2) {
-      setStep(3);
-    }
+      }
+    );
+  };
+
+  // Attendance is checked at the moment of approving; the warning opens only when something is unsettled.
+  const approve = () => {
+    if (!payrollRunId) return;
+    check.mutate(payrollRunId, {
+      onSuccess: c => { if (needsWarning(c)) setWarning(true); else { setWarning(false); setStep(3); } },
+      onError: () => setWarning(true),
+    });
   };
 
   const handleDownload = async (format: string) => {
@@ -126,7 +142,7 @@ export const PayrollWizard: React.FC<{ hospitalId: string }> = ({ hospitalId }) 
               </p>
               {noSalaryNote}
               {runError && <p className="text-sm text-red-700">{runError.message}</p>}
-              <Button kind="primary" onClick={handleNext} disabled={isRunning}>
+              <Button kind="primary" onClick={workOut} disabled={isRunning}>
                 {isRunning ? 'Working it out…' : `Work out ${monthName}`}
               </Button>
             </>
@@ -141,10 +157,13 @@ export const PayrollWizard: React.FC<{ hospitalId: string }> = ({ hospitalId }) 
                 <dd className="font-medium text-gray-900 dark:text-white">₹{(totals?.net ?? 0).toLocaleString('en-IN')}</dd>
               </dl>
               {noSalaryNote}
-              <p className="text-sm text-amber-800">Once you go on to payment, this month's payroll is locked and cannot be worked out again.</p>
+              {runError && <p className="text-sm text-red-700">{runError.message}</p>}
+              <p className="text-sm text-amber-800">Once you download the bank file or send payslips, this month's payroll is locked and cannot be worked out again.</p>
               <div className="flex gap-2">
                 <Button onClick={() => setStep(1)}>Back</Button>
-                <Button kind="primary" onClick={handleNext}>Lock and go to payment</Button>
+                <Button kind="primary" onClick={approve} disabled={check.isPending || isRunning}>
+                  {isRunning ? 'Working it out…' : check.isPending ? 'Checking attendance…' : 'Approve and go to payment'}
+                </Button>
               </div>
             </>
           )}
@@ -204,6 +223,18 @@ export const PayrollWizard: React.FC<{ hospitalId: string }> = ({ hospitalId }) 
           )}
         </div>
       </Box>
+
+      {warning && !check.isPending && (
+        <PayrollWarning
+          monthName={format(selectedMonth, 'MMMM')}
+          check={check.data}
+          onClose={() => setWarning(false)}
+          onApprove={() => { setWarning(false); setStep(3); }}
+          onRetry={approve}
+          onWorkOutAgain={() => { setWarning(false); workOut(); }}
+          onFix={onOpenAttendance && (view => onOpenAttendance(view, format(selectedMonth, 'yyyy-MM')))}
+        />
+      )}
 
       {/* Off-screen payslip used to make the PDF */}
       <div style={{ position: 'absolute', top: '-9999px', left: '-9999px' }}>

@@ -19,7 +19,7 @@ import { EmployeeDrawer } from '../components/EmployeeDrawer';
 import { AddEmployeeModal } from '../components/AddEmployeeModal';
 import { DutyRosterPlanner } from '../components/DutyRosterPlanner';
 import { LeaveConsole } from '../components/LeaveConsole';
-import { AttendanceExceptions } from '../components/AttendanceExceptions';
+import { AttendanceView } from '../components/AttendanceView';
 import { BiometricDevicesPanel } from '../components/BiometricDevicesPanel';
 import { PayrollWizard } from '../components/PayrollWizard';
 import { PayrollSettingsCard } from '../components/PayrollSettingsCard';
@@ -195,7 +195,7 @@ export const HrDashboardPage: React.FC = () => {
                 canLeave={can('hr.manage_leaves')}
                 canAttendance={can('hr.manage_attendance')}
                 canSeeAlerts={can('hr.view_dashboard')}
-                onOpen={tab => setActiveTab(tab)}
+                onOpen={tab => (tab === 'attendance' ? setParams({ tab, view: 'fix' }) : setActiveTab(tab))}
               />
             )}
             {activeTab === 'employees' && (
@@ -207,11 +207,24 @@ export const HrDashboardPage: React.FC = () => {
             )}
             {activeTab === 'roster' && <DutyRosterPlanner hospitalId={hospitalId} />}
             {activeTab === 'leave' && <LeaveConsole hospitalId={hospitalId} />}
-            {activeTab === 'attendance' && <AttendanceExceptions hospitalId={hospitalId} />}
+            {activeTab === 'attendance' && (
+              <AttendanceView
+                hospitalId={hospitalId}
+                canFix={can('hr.manage_attendance')}
+                canLeave={can('hr.manage_leaves')}
+                canStaff={can('hr.manage_employees')}
+                onOpenReaders={tabs.some(t => t.id === 'devices') ? () => setActiveTab('devices') : undefined}
+              />
+            )}
             {activeTab === 'devices' && <BiometricDevicesPanel hospitalId={hospitalId} />}
             {activeTab === 'payroll' && (
               <div className="space-y-6">
-                <PayrollWizard hospitalId={hospitalId} />
+                <PayrollWizard
+                  hospitalId={hospitalId}
+                  onOpenAttendance={tabs.some(t => t.id === 'attendance')
+                    ? (view, month) => setParams(view === 'fix' ? { tab: 'attendance', view, month } : { tab: 'attendance' })
+                    : undefined}
+                />
                 <PayrollSettingsCard hospitalId={hospitalId} />
               </div>
             )}

@@ -30,6 +30,7 @@ import { ConsultantFeeConfigForm } from './ConsultantFeeConfigForm';
 import { useConsultantFeeConfig, useHrEmployee } from '../hrApi';
 import { EditProfileForm, SalaryForm, CredentialForm, VaccinationForm, NeedleStickForm } from './StaffRecordForms';
 import { StaffPhoto, StaffDocuments } from './StaffFiles';
+import { WeeklyOffRow } from './WeeklyOffs';
 import type { HrEmployee, HrEmployeeCredential } from '../types';
 import { format, differenceInDays, parseISO } from 'date-fns';
 
@@ -186,6 +187,7 @@ export const EmployeeDrawer: React.FC<EmployeeDrawerProps> = ({ employee: listEm
                         <InfoRow icon={<Building2 className="h-3.5 w-3.5" />} label="Department" value={employee.departmentName} />
                         <InfoRow icon={<Award className="h-3.5 w-3.5" />} label="Designation" value={employee.designation} />
                         <InfoRow icon={<Calendar className="h-3.5 w-3.5" />} label="Date of Joining" value={fmtDate(employee.dateOfJoining)} />
+                        <InfoRow icon={<Calendar className="h-3.5 w-3.5" />} label="Weekly off" value={<WeeklyOffRow hospitalId={hospitalId} employeeId={employee.id} canChange={!!employee.documentsShown} />} />
                         {employee.probationEndDate && (
                           <InfoRow icon={<Clock className="h-3.5 w-3.5" />} label="Probation Ends" value={fmtDate(employee.probationEndDate)} />
                         )}

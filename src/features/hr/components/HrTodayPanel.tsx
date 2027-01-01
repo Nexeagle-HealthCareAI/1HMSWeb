@@ -3,7 +3,8 @@ import { format, parseISO } from 'date-fns';
 import { Link } from 'react-router-dom';
 import { CheckCircle2, Clock, Fingerprint, Loader2, ShieldAlert, UmbrellaOff, UserRound} from 'lucide-react';
 import { toast } from 'sonner';
-import { useAttendanceExceptions, useDecideLeave, useLeaveRequests, useLicenseAlerts, useUnmappedDeviceUsers } from '../hrApi';
+import { useAttendanceDay, useAttendanceToFix } from '../attendanceApi';
+import { useDecideLeave, useLeaveRequests, useLicenseAlerts, useUnmappedDeviceUsers } from '../hrApi';
 import { PageHead } from './HrUi';
 
 const LEAVE_LABEL: Record<string, string> = { CASUAL: 'Casual', SICK: 'Sick', EARNED: 'Earned', COMP_OFF: 'Comp-off', CME: 'CME', MATERNITY: 'Maternity' };
@@ -25,7 +26,8 @@ interface Props {
 export const HrTodayPanel: React.FC<Props> = ({ hospitalId, canLeave, canAttendance, canSeeAlerts, onOpen }) => {
   const today = format(new Date(), 'yyyy-MM-dd');
   const { data: leaves = [], isLoading: leavesLoading } = useLeaveRequests(hospitalId);
-  const { data: exceptions = [] } = useAttendanceExceptions(hospitalId, today, today);
+  const { data: toFix } = useAttendanceToFix(hospitalId, Number(today.slice(0, 4)), Number(today.slice(5, 7)));
+  const { data: dayList } = useAttendanceDay(hospitalId, today, true);
   const { data: unmapped = [] } = useUnmappedDeviceUsers(canAttendance ? hospitalId : '');
   const { data: alerts = [] } = useLicenseAlerts(canSeeAlerts ? hospitalId : '');
   const decide = useDecideLeave();
@@ -36,8 +38,8 @@ export const HrTodayPanel: React.FC<Props> = ({ hospitalId, canLeave, canAttenda
   const mine = canLeave ? pending.filter(l => l.canDecide !== false) : [];
   const withHead = pending.filter(l => l.canDecide === false && l.decidedBy === 'ADMIN_DOCTOR');
   const urgentAlerts = useMemo(() => alerts.filter(a => a.daysLeft <= 30), [alerts]);
-  const missed = exceptions.filter(e => e.exceptionType === 'MISSING_OUT_PUNCH' || e.exceptionType === 'MISSING_IN_PUNCH');
-  const late = exceptions.filter(e => e.exceptionType === 'LATE');
+  const missed = toFix?.items ?? [];
+  const late = (dayList?.rows ?? []).filter(r => r.minutesLate);
 
   const act = (id: string, status: 'APPROVED' | 'REJECTED', why?: string) =>
     decide.mutate({ leaveId: id, status, reason: why }, {
@@ -100,10 +102,10 @@ export const HrTodayPanel: React.FC<Props> = ({ hospitalId, canLeave, canAttenda
           <div className="rounded-md border border-gray-200 dark:border-gray-800 p-3 flex flex-wrap items-center gap-3">
             <Clock className="h-5 w-5 text-amber-600" aria-hidden="true" />
             <div className="flex-1 min-w-[220px]">
-              <div className="font-semibold text-gray-900 dark:text-white">Attendance today</div>
+              <div className="font-semibold text-gray-900 dark:text-white">Attendance</div>
               <div className="text-sm text-gray-600 dark:text-gray-400">
-                {[missed.length ? `${missed.length} missed punch${missed.length === 1 ? '' : 'es'}` : '', late.length ? `${late.length} late` : ''].filter(Boolean).join(' · ')}
-                {missed.length > 0 ? `: ${missed.slice(0, 3).map(m => m.employeeName).join(', ')}${missed.length > 3 ? '…' : ''}` : ''}
+                {[missed.length ? `${missed.length} day${missed.length === 1 ? '' : 's'} to fix this month` : '', late.length ? `${late.length} late today` : ''].filter(Boolean).join(' · ')}
+                {missed.length > 0 ? `: ${[...new Set(missed.map(m => m.name))].slice(0, 3).join(', ')}${new Set(missed.map(m => m.name)).size > 3 ? '…' : ''}` : ''}
               </div>
             </div>
             {canAttendance && <button type="button" onClick={() => onOpen('attendance')} className="h-11 px-4 rounded-md border border-gray-300 dark:border-gray-700 text-sm font-semibold hover:bg-gray-50 dark:hover:bg-gray-800">Fix attendance</button>}
